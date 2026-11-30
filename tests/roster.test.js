@@ -74,3 +74,22 @@ test('"(D5) B/U SZB" = backing up another station → not counted at KUL (neithe
   assert.equal(app.ctx.outstationOf('B/U PEN'), 'PEN');
   for (const k of ['(D5) B/U DAY', 'B/U NIGHT', '(N5) B/U (NIGHT)', 'B/U KUL', 'DAY', '(D2)*']) assert.equal(app.ctx.outstationOf(k), null, k);
 });
+
+test('parseRoster: blank "Staff Name" header still finds the name column (Dec 2026 sheet)', () => {
+  const head = ['', 'Team', 'Staff ID', '', 'Designation', 'Aircraft Type/Certification', 'Desig Code', 'Type', 'Team', 'Shift',
+    'Timing', 'PA', 'Status', '30 Nov 2026', '01 Dec 2026', '02 Dec 2026'];
+  const r = (id, name, code, desig, sched, shift = 'C') =>
+    ['', 'LO', id, name, desig, 'NG/MAX', code, 'MAX', 'LO', shift, 'M10/M29', 'TECH', 'AC', 'DAY', 'DAY', sched];
+  const rows = [
+    [''],
+    head,
+    ['', 'LINE OPERATIONS SHIFT C'],
+    r('M10001', 'AHMAD BIN ALI', 'TECH', 'AIRCRAFT TECHNICIAN (B1)', 'DAY'),
+    r('M10002', 'SITI BINTI OMAR', 'LAT', 'LICENSED AIRCRAFT TECHNICIAN', 'DAY'),
+  ];
+  const app = loadApp({ shift: 'DAY' });
+  const staff = app.ctx.parseRoster(rows, '01 Dec 2026', 'DAY', 'C');
+  const names = staff.map(s => s.fullName || s.name || '').filter(Boolean);
+  assert.equal(staff.length, 2);
+  assert.ok(names.some(n => /AHMAD/.test(n)) && names.some(n => /SITI/.test(n)));
+});

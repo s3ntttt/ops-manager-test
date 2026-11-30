@@ -306,6 +306,11 @@ function parseRoster(rows, targetDate, shiftType, shiftGroup){
       if(cols.shift!==null) break;
     }
   }
+  // Fallback: Staff Name header can be BLANK (Dec 2026 sheet: Team | Staff ID | <blank> | Designation ...).
+  // The name column is then the one right after Staff ID (or just before Designation).
+  if(cols.name===null && cols.id!==null){
+    cols.name = (cols.desig!==null && cols.desig>cols.id+1) ? cols.desig-1 : cols.id+1;
+  }
   // Fallback: if Team column not found via header, it's the column just before Staff ID
   if(cols.team===null && cols.id!==null && cols.id>0) cols.team=cols.id-1;
 
