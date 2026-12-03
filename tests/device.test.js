@@ -46,3 +46,21 @@ test('phone CSS exists for the main parts of the page', () => {
   for (const sel of ['html.mode-phone #hdr', 'html.mode-phone #tabs', 'html.mode-phone .grid', 'html.mode-phone .modal', 'html.mode-phone #ctrlbar:not(.more-open) .sec-act'])
     assert.ok(css.includes(sel), 'missing phone rule: ' + sel);
 });
+
+test('phone Summary OPS rules match the inline layout strings in 05c-summary.js (and nothing forces tables wider than the screen)', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'style.css'), 'utf8');
+  const js  = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', '05c-summary.js'), 'utf8');
+  const block = css.slice(css.indexOf('PHONE: SUMMARY OPS tab'));
+  const pats = [...block.matchAll(/#cs \[style\*="([^"]+)"\]/g)].map(m => m[1]);
+  assert.ok(pats.length >= 6, 'expected the summary patterns');
+  for (const p of pats) {
+    if (/^repeat\([34],1fr\);gap:10px$/.test(p)) {
+      // availability grid: the JS writes repeat(${cim.own.length ? 4 : 3},1fr);gap:10px
+      assert.ok(js.includes('repeat(${(cim.own.length)?4:3},1fr);gap:10px'), 'availability grid string changed in 05c-summary.js');
+    } else {
+      assert.ok(js.includes(p), 'pattern no longer found in 05c-summary.js: ' + p);
+    }
+  }
+  assert.ok(!/html\.mode-phone table\[data-grid\]\{min-width:\s*5/.test(css), 'data-grid tables must not have a big min-width on phones');
+  assert.ok(!/min-width:\s*5\d\d px/.test(block));
+});

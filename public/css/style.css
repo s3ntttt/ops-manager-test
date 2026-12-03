@@ -380,7 +380,7 @@ html.mode-phone .bk-form input,html.mode-phone .bk-form select{width:100%;font-s
 
 /* lists (SOC / PDSC / FGS) scroll sideways instead of squashing */
 html.mode-phone .soc-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
-html.mode-phone .soc-wrap .tbl,html.mode-phone table[data-grid]{min-width:560px}
+html.mode-phone .soc-wrap .tbl{min-width:560px}
 html.mode-phone .tbl input{font-size:16px;min-height:32px}
 
 /* pop-ups become full-width sheets */
@@ -396,3 +396,20 @@ html.mode-phone #access-ov > div{padding:24px 20px}
 @media (display-mode: standalone){
   #hdr{padding-top:max(0px,env(safe-area-inset-top))}
 }
+
+/* ── PHONE: SUMMARY OPS tab ──
+   The page builds its layout with inline grids (200px | 1fr | 300px, 4/3 columns…), so these rules match the inline text
+   and are all scoped to #cs. (The WhatsApp pre-plan picture is built outside #cs, so it keeps its own desktop layout.)
+   tests/device.test.js checks every pattern below still exists in js/05c-summary.js. */
+html.mode-phone #cs{overflow-x:auto;max-width:100%}
+html.mode-phone #cs [style*="grid-template-columns:200px 1fr 300px"]{grid-template-columns:minmax(0,1fr)!important}
+html.mode-phone #cs [style*="grid-template-columns:1fr 1fr auto"]{grid-template-columns:minmax(0,1fr)!important}
+html.mode-phone #cs [style*="repeat(4,1fr);gap:8px"],
+html.mode-phone #cs [style*="repeat(3,1fr);gap:8px"],
+html.mode-phone #cs [style*="repeat(4,1fr);gap:10px"],
+html.mode-phone #cs [style*="repeat(3,1fr);gap:10px"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html.mode-phone #cs [style*="min-width:180px"]{min-width:0!important}
+html.mode-phone #cs table{max-width:100%}
+html.mode-phone #cs table[data-grid]{min-width:0}
+html.mode-phone #cs table[data-grid] input{min-height:26px;padding:0 2px}
+html.mode-phone #cs > div:first-child{gap:6px}
