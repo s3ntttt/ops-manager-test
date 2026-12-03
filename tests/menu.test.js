@@ -158,3 +158,14 @@ test('menu: styles sit above the activity panel, work without the app variables,
 test('menu: the shared files are served', async () => {
   for (const f of ['public/shared/side-menu.js', 'public/shared/side-menu.css']) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
 });
+
+test('no login-screen flash when coming back to the roster page with a valid session', () => {
+  // the login overlay is hidden straight away when this tab already has a session…
+  const at = mainHtml.indexOf('id="access-ov"');
+  const script = mainHtml.indexOf("getItem('ops_token')", at);
+  assert.ok(script > at && script < mainHtml.indexOf('<!-- MAIN APP -->') + 600, 'inline hide script sits right after the overlay');
+  assert.match(mainHtml.slice(script - 40, script + 220), /ops_access'\)==='OK'\) document\.getElementById\('access-ov'\)\.style\.display='none'/);
+  // …and is shown again if the session check fails or the server cannot be reached
+  const main = read('public/js/99-main.js');
+  assert.equal((main.match(/getElementById\('access-ov'\)\.style\.display='flex'/g) || []).length, 2);
+});

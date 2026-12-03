@@ -35,6 +35,12 @@
   </div>
 </div>
 
+<script>
+  // Already logged in this tab (e.g. coming back from /kul/)? Don't flash the login screen while the session is re-checked.
+  // If the check fails, js/99-main.js shows it again.
+  try{ if(sessionStorage.getItem('ops_token') && sessionStorage.getItem('ops_access')==='OK') document.getElementById('access-ov').style.display='none'; }catch(e){}
+</script>
+
 <!-- MAIN APP -->
 <!-- HEADER -->
 <div id="hdr">

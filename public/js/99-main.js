@@ -38,10 +38,12 @@
           // Token expired — show login screen
           sessionStorage.removeItem('ops_token');
           sessionStorage.removeItem('ops_access');
+          document.getElementById('access-ov').style.display='flex';
         }
       } catch(e){
         // Server unreachable on refresh — show login
         console.warn('Could not refresh session:', e);
+        document.getElementById('access-ov').style.display='flex';
       }
     })();
   } else {
