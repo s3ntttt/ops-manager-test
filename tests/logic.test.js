@@ -175,3 +175,10 @@ test('schedValFraction: flight code with a window = away during it, at work the 
   assert.equal(app.ctx.schedValFraction('NIGHT (0000-0700)'), app.ctx.bkFraction({ time: '0000-0700', mcEl: false })); // a plain window is still presence
   assert.equal(app.ctx.schedValFraction('NIGHT\n(F5) 805/806 SIN'), 1);   // flight without a window: unchanged
 });
+
+test('staff card shows the staff ID next to designation and aircraft type', () => {
+  const st = { id: '12345', shortName: 'AZMAN', fullName: 'AZMAN BIN ALI', desig: 'LAT', desigCode: 'LAT', acType: 'NG/MAX', category: 'LAT',
+    schedVal: 'NIGHT', avail: { st: 'WORKING', lbl: 'NIGHT', cls: 'working', badge: 'bwk', raw: 'NIGHT' } };
+  const html = app.ctx.cardHTML(st, 'LO');
+  assert.match(html, /title="Staff ID">12345</);
+});

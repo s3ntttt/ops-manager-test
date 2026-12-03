@@ -262,7 +262,7 @@ function cardHTML(s, viewingDept){
         <button onclick="editNickname('${s.id}','${(s.fullName||'').replace(/'/g,"\\'")}',event)" class="np" title="Edit nickname" style="background:transparent;border:none;color:var(--txt3);font-size:10px;cursor:pointer;padding:0;line-height:1">✎</button>
       </div>
     </div>
-    <div class="cmeta">${s.desigCode||s.desig} · ${s.acType||s.fleet||'—'}</div>
+    <div class="cmeta">${s.desigCode||s.desig} · ${s.acType||s.fleet||'—'}${s.id?`<span style="color:var(--txt3);margin-left:6px" title="Staff ID">${s.id}</span>`:''}</div>
     <div style="display:flex;align-items:center;flex-wrap:wrap;gap:3px;margin-top:5px">
       <span class="badge ${a.badge}">${a.lbl}</span>${raw}${fromTag}${engTag}${wcTag}${adpTag}
     </div>
