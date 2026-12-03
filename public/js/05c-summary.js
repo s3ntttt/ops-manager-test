@@ -528,7 +528,11 @@ function _renderSummaryInner(el){
 
   // Count staff — half-shift and flying-on-duty count as 0.5
   const isFlyDuty=s=>s&&!s._manual&&/\(F\d\)/.test((s.schedVal||'').toUpperCase());
-  const hCount=arr=>arr.reduce((s,st)=>s+(st&&(effAvail(st)?.half||isFlyDuty(st))?0.5:1),0);
+  const hCount=arr=>arr.reduce((s,st)=>{
+    if(!st) return s+1;
+    if(isFlyDuty(st)&&/\(\d{4}-\d{4}\)/.test(st.schedVal||'')) return s+schedValFraction(st.schedVal); // flight with a time window: at work outside it
+    return s+((effAvail(st)?.half||isFlyDuty(st))?0.5:1);
+  },0);
   const fmtN=n=>n%1?n.toFixed(1):n;
   const bottomPanel = `
     <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:start;margin-top:10px;padding-top:10px;border-top:2px solid var(--b)">

@@ -168,3 +168,10 @@ test('dutyPageNow switches at 0700/1900 from 4 Dec 2026 (0600/1800 before)', () 
   assert.deepEqual({ ...p(2026, 12, 4, 18) }, { date: '2026-12-04', shift: 'DAY' });
   assert.deepEqual({ ...p(2026, 12, 4, 19) }, { date: '2026-12-04', shift: 'NIGHT' });
 });
+
+test('schedValFraction: flight code with a window = away during it, at work the rest (0.75)', () => {
+  app.setShift('NIGHT');
+  assert.equal(app.ctx.schedValFraction('NIGHT\n(F5) 805/806 SIN (1930-2230)'), 0.75);
+  assert.equal(app.ctx.schedValFraction('NIGHT (0000-0700)'), app.ctx.bkFraction({ time: '0000-0700', mcEl: false })); // a plain window is still presence
+  assert.equal(app.ctx.schedValFraction('NIGHT\n(F5) 805/806 SIN'), 1);   // flight without a window: unchanged
+});

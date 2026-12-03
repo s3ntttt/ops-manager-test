@@ -76,5 +76,9 @@ function schedValFraction(schedVal){
   if(/\(1\/2\)/.test(raw)) return 0.5;
   const m=raw.match(/\((\d{4})-(\d{4})\)/);
   if(!m) return 1;
-  return bkFraction({time:`${m[1]}-${m[2]}`, mcEl:false});
+  const f=bkFraction({time:`${m[1]}-${m[2]}`, mcEl:false});
+  // A flight code with a window, e.g. "(F5) 805/806 SIN (1930-2230)": the window is when he is AWAY flying,
+  // so he is at work for the rest of the shift (3h flight in a 12h shift = 0.75), not just for the window.
+  if(/\(F\d\)/.test(raw)) return Math.round((1-f)*100)/100;
+  return f;
 }
