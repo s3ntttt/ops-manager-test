@@ -37,21 +37,31 @@
 <!-- MAIN APP -->
 <!-- HEADER -->
 <div id="hdr">
-  <div class="logo">OPS MGR <em id="logo-shift">· SHIFT C</em></div>
+  <div style="display:flex;align-items:center;gap:10px">
+    <button id="menuBtn" class="menu-btn np" onclick="toggleMenu()" aria-label="Open menu" aria-expanded="false" aria-controls="side-menu" title="Menu"><span></span><span></span><span></span></button>
+    <div class="logo">OPS MGR <em id="logo-shift">· SHIFT C</em></div>
+  </div>
   <div style="display:flex;align-items:center;gap:10px">
     <span id="save-ts" style="font-size:10px;color:var(--txt3)"></span>
     <span id="fetch-ts" style="font-size:10px;color:var(--txt3)"></span>
     <span id="user-chip" style="display:none" title="Logged in as"></span>
-    <button id="logout-btn" class="btn btn-ghost btn-sm np" style="display:none;padding:2px 8px;font-size:10px;margin-right:6px" onclick="logout()" title="Log out">⎋ LOG OUT</button>
     <span id="presence-chip" title="Viewing now">👁 1</span>
     <button id="installBtn" class="btn btn-amber btn-sm np" style="display:none" onclick="installApp()" title="Install as an app on this device">📲 INSTALL</button>
     <button id="viewModeBtn" class="btn btn-ghost btn-sm np" style="display:none" onclick="toggleViewMode()" title="Switch between phone layout and full desktop layout">🖥 DESKTOP VIEW</button>
-    <button id="darkToggle" onclick="toggleDark()">🌙 DARK</button>
-    <button class="btn btn-ghost btn-sm np" onclick="openSettings()">⚙ CONFIG</button>
-    <a class="btn btn-ghost btn-sm np" href="/kul/" title="KUL daily movement and bay board (same login)" style="text-decoration:none;display:inline-block">KUL BOARD</a>
     <button class="btn btn-ghost btn-sm np" onclick="openAdpModal()" title="ADP Expiry Dates">🔖 ADP</button>
   </div>
 </div>
+
+<!-- SIDE MENU (opened with the 3-line button at the top left) -->
+<div id="side-bg" class="np" onclick="closeMenu()"></div>
+<nav id="side-menu" class="np" aria-label="Menu" aria-hidden="true">
+  <div class="side-hd"><span>MENU</span><button class="side-x" onclick="closeMenu()" aria-label="Close menu">✕</button></div>
+  <button id="darkToggle" onclick="toggleDark()">🌙 DARK</button>
+  <button class="side-item" onclick="openSettings()">⚙ CONFIG</button>
+  <a class="side-item" href="/kul/" title="KUL daily movement and bay board (same login)">KUL BOARD</a>
+  <div class="side-spacer"></div>
+  <button id="logout-btn" class="side-item" style="display:none" onclick="logout()" title="Log out">⎋ LOG OUT</button>
+</nav>
 
 <!-- CONTROL BAR -->
 <div id="ctrlbar" class="np">

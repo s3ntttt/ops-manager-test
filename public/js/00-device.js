@@ -86,3 +86,21 @@ if(typeof document !== 'undefined' && document.addEventListener){
   });
 }
 if(typeof document !== 'undefined' && document.readyState && document.readyState !== 'loading') applyDeviceMode();
+
+
+// ── Side menu (3-line button at the top left): dark/light, config, KUL board, log out ──
+function setMenu(open){
+  const m=document.getElementById('side-menu'), bg=document.getElementById('side-bg'), b=document.getElementById('menuBtn');
+  if(!m) return;
+  if(open){ m.classList.add('open'); if(bg) bg.classList.add('show'); } else { m.classList.remove('open'); if(bg) bg.classList.remove('show'); }
+  m.setAttribute('aria-hidden', open?'false':'true');
+  if(b) b.setAttribute('aria-expanded', open?'true':'false');
+}
+function toggleMenu(){ const m=document.getElementById('side-menu'); setMenu(!(m && m.classList.contains('open'))); }
+function closeMenu(){ setMenu(false); }
+// tapping an item closes the menu; Esc closes it too
+document.addEventListener('click', e=>{
+  const m=document.getElementById('side-menu');
+  if(m && m.classList.contains('open') && e.target && e.target.closest && e.target.closest('#side-menu .side-item, #side-menu #darkToggle')) closeMenu();
+});
+document.addEventListener('keydown', e=>{ if(e.key==='Escape') closeMenu(); });

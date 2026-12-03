@@ -51,7 +51,7 @@ function applyUser(u){
   document.body.classList.toggle('viewonly', isViewOnly());
   const chip=document.getElementById('user-chip');
   if(chip && _user.name){ chip.style.display='inline-block'; chip.textContent='👤 '+_user.name+(isViewOnly()?' · VIEW ONLY':''); chip.classList.toggle('vo',isViewOnly()); }
-  const lo=document.getElementById('logout-btn'); if(lo) lo.style.display=_user.name?'inline-block':'none';
+  const lo=document.getElementById('logout-btn'); if(lo) lo.style.display=_user.name?'block':'none';
   if(isViewOnly()) lockFirebaseWrites();
   if(typeof applyViewOnlyDom==='function') applyViewOnlyDom();
 }
