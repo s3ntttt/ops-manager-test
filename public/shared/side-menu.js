@@ -1,0 +1,89 @@
+/* Shared side menu: ONE menu for the OPS Manager (/) and the KUL board (/kul/). Edit it here and both pages change.
+   A page only needs:  <link rel="stylesheet" href="/shared/side-menu.css">, an empty <span id="menuSlot"></span> where the
+   3-line button goes, and this script at the end of <body>.
+   Items: ROSTER, KUL BOARD, DARK/LIGHT, CONFIG, LOG OUT.  The OPS Manager page has the real CONFIG window and log-out; on the
+   KUL page CONFIG opens the OPS Manager at its CONFIG window and LOG OUT clears the session and goes back to the login. */
+(function () {
+  "use strict";
+  var doc = document, win = window;
+  var onKul = /^\/kul(\/|$)/.test((win.location && win.location.pathname) || "/");
+  var DARK_KEY = "opsDark";
+
+  /* ---- dark / light (same saved choice on both pages) ---- */
+  function savedDark() { try { return win.localStorage.getItem(DARK_KEY) === "1"; } catch (e) { return false; } }
+  function paintDark(dark) {
+    if (doc.body && doc.body.classList) doc.body.classList.toggle("dark", dark);
+    var root = doc.documentElement;   // the KUL page has its own light-only colours: dark = a colour inversion of the whole page
+    if (root && root.dataset && root.dataset.darkMode === "invert") root.classList.toggle("kul-dark", dark);
+    var b = doc.getElementById("darkToggle");
+    if (b) b.textContent = dark ? "☀ LIGHT" : "🌙 DARK";
+  }
+  win.opsToggleDark = function () {
+    var dark = !(doc.body && doc.body.classList && doc.body.classList.contains("dark"));
+    try { win.localStorage.setItem(DARK_KEY, dark ? "1" : "0"); } catch (e) { /* storage blocked */ }
+    paintDark(dark);
+  };
+
+  /* ---- config and log out ---- */
+  win.opsMenuConfig = function () {
+    if (typeof win.openSettings === "function") win.openSettings();
+    else win.location.href = "/#config";                    // KUL page: the OPS Manager opens its CONFIG window
+  };
+  win.opsLogout = function () {
+    if (typeof win.logout === "function") { win.logout(); return; }
+    if (!win.confirm("Log out?")) return;
+    try { win.sessionStorage.removeItem("ops_token"); win.sessionStorage.removeItem("ops_access"); } catch (e) { /* ignore */ }
+    win.location.href = "/";
+  };
+
+  /* ---- open / close ---- */
+  function setMenu(open) {
+    var m = doc.getElementById("side-menu"), bg = doc.getElementById("side-bg"), b = doc.getElementById("menuBtn");
+    if (!m) return;
+    if (open) { m.classList.add("open"); if (bg) bg.classList.add("show"); } else { m.classList.remove("open"); if (bg) bg.classList.remove("show"); }
+    m.setAttribute("aria-hidden", open ? "false" : "true");
+    if (b) b.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  win.toggleMenu = function () { var m = doc.getElementById("side-menu"); setMenu(!(m && m.classList.contains("open"))); };
+  win.closeMenu = function () { setMenu(false); };
+
+  /* ---- build the button + drawer ---- */
+  function build() {
+    if (doc.getElementById("side-menu")) return;
+    var cur = function (isKulItem) { return (isKulItem === onKul) ? " side-cur" : ""; };
+    var slot = doc.getElementById("menuSlot");
+    if (slot) {
+      var btn = doc.createElement("button");
+      btn.id = "menuBtn"; btn.className = "menu-btn np";
+      btn.setAttribute("onclick", "toggleMenu()"); btn.setAttribute("aria-label", "Open menu");
+      btn.setAttribute("aria-expanded", "false"); btn.setAttribute("aria-controls", "side-menu"); btn.title = "Menu";
+      btn.innerHTML = "<span></span><span></span><span></span>";
+      slot.appendChild(btn);
+    }
+    var bg = doc.createElement("div"); bg.id = "side-bg"; bg.className = "np"; bg.setAttribute("onclick", "closeMenu()");
+    var nav = doc.createElement("nav"); nav.id = "side-menu"; nav.className = "np"; nav.setAttribute("aria-label", "Menu"); nav.setAttribute("aria-hidden", "true");
+    nav.innerHTML =
+      '<div class="side-hd"><span>MENU</span><button class="side-x" onclick="closeMenu()" aria-label="Close menu">✕</button></div>' +
+      '<a class="side-item' + cur(false) + '" href="/">ROSTER</a>' +
+      '<a class="side-item' + cur(true) + '" href="/kul/" title="KUL daily movement and bay board (same login)">KUL BOARD</a>' +
+      '<button id="darkToggle" onclick="opsToggleDark()">🌙 DARK</button>' +
+      '<button class="side-item" onclick="opsMenuConfig()">⚙ CONFIG</button>' +
+      '<div class="side-spacer"></div>' +
+      '<button id="logout-btn" class="side-item" style="display:none" onclick="opsLogout()" title="Log out">⎋ LOG OUT</button>';
+    doc.body.appendChild(bg); doc.body.appendChild(nav);
+    paintDark(savedDark());
+    if (onKul) {                                             // the KUL page has no login code of its own: show LOG OUT when a session exists
+      var lo = doc.getElementById("logout-btn"), has = false;
+      try { has = !!win.sessionStorage.getItem("ops_token"); } catch (e) { /* ignore */ }
+      if (lo && has) lo.style.display = "block";
+    }
+  }
+  build();
+
+  // tapping an item closes the menu (Esc too)
+  doc.addEventListener("click", function (e) {
+    var m = doc.getElementById("side-menu");
+    if (m && m.classList.contains("open") && e.target && e.target.closest && e.target.closest("#side-menu .side-item, #side-menu #darkToggle")) win.closeMenu();
+  });
+  doc.addEventListener("keydown", function (e) { if (e.key === "Escape") win.closeMenu(); });
+})();

@@ -24,10 +24,11 @@ test('kul/index.html loads Firebase and kul-host.js BEFORE kul-board.js', () => 
   assert.ok(i('firebase-database-compat') < i('/kul/kul-host.js') && i('/kul/kul-host.js') < i('/kul/kul-board.js'));
 });
 
-test('main app header links to /kul/ in the same tab (so the login session carries over)', () => {
-  const m = read('public/index.html').match(/<a[^>]*href="\/kul\/"[^>]*>/);
-  assert.ok(m, 'link exists');
-  assert.ok(!/target=/.test(m[0]), 'must not open a new tab (sessionStorage would be lost)');
+test('both pages use the shared side menu (it links to /kul/ in the same tab, so the login session carries over)', () => {
+  const js = read('public/shared/side-menu.js');
+  const m = js.match(/<a class="side-item[^>]*href="\/kul\/"[^>]*>/);
+  assert.ok(m, 'KUL link exists in the shared menu');
+  assert.doesNotMatch(m[0], /target=/);
 });
 
 // ── kul-host.js: mode and Firebase use ──
@@ -169,7 +170,7 @@ test('server: /kul/ serves the KUL page, its files, and the catch-all/API are un
   const noSlash = await get('/kul');
   assert.equal(noSlash.status, 200);
   assert.match(await noSlash.text(), /KUL Daily Movement/);
-  for (const f of ['/kul/kul-host.js', '/kul/kul-board.js', '/kul/kul.css', '/kul/vendor/pdf.min.js', '/kul/vendor/exceljs.min.js']) assert.equal((await get(f)).status, 200, f);
+  for (const f of ['/shared/side-menu.js', '/shared/side-menu.css', '/kul/kul-host.js', '/kul/kul-board.js', '/kul/kul.css', '/kul/vendor/pdf.min.js', '/kul/vendor/exceljs.min.js']) assert.equal((await get(f)).status, 200, f);
   assert.match(await (await get('/some/unknown/route')).text(), /OPS MGR/);       // main app catch-all still works
   assert.equal((await get('/api/health')).status, 200);
 });

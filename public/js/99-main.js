@@ -32,6 +32,8 @@
           applyUser(data.user);
           document.getElementById('access-ov').style.display='none';
           fbSignIn(data.firebaseToken);
+          // coming from the KUL page's menu (CONFIG item) -> open the CONFIG window; view-only logins just land on the roster
+          if(location.hash==='#config'){ history.replaceState(null,'',location.pathname+location.search); if(!isViewOnly()) openSettings(); }
         } else {
           // Token expired — show login screen
           sessionStorage.removeItem('ops_token');

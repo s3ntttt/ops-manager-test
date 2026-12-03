@@ -468,6 +468,7 @@ async function loadLastDate(){
 let saveTimer=null, pendingSave=false;
 // ── DARK MODE ──
 function toggleDark(){
+  if(typeof opsToggleDark==='function'){ opsToggleDark(); return; }   // shared side-menu.js does it (same on the KUL page)
   const dark=document.body.classList.toggle('dark');
   localStorage.setItem('opsDark',dark?'1':'0');
   document.getElementById('darkToggle').textContent=dark?'☀ LIGHT':'🌙 DARK';

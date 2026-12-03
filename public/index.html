@@ -18,6 +18,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="/shared/side-menu.css">
 </head>
 <body>
 
@@ -38,7 +39,7 @@
 <!-- HEADER -->
 <div id="hdr">
   <div style="display:flex;align-items:center;gap:10px">
-    <button id="menuBtn" class="menu-btn np" onclick="toggleMenu()" aria-label="Open menu" aria-expanded="false" aria-controls="side-menu" title="Menu"><span></span><span></span><span></span></button>
+    <span id="menuSlot"></span>
     <div class="logo">OPS MGR <em id="logo-shift">· SHIFT C</em></div>
   </div>
   <div style="display:flex;align-items:center;gap:10px">
@@ -51,17 +52,6 @@
     <button class="btn btn-ghost btn-sm np" onclick="openAdpModal()" title="ADP Expiry Dates">🔖 ADP</button>
   </div>
 </div>
-
-<!-- SIDE MENU (opened with the 3-line button at the top left) -->
-<div id="side-bg" class="np" onclick="closeMenu()"></div>
-<nav id="side-menu" class="np" aria-label="Menu" aria-hidden="true">
-  <div class="side-hd"><span>MENU</span><button class="side-x" onclick="closeMenu()" aria-label="Close menu">✕</button></div>
-  <button id="darkToggle" onclick="toggleDark()">🌙 DARK</button>
-  <button class="side-item" onclick="openSettings()">⚙ CONFIG</button>
-  <a class="side-item" href="/kul/" title="KUL daily movement and bay board (same login)">KUL BOARD</a>
-  <div class="side-spacer"></div>
-  <button id="logout-btn" class="side-item" style="display:none" onclick="logout()" title="Log out">⎋ LOG OUT</button>
-</nav>
 
 <!-- CONTROL BAR -->
 <div id="ctrlbar" class="np">
@@ -310,6 +300,7 @@
   </div>
 </div>
 
+<script src="/shared/side-menu.js"></script>
 <script src="js/00-device.js"></script>
 <script src="js/01-core-auth-sync.js"></script>
 <script src="js/02-state.js"></script>

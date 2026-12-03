@@ -143,3 +143,10 @@
     tr { page-break-inside: avoid; }
     .legend { font-size: 9px; margin-top: 6px; color: #000; }
   }
+
+  /* title row with the shared side-menu button */
+  .kul-title { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  .kul-title h1 { margin: 0; }
+  /* dark mode on this page = colour inversion of the whole page (this page only has light colours); hues are kept */
+  html.kul-dark { filter: invert(1) hue-rotate(180deg); background: #f7f8fa; }
+  @media print { html.kul-dark { filter: none; } }

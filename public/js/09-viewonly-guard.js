@@ -7,7 +7,7 @@ const VO_SAFE_CALLS=new Set([
   'switchTab','toggleActLog','toggleDark','filterStaff','clearSearch','closeSnap','printSummary','exportTxt','copyClip',
   'copyBriefingText','openBriefingModal','closeBriefingModal','openPrePlanSnapshot','sharePrePlanImage','downloadPrePlanImage',
   'copyPrePlanText','closePrePlanModal','renderSummary','renderAdpModal','logout','dateChanged','loadRoster','fbLoad',
-  'openAdpModal','closeAdpModal','toggleMenu','closeMenu','event.stopPropagation','document.getElementById',
+  'openAdpModal','closeAdpModal','toggleMenu','closeMenu','opsToggleDark','opsLogout','event.stopPropagation','document.getElementById',
 ]);
 
 // A handler (inline onclick text) is allowed for view-only users if every function it calls is on the safe list
