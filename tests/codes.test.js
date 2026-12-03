@@ -36,6 +36,9 @@ const AV = [
   ['NIGHT', 'NIGHT', 'WORKING'],
   ['NIGHT (0000-0700)', 'NIGHT', 'WORKING'],
   ['(1/2) NIGHT', 'NIGHT', 'WORKING'],
+  ['(1/2) NIGHT (LO)', 'NIGHT', 'WORKING'],
+  ['(1/2) NIGHT (0100-0600)', 'NIGHT', 'WORKING'],
+  ['(1/2) DAY', 'NIGHT', 'OTHER'],
   ['DAY', 'NIGHT', 'OTHER_SHIFT'],
   ['(D5) B/U SZB', 'DAY', 'OUTSTATION'],
   ['AL', 'NIGHT', 'LEAVE'],
@@ -50,3 +53,7 @@ for (const [cell, shift, want] of AV) {
     assert.equal(availOf(cell, shift).st, want);
   });
 }
+
+test('availOf: (1/2) NIGHT with a suffix is a half-shift worker', () => {
+  assert.equal(availOf('(1/2) NIGHT (LO)', 'NIGHT').half, true);
+});

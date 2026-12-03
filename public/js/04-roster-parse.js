@@ -657,6 +657,8 @@ function availOf(v, shift){
   if(!raw||raw==='-'||raw==='0'||raw==='FALSE') return { st:'UNKNOWN', lbl:'—', cls:'off', badge:'bof', raw };
   if(raw===shift) return { st:'WORKING', lbl:shift, cls:'working', badge:'bwk', raw };
   if(raw===`(1/2) ${shift}`) return { st:'WORKING', lbl:'½', cls:'working', badge:'bwk', raw, half:true };
+  // Half shift with anything after it, e.g. "(1/2) NIGHT (0100-0600)" or "(1/2) NIGHT (LO)" — still a half-shift worker
+  if(new RegExp('^\\(1/2\\)\\s*'+shift+'(?![A-Z])').test(raw)) return { st:'WORKING', lbl:'½', cls:'working', badge:'bwk', raw, half:true };
   // If cell contains the shift word but also has a course/task code, treat as WORKING
   if(raw.includes(shift)&&(raw.includes('(C')||raw.includes('COURSE')||raw.includes('TRNG')||raw.includes('REC')||raw.includes('(T')))
     return { st:'WORKING', lbl:shift+' (C)', cls:'working', badge:'bwk', raw };
