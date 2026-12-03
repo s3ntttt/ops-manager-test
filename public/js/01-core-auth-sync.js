@@ -138,6 +138,7 @@ async function refreshSession(){
 function showSessionExpired(){
   sessionStorage.removeItem('ops_token'); sessionStorage.removeItem('ops_access');
   _sessionToken = null; _user={name:'',mode:'edit'};
+  { const lo=document.getElementById('logout-btn'); if(lo) lo.style.display='none'; }
   const ov=document.getElementById('access-ov'); if(ov) ov.style.display='flex';
   const err=document.getElementById('access-err'); if(err) err.textContent='Session expired — enter the access code to continue. Your unsaved changes are kept.';
 }

@@ -140,6 +140,11 @@ test('menu: LOG OUT uses the roster page logout, or clears the session on KUL; o
   assert.equal(stay.session.ops_token, 'tok');                // cancelled: still logged in
   const out = runMenu({ pathname: '/kul/' });
   assert.notEqual(out.byId['logout-btn'].style.display, 'block');   // no session: no LOG OUT item
+  // roster page: shown at once when the tab has a session (not only after the login check finishes); hidden without one
+  assert.equal(runMenu({ pathname: '/', token: 'tok' }).byId['logout-btn'].style.display, 'block');
+  assert.notEqual(runMenu({ pathname: '/' }).byId['logout-btn'].style.display, 'block');
+  // an expired session hides it again
+  assert.match(read('public/js/01-core-auth-sync.js'), /function showSessionExpired\(\)\{[\s\S]*?getElementById\('logout-btn'\)[\s\S]*?display='none'/);
 });
 
 test('menu: view-only logins can open the menu, switch dark/light and log out; CONFIG stays blocked', () => {
@@ -168,4 +173,9 @@ test('no login-screen flash when coming back to the roster page with a valid ses
   // …and is shown again if the session check fails or the server cannot be reached
   const main = read('public/js/99-main.js');
   assert.equal((main.match(/getElementById\('access-ov'\)\.style\.display='flex'/g) || []).length, 2);
+});
+
+test('the SETUP window is closed by default (it used to show for a moment on every page load)', () => {
+  assert.match(mainHtml, /<div class="overlay" id="setup-ov">/);
+  assert.doesNotMatch(mainHtml, /class="overlay show"/);
 });

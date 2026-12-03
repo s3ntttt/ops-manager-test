@@ -72,11 +72,10 @@
       '<button id="logout-btn" class="side-item" style="display:none" onclick="opsLogout()" title="Log out">⎋ LOG OUT</button>';
     doc.body.appendChild(bg); doc.body.appendChild(nav);
     paintDark(savedDark());
-    if (onKul) {                                             // the KUL page has no login code of its own: show LOG OUT when a session exists
-      var lo = doc.getElementById("logout-btn"), has = false;
-      try { has = !!win.sessionStorage.getItem("ops_token"); } catch (e) { /* ignore */ }
-      if (lo && has) lo.style.display = "block";
-    }
+    // LOG OUT is shown as soon as this tab has a session (on the roster page the app's own login code keeps it up to date afterwards)
+    var lo = doc.getElementById("logout-btn"), has = false;
+    try { has = !!win.sessionStorage.getItem("ops_token"); } catch (e) { /* ignore */ }
+    if (lo && has) lo.style.display = "block";
   }
   build();
 
