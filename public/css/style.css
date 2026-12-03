@@ -405,9 +405,13 @@ html.mode-phone #cs{overflow-x:auto;max-width:100%}
 html.mode-phone #cs [style*="grid-template-columns:200px 1fr 300px"]{grid-template-columns:minmax(0,1fr)!important}
 html.mode-phone #cs [style*="grid-template-columns:1fr 1fr auto"]{grid-template-columns:minmax(0,1fr)!important}
 html.mode-phone #cs [style*="repeat(4,1fr);gap:8px"],
-html.mode-phone #cs [style*="repeat(3,1fr);gap:8px"],
+html.mode-phone #cs [style*="repeat(3,1fr);gap:8px"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+/* AVAILABILITY: each little table has 5 columns, so they get a full row each (side by side they overlapped) */
 html.mode-phone #cs [style*="repeat(4,1fr);gap:10px"],
-html.mode-phone #cs [style*="repeat(3,1fr);gap:10px"]{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html.mode-phone #cs [style*="repeat(3,1fr);gap:10px"]{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+html.mode-phone #cs table{table-layout:auto}
+/* leave room under the last buttons for the browser's bottom bar */
+html.mode-phone #content{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 html.mode-phone #cs [style*="min-width:180px"]{min-width:0!important}
 html.mode-phone #cs table{max-width:100%}
 html.mode-phone #cs table[data-grid]{min-width:0}
