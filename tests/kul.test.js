@@ -1,0 +1,175 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const { spawn } = require('node:child_process');
+const { loadApp } = require('./helpers');
+
+const ROOT = path.join(__dirname, '..');
+const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
+
+// ── files ──
+test('KUL pack is in public/kul and NOT in public/js (the test sandbox loads public/js)', () => {
+  for (const f of ['index.html', 'kul.css', 'kul-board.js', 'kul-host.js', 'vendor/pdf.min.js', 'vendor/pdf.worker.min.js', 'vendor/exceljs.min.js'])
+    assert.ok(fs.existsSync(path.join(ROOT, 'public/kul', f)), 'missing public/kul/' + f);
+  assert.deepEqual(fs.readdirSync(path.join(ROOT, 'public/js')).filter(f => /kul/i.test(f)), []);
+  assert.equal(loadApp().ctx.KUL_HOST, undefined);
+});
+
+test('kul/index.html loads Firebase and kul-host.js BEFORE kul-board.js', () => {
+  const h = read('public/kul/index.html');
+  const i = n => h.indexOf(n);
+  assert.ok(i('firebase-app-compat') > 0 && i('firebase-auth-compat') > 0 && i('firebase-database-compat') > 0);
+  assert.ok(i('firebase-database-compat') < i('/kul/kul-host.js') && i('/kul/kul-host.js') < i('/kul/kul-board.js'));
+});
+
+test('main app header links to /kul/ in the same tab (so the login session carries over)', () => {
+  const m = read('public/index.html').match(/<a[^>]*href="\/kul\/"[^>]*>/);
+  assert.ok(m, 'link exists');
+  assert.ok(!/target=/.test(m[0]), 'must not open a new tab (sessionStorage would be lost)');
+});
+
+// ── kul-host.js: mode and Firebase use ──
+const b64u = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const tokenOf = claims => 'h.' + b64u(claims) + '.s';
+const inFuture = () => Math.floor(Date.now() / 1000) + 3600;
+
+function loadHost({ token, fetchImpl, withFirebase } = {}) {
+  const calls = { sets: [], removes: [], signIn: [], init: 0 };
+  const store = token === undefined ? {} : { ops_token: token };
+  const mkRef = p => ({
+    set: v => { calls.sets.push([p, v]); return Promise.resolve(); },
+    remove: () => { calls.removes.push(p); return Promise.resolve(); },
+    once: () => Promise.resolve({ val: () => (p === 'kulBoard/index' ? { '2026-12-03': 1, '2026-12-04': 2 } : p === 'kulBoard/boards/2026-12-04' ? { v: 1 } : null) }),
+  });
+  const firebase = withFirebase ? {
+    apps: [],
+    initializeApp() { calls.init++; this.apps.push({}); },
+    auth: () => ({ signInWithCustomToken: t => { calls.signIn.push(t); return Promise.resolve(); } }),
+    database: () => ({ ref: mkRef }),
+  } : undefined;
+  const bar = { style: {}, appendChild() {}, set innerHTML(v) {} };
+  const window = {
+    sessionStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = v; } },
+    atob: s => Buffer.from(s, 'base64').toString('binary'),
+    fetch: fetchImpl || (async () => { throw new Error('no network'); }),
+    firebase,
+  };
+  const document = { getElementById: () => bar, createElement: () => ({ style: {}, appendChild() {} }), createTextNode: () => ({}), body: { insertBefore() {}, firstChild: null } };
+  const ctx = vm.createContext({ window, document, console, Promise, JSON, Date, Math, Object, decodeURIComponent, String, Error });
+  vm.runInContext(read('public/kul/kul-host.js'), ctx, { filename: 'kul-host.js' });
+  return { host: window.KUL_HOST, calls, store };
+}
+
+test('kul-host: mode stays "view" when the login cannot be read', () => {
+  assert.equal(loadHost().host.mode, 'view');                                         // no token
+  assert.equal(loadHost({ token: '' }).host.mode, 'view');
+  assert.equal(loadHost({ token: 'not-a-token' }).host.mode, 'view');                 // garbage
+  assert.equal(loadHost({ token: 'a.%%%.c' }).host.mode, 'view');
+  assert.equal(loadHost({ token: tokenOf({ name: 'X' }) }).host.mode, 'view');        // no mode claim
+  assert.equal(loadHost({ token: tokenOf({ name: 'X', mode: 'EDIT', exp: inFuture() }) }).host.mode, 'view');   // only exactly "edit"
+  assert.equal(loadHost({ token: tokenOf({ name: 'X', mode: 'admin', exp: inFuture() }) }).host.mode, 'view');
+  assert.equal(loadHost({ token: tokenOf({ name: 'X', mode: 'edit', exp: 1 }) }).host.mode, 'view');            // expired
+  assert.equal(loadHost({ token: tokenOf({ name: 'X', mode: 'view', exp: inFuture() }) }).host.mode, 'view');
+});
+
+test('kul-host: a valid edit session gives mode "edit" and the login name', () => {
+  const { host } = loadHost({ token: tokenOf({ name: 'WILSENT', mode: 'edit', exp: inFuture() }) });
+  assert.equal(host.mode, 'edit');
+  assert.equal(host.userName, 'WILSENT');
+});
+
+test('kul-host: view login never writes, and reading without a login fails instead of guessing', async () => {
+  const v = loadHost({ token: tokenOf({ name: 'AMIR', mode: 'view', exp: inFuture() }), withFirebase: true,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ token: 'new', firebaseConfig: { projectId: 'p' }, firebaseToken: 'fbt', user: { name: 'AMIR', mode: 'view' } }) }) });
+  await v.host.saveBoard('2026-12-04', { v: 1 });
+  await v.host.saveInputs('2026-12-04', { a: 1 });
+  await v.host.forgetInputs('2026-12-04');
+  assert.deepEqual(v.calls.sets, []);
+  assert.deepEqual(v.calls.removes, []);
+  const none = loadHost({ withFirebase: true });
+  await assert.rejects(() => none.host.loadBoard('2026-12-04'), /not logged in/);
+  assert.equal(none.host.mode, 'view');
+});
+
+test('kul-host: edit login signs in with the server token, saves board + date index, lists dates', async () => {
+  const e = loadHost({ token: tokenOf({ name: 'WILSENT', mode: 'edit', exp: inFuture() }), withFirebase: true,
+    fetchImpl: async (url, opt) => {
+      assert.equal(url, '/api/auth');
+      assert.ok(JSON.parse(opt.body).token, 'sends the session token for renewal');
+      return { ok: true, status: 200, json: async () => ({ token: 'renewed', firebaseConfig: { projectId: 'p' }, firebaseToken: 'fbt', user: { name: 'WILSENT', mode: 'edit' } }) };
+    } });
+  await e.host.saveBoard('2026-12-04', { v: 1, savedAt: 123 });
+  assert.deepEqual(e.calls.signIn, ['fbt']);
+  assert.equal(e.calls.init, 1);
+  assert.deepEqual(e.calls.sets, [['kulBoard/boards/2026-12-04', { v: 1, savedAt: 123 }], ['kulBoard/index/2026-12-04', 123]]);
+  assert.equal(e.store.ops_token, 'renewed');
+  assert.deepEqual(await e.host.listBoardDates(), ['2026-12-04', '2026-12-03']);
+  assert.deepEqual(await e.host.loadBoard('2026-12-04'), { v: 1 });
+});
+
+test('kul-host: if the server says the session expired, the page drops to view', async () => {
+  const x = loadHost({ token: tokenOf({ name: 'W', mode: 'edit', exp: inFuture() }), withFirebase: true,
+    fetchImpl: async () => ({ ok: false, status: 401, json: async () => ({}) }) });
+  await assert.rejects(() => x.host.loadBoard('2026-12-04'), /session expired/);
+  assert.equal(x.host.mode, 'view');
+});
+
+test('kul-host: the server can downgrade an edit-looking token to view', async () => {
+  const x = loadHost({ token: tokenOf({ name: 'W', mode: 'edit', exp: inFuture() }), withFirebase: true,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ token: 't', firebaseConfig: {}, firebaseToken: 'f', user: { name: 'W', mode: 'view' } }) }) });
+  await x.host.loadBoard('2026-12-04');
+  assert.equal(x.host.mode, 'view');
+  await x.host.saveBoard('2026-12-04', { v: 1 });
+  assert.deepEqual(x.calls.sets, []);
+});
+
+// ── Firebase rules text ──
+test('FIREBASE_SECURITY.md rules: kulBoard readable by any signed-in login, writable by edit only; old rules unchanged', () => {
+  const md = read('FIREBASE_SECURITY.md');
+  const block = md.match(/```json\n([\s\S]*?)\n```/)[1];
+  const rules = JSON.parse(block).rules;
+  assert.equal(rules['.read'], false);
+  assert.equal(rules['.write'], false);
+  for (const k of ['inputs', 'boards', 'index']) {
+    assert.equal(rules.kulBoard[k]['.read'], 'auth.token.mode != null');
+    assert.equal(rules.kulBoard[k]['.write'], "auth.token.mode == 'edit'");
+  }
+  for (const k of ['shifts', 'settings', 'activityLog', 'snapshots']) assert.equal(rules[k]['.write'], "auth.token.mode == 'edit'");
+  assert.equal(rules.presence['.write'], 'auth.token.mode != null');
+});
+
+// ── service worker ──
+test('service worker: still skips /api and other origins; cache name bumped for the new /kul/ files', () => {
+  const sw = read('public/sw.js');
+  assert.match(sw, /startsWith\('\/api\/'\)/);
+  assert.match(sw, /url\.origin !== self\.location\.origin/);
+  assert.doesNotMatch(sw, /ops-shell-v1/);
+});
+
+// ── server: /kul/ is served, /api and the catch-all still work ──
+const PORT = 3800 + Math.floor(Math.random() * 300);
+let proc;
+test.before(async () => {
+  proc = spawn(process.execPath, ['server.js'], { cwd: ROOT, env: { ...process.env, PORT, JWT_SECRET: 'kul-test-secret', ACCESS_CODE: 'x1' }, stdio: 'ignore' });
+  for (let i = 0; i < 50; i++) {
+    try { if ((await fetch(`http://localhost:${PORT}/api/health`)).ok) return; } catch {}
+    await new Promise(r => setTimeout(r, 100));
+  }
+  throw new Error('server did not start');
+});
+test.after(() => proc && proc.kill());
+const get = p => fetch(`http://localhost:${PORT}${p}`, { redirect: 'follow' });
+
+test('server: /kul/ serves the KUL page, its files, and the catch-all/API are unaffected', async () => {
+  const page = await get('/kul/');
+  assert.equal(page.status, 200);
+  assert.match(await page.text(), /KUL Daily Movement/);
+  const noSlash = await get('/kul');
+  assert.equal(noSlash.status, 200);
+  assert.match(await noSlash.text(), /KUL Daily Movement/);
+  for (const f of ['/kul/kul-host.js', '/kul/kul-board.js', '/kul/kul.css', '/kul/vendor/pdf.min.js', '/kul/vendor/exceljs.min.js']) assert.equal((await get(f)).status, 200, f);
+  assert.match(await (await get('/some/unknown/route')).text(), /OPS MGR/);       // main app catch-all still works
+  assert.equal((await get('/api/health')).status, 200);
+});

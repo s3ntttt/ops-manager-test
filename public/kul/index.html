@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>KUL Daily Movement &amp; Bay Board</title>
+<link rel="stylesheet" href="/kul/kul.css" />
+<script src="/kul/vendor/pdf.min.js"></script>
+<script src="/kul/vendor/exceljs.min.js"></script>
+</head>
+<body>
+<header>
+  <p style="margin:0 0 6px"><a href="/">&larr; OPS Manager</a></p>
+  <h1>KUL Daily Movement &amp; Bay Board</h1>
+  <p id="pageIntro">Upload the movement plan(s), EOB list, SOC and parking bay as they arrive — builds and validates the merged MYT board in your browser. Nothing is uploaded to a server.</p>
+</header>
+
+<main>
+
+  <div class="card input-card">
+    <h2>1 · Previous Day's Movement Plan (PDF) — optional</h2>
+    <label for="prevPdfInput">Upload PDF</label>
+    <input type="file" id="prevPdfInput" accept="application/pdf" />
+    <label for="prevMovementText">Extracted text (review / fix spacing before parsing)</label>
+    <textarea id="prevMovementText" placeholder="Optional — yesterday's movement plan. Used only to fill in the ARR side of today's rows whose inbound flight isn't in today's file."></textarea>
+    <p class="hint" id="prevPdfStatus">
+      If a tail's departure has no matching arrival in today's file, and that tail landed on the date you pick (below) at 04:00 MYT
+      or later, the arrival is filled in and marked with * . An arrival from the previous day, or before 04:00, is a night-stop and stays blank.
+    </p>
+  </div>
+
+  <div class="card input-card">
+    <h2>2 · Daily Movement Plan (PDF) — base revision</h2>
+    <label for="revPdfInput">Upload PDF</label>
+    <input type="file" id="revPdfInput" accept="application/pdf" />
+    <label for="revText">Extracted text (review / fix spacing before parsing)</label>
+    <textarea id="revText" placeholder="The day's first movement plan (the base). With no new revision in box 3, the board is built from this. Once a new revision is in box 3, the board keeps this plan's row order."></textarea>
+    <label style="display:block;margin-top:8px"><input type="checkbox" id="keepBaseOrder" checked /> Keep the board in this base plan's order when a new revision is loaded (retimed flights hold their position)</label>
+    <p class="hint" id="revPdfStatus">
+      Build from this alone for the first plan of the day. When the new revision comes, paste/upload it in box 3 and build again: the report
+      then lists what is new, removed, moved to another aircraft or retimed, and the board keeps this order.
+    </p>
+  </div>
+
+  <div class="card input-card">
+    <h2>3 · New Revision Movement Plan (PDF) — optional</h2>
+    <label for="pdfInput">Upload PDF</label>
+    <input type="file" id="pdfInput" accept="application/pdf" />
+    <label for="movementText">Extracted text (review / fix spacing before parsing)</label>
+    <textarea id="movementText" placeholder="Optional — the new revision of the same day's plan. When filled, the board is built from this revision and ordered as per box 2. Leave empty to build from box 2."></textarea>
+    <p class="hint" id="pdfStatus"></p>
+  </div>
+
+  <div class="card input-card">
+    <h2>4 · EOB list (PDF) — optional</h2>
+    <label for="eobPdfInput">Upload PDF</label>
+    <input type="file" id="eobPdfInput" accept="application/pdf" />
+    <label for="eobText">Extracted text (review before building)</label>
+    <textarea id="eobText" placeholder="Optional — the EOB-on-duty list for the day. The EOB name is written on each KUL departure, matched by departure flight number and date."></textarea>
+    <p class="hint" id="eobPdfStatus">
+      The EOB goes with the departure flight number (the aircraft doesn't matter). Only departures from KUL are filled in
+      (sectors starting KUL-), matched by flight number and date. Flights not on the EOB list stay blank. Anything that
+      doesn't line up (a different time, or an EOB flight that isn't on the board) is flagged in the report for you to check.
+    </p>
+  </div>
+
+  <div class="card input-card">
+    <h2>5 · SOC allocation from MCC — optional</h2>
+    <label for="socImgInput">Upload MCC chart screenshot(s)</label>
+    <input type="file" id="socImgInput" accept="image/*" multiple />
+    <p class="hint" id="socImgStatus">
+      The tool finds the pink SOC boxes, reads the aircraft name, station and the arrival flight each SOC follows, and works out the times from the red UTC-midnight lines.
+      Include both red vertical lines, the aircraft names on the left and the whole pink box. Times are read from bar positions (about 10 minutes accuracy).
+      The first time you use this it downloads a text-reading library, so it needs internet.
+    </p>
+    <label for="socText">SOC list (one per line, KUL time — review before building)</label>
+    <textarea id="socText" placeholder="Optional. One SOC per line, e.g.&#10;9M-LRG SOC 0840-1000&#10;9M-LRQ SOC 1500-1840&#10;Only SOC at KUL is used. Add (PEN) etc. after the reg to mark one away from KUL (ignored)."></textarea>
+    <p class="hint">
+      Each SOC is written into the REMARK of that aircraft's row, on the arrival it follows. If the aircraft is not on the board or the timing does not fit, the report flags it.
+    </p>
+  </div>
+
+  <div class="card input-card">
+    <h2>6 · Parking Bay Allotment (text) — optional</h2>
+    <label for="bayText">Paste bay allotment text</label>
+    <textarea id="bayText" placeholder="Paste the parking bay allotment text here, e.g.:&#10;9M-LNA&#10;ARR OD100 DEP OD101 -B23&#10;ARR OD102 N/S KUL -TBA"></textarea>
+    <p class="hint">This usually arrives separately, later. You can build the board without it, then paste it in and build again to fill in the BAY column.</p>
+  </div>
+
+  <div class="card">
+    <h2 id="buildTitle">7 · Build the board</h2>
+    <label for="baseDate">Base date for the plan</label>
+    <input type="date" id="baseDate" />
+    <p class="hint" id="dayMemo"></p>
+    <p class="hint" id="savedDates"></p>
+    <button class="btn-secondary" id="forgetDayBtn" type="button" style="margin-top:4px">Forget saved inputs for this date</button>
+    <div class="actions">
+      <button class="btn-primary" id="buildBtn">Build &amp; Validate Board</button>
+      <button class="btn-secondary" id="sampleBtn">Load sample data</button>
+      <button class="btn-secondary" id="xlsxBtn" disabled>Download .xlsx</button>
+      <button class="btn-secondary" id="csvBtn" disabled>Download .csv</button>
+      <button class="btn-secondary" id="printBtn" disabled>Print board</button>
+    </div>
+    <p id="status"></p>
+  </div>
+
+  <div class="card">
+    <h2>Validation Report</h2>
+    <div id="reportBox"><p class="empty">Build the board to see the validation report.</p></div>
+  </div>
+
+  <div class="card">
+    <h2>Summary</h2>
+    <div id="summaryBox"><p class="empty">Build the board to see the summary.</p></div>
+  </div>
+
+  <div class="card" id="boardCard">
+    <h2>Movement Board</h2>
+    <div class="print-only" id="printHeader"></div>
+    <div class="table-scroll" id="boardBox"><p class="empty">No board built yet.</p></div>
+    <div class="legend">
+      <span><span class="legend-swatch amber"></span>JT / IU / ID flight number (Lion Air / Super Air Jet / Batik Air Indonesia charters)</span>
+      <span><span class="legend-swatch violet"></span>MY flight number (AirBorneo)</span>
+      <span><span class="legend-swatch flag"></span>Orange bar on the left: something to check on this row (hover to see why)</span>
+      <span><span class="legend-swatch grey"></span>Grey, struck through: CANCELLED, in the base plan but not in the new revision</span>
+      <span><span class="legend-swatch blue"></span>Arrival cells only: carried over from previous day, or a turnaround arriving before 1000 MYT (arrival_only/nightstop rows aren't flagged)</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Non-Flying / Status Tails</h2>
+    <div class="table-scroll" id="statusBox"><p class="empty">No status records yet.</p></div>
+  </div>
+
+</main>
+<!-- kul-host.js MUST come before kul-board.js: it defines window.KUL_HOST (login mode + where data is saved) -->
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="/kul/kul-host.js"></script>
+<script src="/kul/kul-board.js"></script>
+</body>
+</html>

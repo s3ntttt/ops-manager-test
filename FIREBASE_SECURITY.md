@@ -33,10 +33,22 @@ Firebase Console → **Realtime Database** → **Rules** → replace everything 
     "settings":    { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
     "activityLog": { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
     "snapshots":   { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
-    "presence":    { ".read": "auth.token.mode != null", ".write": "auth.token.mode != null" }
+    "presence":    { ".read": "auth.token.mode != null", ".write": "auth.token.mode != null" },
+    "kulBoard": {
+      "inputs": { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
+      "boards": { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
+      "index":  { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" }
+    }
   }
 }
 ```
+
+### Added 4 Dec 2026 — the KUL board (`/kul/`)
+The `kulBoard` block in the rules above is new. **Publish the full rules text again** (it replaces everything, so keep the other lines too).
+Until it is published, the KUL page can sign in but its saves and reads are refused. `inputs/<date>` holds the pasted texts, `boards/<date>`
+the built board, `index/<date>` a tiny list of saved dates. Read: any login; write: edit logins only.
+Test after publishing: view login → on the KUL page open the browser console and run
+`firebase.database().ref('kulBoard/boards/2000-01-01').set({x:1})` — it must fail with `PERMISSION_DENIED`.
 
 ## 4. Check it worked
 - Log in with an **edit** passcode → edit something → refresh → the change is still there.
