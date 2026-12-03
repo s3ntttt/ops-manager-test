@@ -132,3 +132,9 @@ show up even if nobody had the app open. Needs the Firebase database to allow th
 `lib/firebase-token.js` signs a Firebase sign-in token for every login (claim `mode` = edit / view) when the Railway variable
 `FIREBASE_SERVICE_ACCOUNT` is set. With the rules in `FIREBASE_SECURITY.md`, only edit logins can write to the database.
 Without the variable the app falls back to anonymous sign-in, so nothing breaks while you set it up.
+
+
+## Phone / tablet / installable app
+- `public/js/00-device.js` sets `<html class="mode-phone|mode-tablet|mode-desktop">` automatically (phone ≤ 640px, touch ≤ 1100px = tablet, else desktop). The header button "DESKTOP VIEW / PHONE VIEW" forces the full desktop layout on a phone and is remembered per device.
+- Phone/tablet styling lives at the bottom of `public/css/style.css` (`html.mode-phone …`). Desktop styling is unchanged.
+- Installable web app: `public/manifest.webmanifest`, `public/icons/*`, `public/sw.js` (network-first, never touches `/api`, Firebase or Google). Android/Chrome: "📲 INSTALL" button or browser menu → Install app. iPhone/iPad: Share → Add to Home Screen.

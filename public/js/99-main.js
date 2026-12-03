@@ -50,3 +50,10 @@
 
 // 🔍 DEBUG button is hidden unless the page is opened with ?debug=1
 if(/[?&]debug=1/.test(location.search)){ const b=document.getElementById('debug-btn'); if(b) b.style.display=''; }
+
+// Installable web app: register the service worker (needs https or localhost; fails quietly otherwise)
+try{
+  if('serviceWorker' in navigator && (location.protocol==='https:' || location.hostname==='localhost')){
+    window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+  }
+}catch(_){}
