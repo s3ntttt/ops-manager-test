@@ -274,7 +274,7 @@ function bkCardHTML(b, dk, i){
   const timeVal = b.time||'';
   const frac = bkFraction(b);
   const shType2 = (document.getElementById('shift-sel')?.value||'DAY').toUpperCase();
-  const shiftEnd = shType2==='NIGHT'?'0600':'1800';
+  const shiftEnd = String(shiftStartHour(shType2==='NIGHT'?'DAY':'NIGHT',curRosterDate())).padStart(2,'0')+'00'; // end of NIGHT = start of DAY and vice versa
   const isRange = isBkRange(timeVal);
   const rangeTag = (timeVal && frac < 1)
     ? `<span style="font-size:8px;color:var(--amber);font-weight:600;margin-left:4px;opacity:.9">${isRange?timeVal:timeVal+'–'+shiftEnd}</span>`

@@ -131,3 +131,40 @@ test('pickStartPage: login opens on the person\'s last page, unless that date is
   assert.deepEqual(pick({ date: '2026-11-08', shift: 'NIGHT', shiftGroup: 'D' }, now), { date: '2026-11-10', shift: 'DAY', group: 'D' });   // behind → today, same group
   assert.deepEqual(pick(null, now), { date: '2026-11-10', shift: 'DAY', group: '' });                                                      // first login
 });
+
+// ── Slip shift (SS) dropped from 4 Dec 2026: shifts become 0700-1900 / 1900-0700 ──
+test('slipShiftOn: old dates keep SS, 4 Dec 2026 onwards does not', () => {
+  assert.equal(call('slipShiftOn', '2026-12-03'), true);
+  assert.equal(call('slipShiftOn', '2026-12-04'), false);
+  assert.equal(call('slipShiftOn', '2027-01-01'), false);
+  assert.equal(call('shiftStartHour', 'DAY', '2026-12-03'), 6);
+  assert.equal(call('shiftStartHour', 'DAY', '2026-12-04'), 7);
+  assert.equal(call('shiftStartHour', 'NIGHT', '2026-12-04'), 19);
+});
+
+test('bkFraction uses 0700-1900 / 1900-0700 from 4 Dec 2026', () => {
+  const old = app.els.dp.value;
+  app.els.dp.value = '2026-12-04';
+  const f = time => app.ctx.bkFraction({ time, mcEl: false });
+  app.setShift('DAY');
+  assert.equal(f('0700'), 1);
+  assert.equal(f('0900'), 0.83);        // 10h left of 12
+  assert.equal(f('0700-1300'), 0.5);
+  app.setShift('NIGHT');
+  assert.equal(f('1900'), 1);
+  assert.equal(f('2100'), 0.83);
+  assert.equal(f('1900-0100'), 0.5);
+  assert.equal(f('0100-0700'), 0.5);
+  app.els.dp.value = old;
+  app.setShift('NIGHT');
+});
+
+test('dutyPageNow switches at 0700/1900 from 4 Dec 2026 (0600/1800 before)', () => {
+  const p = (y, mo, d, h, mi = 30) => call('dutyPageNow', new Date(y, mo - 1, d, h, mi));
+  assert.deepEqual({ ...p(2026, 12, 3, 6) },  { date: '2026-12-03', shift: 'DAY' });    // old times
+  assert.deepEqual({ ...p(2026, 12, 3, 18) }, { date: '2026-12-03', shift: 'NIGHT' });
+  assert.deepEqual({ ...p(2026, 12, 4, 6) },  { date: '2026-12-03', shift: 'NIGHT' });  // still last night's shift
+  assert.deepEqual({ ...p(2026, 12, 4, 7) },  { date: '2026-12-04', shift: 'DAY' });
+  assert.deepEqual({ ...p(2026, 12, 4, 18) }, { date: '2026-12-04', shift: 'DAY' });
+  assert.deepEqual({ ...p(2026, 12, 4, 19) }, { date: '2026-12-04', shift: 'NIGHT' });
+});

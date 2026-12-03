@@ -14,6 +14,7 @@ function generateBriefingText(){
   const shiftLabel=isDay?'DAY OPS':'NIGHT OPS';
   const timing=isDay?'0700-1900':'1900-0700';
   const ssTiming=isDay?'0600-1800':'1800-0600';
+  const ssOn=slipShiftOn(document.getElementById('dp').value); // no slip shift from 4 Dec 2026
 
   // GL names
   const glN=team=>{
@@ -95,7 +96,7 @@ function generateBriefingText(){
   const wcLines=r.wc.filter(wc=>wc.primary).map((wc,i)=>{
     const asst=wc.asst?`+ ${cleanRoleName(wc.asst)}`:'';
     const ss=i===0||wc.ss||ssPersons.has(wc.primary);
-    return `${cleanRoleName(wc.primary)} ${asst}${ss?' - SS':''}`.trim();
+    return `${cleanRoleName(wc.primary)} ${asst}${ss&&ssOn?' - SS':''}`.trim();
   });
 
   // Tower — first slot is always SS
@@ -117,7 +118,8 @@ function generateBriefingText(){
   txt+=`*SALAM AND GOOD ${isDay?'MORNING':'EVENING'}*\n`;
   txt+=`*${dateFmt} (${shiftLabel})*\n`;
   txt+=`*${timing}*\n`;
-  txt+=`*SLIP SHIFT - SS (${ssTiming})*\n\n`;
+  if(ssOn) txt+=`*SLIP SHIFT - SS (${ssTiming})*\n`;
+  txt+='\n';
   txt+=`*DUTY ENGINEER* : ${mocNames}\n`;
   txt+=`*GL LO* : ${glN('LO')}\n`;
   txt+=`*GL IRREG* : ${glN('IRR')}\n`;

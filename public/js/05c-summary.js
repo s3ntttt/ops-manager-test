@@ -159,7 +159,7 @@ function _renderSummaryInner(el){
       return '';
     };
 
-    if(opts.ss){
+    if(opts.ss && slipShiftOn(document.getElementById('dp').value)){
       const ssOwn = fOwn.filter(s=>ssSet.has(s.id));
       const nmOwn = fOwn.filter(s=>!ssSet.has(s.id));
       let h='';
@@ -219,7 +219,7 @@ function _renderSummaryInner(el){
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px">
       <div style="${col}">
         <div style="font-family:var(--cond);font-size:10px;font-weight:700;letter-spacing:2px;color:var(--txt);margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid var(--b)">TECH (L/O) <span style="color:var(--txt3);font-size:9px">${loTechAvail}</span></div>
-        <div class="np" style="font-size:8px;color:var(--txt3);margin-bottom:4px">Click name to toggle SS (3 max)</div>
+        ${slipShiftOn(document.getElementById('dp').value)?'<div class="np" style="font-size:8px;color:var(--txt3);margin-bottom:4px">Click name to toggle SS (3 max)</div>':''}
         ${numList(loTech, [], {ss:true})}
       </div>
       <div style="${col}">
@@ -411,7 +411,7 @@ function _renderSummaryInner(el){
     ${(r.mojo||[]).map((n,i)=>`<div style="font-size:10px;font-weight:600;color:${n?'var(--txt)':'var(--txt3)'};padding:2px 4px">${n||'NIL'}</div>`).join('')}
     ${shdr('WC / GSE')}
     ${(r.wc||[]).map((wc,i)=>{
-      const ss=i===0||wc.ss;
+      const ss=slipShiftOn(document.getElementById('dp').value)&&(i===0||wc.ss);
       const col=ss?'var(--blue)':'var(--txt)';
       return `<div style="display:grid;grid-template-columns:1fr 12px 1fr;gap:2px;padding:2px 0;border-bottom:1px solid var(--b);align-items:center">
         <span style="font-size:9px;font-weight:600;color:${wc.primary?col:'var(--txt3)'};min-width:0">${wc.primary||'NIL'}</span>

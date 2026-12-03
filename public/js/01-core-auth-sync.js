@@ -432,13 +432,15 @@ async function clearDateData(){
   if(el) el.textContent = '🗑 Reset — ' + label;
 }
 
-// Which roster page is "now"? Uses the local clock: 0600-1800 → today's DAY, 1800-2400 → today's NIGHT,
-// 0000-0600 → yesterday's NIGHT (that night shift started yesterday evening).
+// Which roster page is "now"? Uses the local clock: 0600-1800 (0700-1900 from 4 Dec 2026) → today's DAY, then today's NIGHT,
+// before the day shift starts → yesterday's NIGHT (that night shift started yesterday evening).
 function dutyPageNow(now=new Date()){
   const h=now.getHours();
-  const d=new Date(now.getFullYear(), now.getMonth(), now.getDate()-(h<6?1:0));
+  const todayIso=`${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const dayStart=shiftStartHour('DAY',todayIso), nightStart=shiftStartHour('NIGHT',todayIso); // 6/18 up to 3 Dec 2026, 7/19 from 4 Dec
+  const d=new Date(now.getFullYear(), now.getMonth(), now.getDate()-(h<dayStart?1:0));
   const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-  return { date: iso, shift: (h>=6 && h<18) ? 'DAY' : 'NIGHT' };
+  return { date: iso, shift: (h>=dayStart && h<nightStart) ? 'DAY' : 'NIGHT' };
 }
 
 // Login opens where this person last was (date + shift + group). If that date is already behind today, it opens on the

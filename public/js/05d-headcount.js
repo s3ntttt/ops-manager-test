@@ -9,6 +9,13 @@ function normCat(pos){
   if(p==='GL') return 'GL';
   return 'TECH';
 }
+// Slip shift (SS, 0600-1800 / 1800-0600) was dropped from 4 Dec 2026: from that date everyone works 0700-1900 / 1900-0700.
+// Older dates keep the old times so past rosters still count the same. `iso` = 'YYYY-MM-DD'.
+const SS_LAST_DATE='2026-12-03';
+function slipShiftOn(iso){ return !iso || iso<=SS_LAST_DATE; }
+function curRosterDate(){ return (document.getElementById('dp')||{}).value||''; }
+function shiftStartHour(shType, iso){ const ss=slipShiftOn(iso); return shType==='NIGHT'?(ss?18:19):(ss?6:7); }
+
 // Returns the fraction of the 12-hour shift a manual backup covers based on their RPT time.
 // DAY shift = 0600-1800, NIGHT shift = 1800-0600. Returns 1 if no time set or time is invalid.
 // Sum headcount for a staff list: each person counts 1, or their _fraction when they only cover
@@ -30,7 +37,7 @@ function isBkRange(time){ return /^\d{3,4}\s*-\s*\d{3,4}$/.test((time||'').trim(
 function bkFraction(b){
   if(!b.time||b.mcEl) return 1;
   const shType=(document.getElementById('shift-sel')?.value||'DAY').toUpperCase();
-  const startMin=shType==='NIGHT'?18*60:6*60;
+  const startMin=shiftStartHour(shType,curRosterDate())*60;
   const endMin=startMin+720; // 12h shift window, in minutes-of-day (extends past 1440 for NIGHT)
 
   const rangeMatch=b.time.trim().match(/^(\d{3,4})\s*-\s*(\d{3,4})$/);
