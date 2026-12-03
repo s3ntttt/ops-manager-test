@@ -270,7 +270,7 @@ function renderMocSection(){
             </div>
             <button onclick="editNickname('${s.id}','${(s.fullName||'').replace(/'/g,"\\'")}',event)" class="np" title="Edit nickname" style="background:transparent;border:none;color:var(--txt3);font-size:10px;cursor:pointer;padding:0;line-height:1;flex-shrink:0">✎</button>
           </div>
-          <div style="font-size:9px;color:var(--txt3);margin-bottom:4px">${s.desigCode||s.desig}</div>
+          <div style="font-size:9px;color:var(--txt3);margin-bottom:4px">${s.desigCode||s.desig}${s.id?`<span style="margin-left:6px" title="Staff ID">${s.id}</span>`:''}</div>
           <span style="display:inline-block;font-size:9px;font-weight:700;letter-spacing:1px;padding:2px 6px;border-radius:3px;border:1px solid;background:${avl?'var(--ybg)':'var(--bg)'};color:${avl?'var(--amber)':'var(--gray)'};border-color:${avl?'var(--amber)':'var(--b)'}">
             ${avl?'AVAIL':a.lbl||'OFF'}
           </span>
