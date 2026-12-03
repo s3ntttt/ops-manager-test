@@ -174,3 +174,12 @@ test('server: /kul/ serves the KUL page, its files, and the catch-all/API are un
   assert.match(await (await get('/some/unknown/route')).text(), /OPS MGR/);       // main app catch-all still works
   assert.equal((await get('/api/health')).status, 200);
 });
+
+test('kul-board: edit logins come back to the newest saved board; Build says whether it was saved', () => {
+  const js = read('public/kul/kul-board.js');
+  const start = js.slice(js.indexOf('async function startUp()'));
+  assert.match(start, /else if \(dates\.length && !el\.value\)[\s\S]*?el\.dispatchEvent\(new Event\("change"\)\)/);   // edit login: opens newest date
+  assert.match(start, /isViewMode\(\)\) \{[\s\S]*?showSavedBoard\(dates\[0\], false\)/);                             // view login unchanged
+  assert.match(js, /" Saved for " \+ planDate/);
+  assert.match(js, /" NOT saved \("/);
+});

@@ -1430,7 +1430,11 @@ function runPipeline() {
   const snap = makeSnapshot(shown, rowClasses, rowTitles, arrivalBlueFlags, summary, report, allOk, statusRecords, planDate, rows.length);
   adoptSnapshot(snap);
   saveDay();
-  HOST.saveBoard(planDate, snap).then(refreshSavedDates, () => {});
+  const statusNow = document.getElementById("status");
+  HOST.saveBoard(planDate, snap).then(() => {
+    refreshSavedDates();
+    if (!isViewMode()) statusNow.textContent += " Saved for " + planDate + ".";
+  }, e => { statusNow.textContent += " NOT saved (" + ((e && (e.code || e.message)) || e) + ")."; });
   const bayNote = bayDataProvided ? `${statusRecords.length} status-only tail(s).` : "no bay allotment yet — BAY column left blank, paste it in and rebuild to fill it.";
   statusEl.textContent = `Built ${rows.length} board row(s), ${bayNote} ${allOk ? "All validation checks passed." : "Validation found issues — see report below."}${carryOverNote}`;
 }
@@ -1821,11 +1825,15 @@ document.getElementById("printBtn").addEventListener("click", () => window.print
 (async function startUp() {
   try { applyMode(); } catch (e) { return; }
   await refreshSavedDates();
+  let dates = [];
+  try { dates = (await HOST.listBoardDates()) || []; } catch (e) { /* ignore */ }
+  const el = document.getElementById("baseDate");
   if (isViewMode()) {
-    let dates = [];
-    try { dates = (await HOST.listBoardDates()) || []; } catch (e) { /* ignore */ }
-    const el = document.getElementById("baseDate");
     if (dates.length) { el.value = dates[0]; await showSavedBoard(dates[0], false); }
     else document.getElementById("status").textContent = "No saved board yet.";
+  } else if (dates.length && !el.value) {
+    // edit login: come back to the newest saved board (and that day's saved inputs) instead of an empty page
+    el.value = dates[0];
+    el.dispatchEvent(new Event("change"));
   }
 })();
