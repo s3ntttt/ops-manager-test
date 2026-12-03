@@ -3,7 +3,7 @@
 // ═══════════════════════════════════
 const S = {
   cfg: {
-    // API key removed — the backend proxies Google Sheets now (key lives in .env)
+    // API key removed, the backend proxies Google Sheets now (key lives in .env)
     sid:'1bdJVm15vGk7Av-LMxSbsj0mbUK8ln9x-gvMW5tTubpg',
     tab:'KUL/0526/R0'
   },
@@ -27,7 +27,7 @@ const S = {
     backups: []
   },
   trainees: {
-    permanent: [], // [{name, status}] — saved to localStorage
+    permanent: [], // [{name, status}], saved to localStorage
     backups:   []
   },
   roles: {
@@ -60,7 +60,7 @@ const S = {
 };
 
 // ═══════════════════════════════════
-// ENG SPECIALIST TEAM — per-shift IDs
+// ENG SPECIALIST TEAM, per-shift IDs
 // (identified from KUL/0626/R0)
 // ═══════════════════════════════════
 const ENG_SPECIALISTS = {

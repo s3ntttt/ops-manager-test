@@ -1,5 +1,5 @@
 // ═══════════════════════════════════
-// VIEW-ONLY GUARD — a view-only login can look, search, switch tabs, print and share, but cannot change anything:
+// VIEW-ONLY GUARD, a view-only login can look, search, switch tabs, print and share, but cannot change anything:
 // typing is blocked (fields become read-only), and every button that edits is switched off with a short notice.
 // (The database rules block writes too; this just stops the page from letting you try.)
 // ═══════════════════════════════════

@@ -1,5 +1,5 @@
 /**
- * OPS MANAGER – Express Backend
+ * OPS MANAGER, Express Backend
  * Shift C · Batik Air KUL
  *
  * Run:  node server.js
@@ -30,7 +30,7 @@ app.use(express.json());
 // Serve the frontend from the "public" subfolder (index.html lives there)
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Rate limiter – protects auth endpoint from brute-force
+// Rate limiter, protects auth endpoint from brute-force
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 20,                   // max 20 FAILED attempts per window
@@ -38,7 +38,7 @@ const authLimiter = rateLimit({
   message: { error: 'Too many attempts, please try again later.' }
 });
 
-// Rate limiter – protects Google Sheets API quota
+// Rate limiter, protects Google Sheets API quota
 const sheetsLimiter = rateLimit({
   windowMs: 1 * 60 * 1000,  // 1 minute window
   max: 30,                   // max 30 fetches per minute per IP
@@ -121,7 +121,7 @@ app.post('/api/auth', authLimiter, (req, res) => {
     }
   }
 
-  // Fresh login — validate the passcode
+  // Fresh login, validate the passcode
   if (!USERS.length) {
     console.error('No passcodes configured: set USER_CODES (or ACCESS_CODE) in the environment variables!');
     return res.status(500).json({ error: 'Server misconfiguration: no passcodes set.' });
@@ -137,7 +137,7 @@ app.post('/api/auth', authLimiter, (req, res) => {
 
 /**
  * GET /api/sheets?sid=SHEET_ID&tab=TAB_NAME&range=RANGE
- * Proxies Google Sheets API — the API key stays on the server
+ * Proxies Google Sheets API, the API key stays on the server
  */
 app.get('/api/sheets', sheetsLimiter, requireAuth, async (req, res) => {
   const { sid, tab, range } = req.query;
@@ -167,7 +167,7 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
 });
 
-// Fallback — serve index.html for any unknown route (SPA behaviour)
+// Fallback, serve index.html for any unknown route (SPA behaviour)
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });

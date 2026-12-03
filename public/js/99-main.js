@@ -10,7 +10,7 @@
   close_setup();
   // Auto-login if session is still valid (page refresh)
   if(_sessionToken && sessionStorage.getItem('ops_access')==='OK'){
-    // Re-initialise Firebase using stored token — fetch config from server
+    // Re-initialise Firebase using stored token, fetch config from server
     (async()=>{
       try {
         const res  = await fetch('/api/auth', {
@@ -35,19 +35,19 @@
           // coming from the KUL page's menu (CONFIG item) -> open the CONFIG window; view-only logins just land on the roster
           if(location.hash==='#config'){ history.replaceState(null,'',location.pathname+location.search); if(!isViewOnly()) openSettings(); }
         } else {
-          // Token expired — show login screen
+          // Token expired, show login screen
           sessionStorage.removeItem('ops_token');
           sessionStorage.removeItem('ops_access');
           document.getElementById('access-ov').style.display='flex';
         }
       } catch(e){
-        // Server unreachable on refresh — show login
+        // Server unreachable on refresh, show login
         console.warn('Could not refresh session:', e);
         document.getElementById('access-ov').style.display='flex';
       }
     })();
   } else {
-    // Fresh device — wait for access code, don't pre-load
+    // Fresh device, wait for access code, don't pre-load
   }
   populateRosterDropdown();
 })();

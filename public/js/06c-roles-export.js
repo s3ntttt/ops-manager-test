@@ -66,7 +66,7 @@ function renderRolesModal(){
   const r=S.roles;
 
   // Build pools fresh from S.staff (not relying on renderSummary locals)
-  // Include WORKING + BACKUP_SHIFT staff — STBY is treated as OFF (not counted)
+  // Include WORKING + BACKUP_SHIFT staff, STBY is treated as OFF (not counted)
   const isOnShift = s => { const a=effAvail(s); if(a.st==='WORKING'||a.st==='BACKUP_SHIFT') return true; if(S.overrides[s.id]) return false; const raw=(s.schedVal||'').toUpperCase().trim(); const _sh=document.getElementById('shift-sel').value.toUpperCase(); return raw.startsWith(_sh); };
   const irTechAll = S.staff.filter(s=>effectiveDept(s)==='IRR'&&s.category==='TECH'&&isOnShift(s));
   const irPool=[

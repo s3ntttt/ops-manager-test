@@ -1,5 +1,5 @@
 // ═══════════════════════════════════
-// PRE-PLAN SNAPSHOT — a picture of just the Allocation + Technicians + Certifiers (plus the title and cross-shift banner)
+// PRE-PLAN SNAPSHOT, a picture of just the Allocation + Technicians + Certifiers (plus the title and cross-shift banner)
 // for pasting into the WhatsApp group. The SOC / PDSC / FGS / Avail panel on the right and all buttons are left out.
 // Built from copies of the live summary elements, so it always matches the screen.
 // ═══════════════════════════════════

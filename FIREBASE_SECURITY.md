@@ -1,28 +1,28 @@
 # Locking the database to "edit" logins
 
-By default the Firebase rules are `auth != null` — any signed-in browser can write. With the steps below the **database itself**
-only accepts writes from people who logged in with an **edit** passcode. "View" logins can read but never write, even if someone
+By default the Firebase rules are `auth != null`, so any signed-in browser can write. After the steps below the database itself
+only accepts writes from people who logged in with an edit passcode. View logins can read but never write, even if someone
 tampers with the page.
 
-The code is already deployed and works **with or without** the key, so you can do this at your own pace. Do the steps in order.
+The code is already deployed and works with or without the key, so you can do this at your own pace. Do the steps in order.
 
 ## 1. Create a service-account key (Firebase Console)
-1. Firebase Console → your project → ⚙ **Project settings** → **Service accounts** tab.
-2. Click **Generate new private key** → confirm. A `.json` file downloads.
-3. Treat it like a password: never email it, post it in chat, or commit it to GitHub.
+1. In the Firebase Console, open your project, then Project settings, then the Service accounts tab.
+2. Click Generate new private key and confirm. A `.json` file downloads.
+3. Treat it like a password: do not email it, post it in chat or commit it to GitHub.
 
 ## 2. Put it in Railway
-1. Railway → your service → **Variables** → **New Variable**.
+1. In Railway, open your service, then Variables, then New Variable.
 2. Name: `FIREBASE_SERVICE_ACCOUNT`
-3. Value: open the downloaded `.json` in Notepad, select everything, copy, paste as the value.
-   *(If Railway refuses the multi-line paste, convert the file to one line first — in PowerShell:
-   `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\key.json"))` — and paste that text instead. Both forms work.)*
-4. Save → Railway redeploys. Check the deploy logs: there must be **no** line saying `FIREBASE_SERVICE_ACCOUNT is set but unreadable`.
-5. Log in to the app and make a small edit — it should still save. (Everyone now signs in with a token carrying their edit/view mode.)
-6. You can now delete the downloaded `.json` file from your computer.
+3. Value: open the downloaded `.json` in Notepad, select everything, copy it and paste it as the value.
+   If Railway refuses the multi-line paste, convert the file to one line in PowerShell and paste that text instead. Both forms work:
+   `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\to\key.json"))`
+4. Save. Railway redeploys. Check the deploy logs for a line saying `FIREBASE_SERVICE_ACCOUNT is set but unreadable`; it must not be there.
+5. Log in to the app and make a small edit. It should still save. Everyone now signs in with a token that carries their edit or view mode.
+6. Delete the downloaded `.json` file from your computer.
 
 ## 3. Publish the strict rules
-Firebase Console → **Realtime Database** → **Rules** → replace everything with the text below → **Publish**.
+In the Firebase Console, open Realtime Database, then Rules. Replace everything with the text below and click Publish.
 
 ```json
 {
@@ -43,21 +43,21 @@ Firebase Console → **Realtime Database** → **Rules** → replace everything 
 }
 ```
 
-### Added 4 Dec 2026 — the KUL board (`/kul/`)
-The `kulBoard` block in the rules above is new. **Publish the full rules text again** (it replaces everything, so keep the other lines too).
+### Added 4 Dec 2026: the KUL board (`/kul/`)
+The `kulBoard` block in the rules above is new. Publish the full rules text again. It replaces everything, so keep the other lines too.
 Until it is published, the KUL page can sign in but its saves and reads are refused. `inputs/<date>` holds the pasted texts, `boards/<date>`
 the built board, `index/<date>` a tiny list of saved dates. Read: any login; write: edit logins only.
-Test after publishing: view login → on the KUL page open the browser console and run
-`firebase.database().ref('kulBoard/boards/2000-01-01').set({x:1})` — it must fail with `PERMISSION_DENIED`.
+Test after publishing: log in with a view passcode, open the KUL page, open the browser console and run
+`firebase.database().ref('kulBoard/boards/2000-01-01').set({x:1})`. It must fail with `PERMISSION_DENIED`.
 
 ## 4. Check it worked
-- Log in with an **edit** passcode → edit something → refresh → the change is still there.
-- Log in with a **view** passcode → you can see everything, nothing can be changed, and the "online" chip still works.
+- Log in with an edit passcode, change something and refresh. The change should still be there.
+- Log in with a view passcode. You can see everything, nothing can be changed, and the online chip still works.
 - The sheet watcher (Railway logs) keeps running without `watcher error` lines.
-- Anyone still on an old page opened before step 3 must refresh / log in again.
+- Anyone who opened the app before step 3 must refresh and log in again.
 
 ## Undo
 Paste the previous rules back (`{"rules": {".read": "auth != null", ".write": "auth != null"}}`) and Publish.
 
 ## Optional
-Once everything works you can switch off **Authentication → Sign-in method → Anonymous**; the app no longer needs it.
+Once everything works you can switch off Authentication, Sign-in method, Anonymous. The app no longer needs it.

@@ -1,4 +1,4 @@
-// Headcount maths: category normalising, fractional (part-shift) counting. Pure functions — covered by tests/logic.test.js.
+// Headcount maths: category normalising, fractional (part-shift) counting. Pure functions, covered by tests/logic.test.js.
 // Split out of 05-render.js.
 
 function normCat(pos){
@@ -29,8 +29,8 @@ function sumHeadcount(list, assigned){
 }
 
 // A manual backup's time field can be either:
-//   "0800"        — single report time: reports late, stays till shift end
-//   "1900-0100"   — bounded window: only present for this exact span
+//   "0800", single report time: reports late, stays till shift end
+//   "1900-0100", bounded window: only present for this exact span
 //                   (e.g. reports late AND leaves early), regardless of shift end
 function isBkRange(time){ return /^\d{3,4}\s*-\s*\d{3,4}$/.test((time||'').trim()); }
 
@@ -55,7 +55,7 @@ function bkFraction(b){
     return Math.round(dur/720*100)/100;
   }
 
-  // Single report time — reports late, stays till shift end
+  // Single report time, reports late, stays till shift end
   const tStr=b.time.replace(/[^0-9]/g,'').padStart(4,'0');
   const rptH=parseInt(tStr.slice(0,2),10), rptM=parseInt(tStr.slice(2,4),10);
   if(isNaN(rptH)||isNaN(rptM)||rptH>23||rptM>59) return 1;
@@ -68,7 +68,7 @@ function bkFraction(b){
 }
 
 // Own/cross-shift roster staff can also carry a bounded working window right in their
-// schedule cell, e.g. "NIGHT (0000-0700)" — meaning they're only actually present for
+// schedule cell, e.g. "NIGHT (0000-0700)", meaning they're only actually present for
 // that window, not the full 12h shift. Reuse bkFraction's range math by building the
 // same synthetic {time:"HHMM-HHMM"} shape it already knows how to weigh.
 function schedValFraction(schedVal){

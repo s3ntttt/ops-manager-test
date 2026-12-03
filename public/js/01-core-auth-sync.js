@@ -1,5 +1,5 @@
 // ═══════════════════════════════════
-// BACKEND API — replaces hardcoded secrets
+// BACKEND API, replaces hardcoded secrets
 // All credentials now live in .env on the server
 // ═══════════════════════════════════
 
@@ -10,16 +10,16 @@ let _sessionToken = sessionStorage.getItem('ops_token') || null;
 let fbAuth = null;
 let fbDb   = null;
 let fbReady = false;
-const _myClientId = Math.random().toString(36).slice(2,10); // unique per browser tab — used to ignore own save echoes
+const _myClientId = Math.random().toString(36).slice(2,10); // unique per browser tab, used to ignore own save echoes
 let _fbLiveRef = null; // holds active Firebase .on('value') listener for real-time sync
-let _loadedKey = null; // fbKey whose cloud state has been successfully loaded — saves are blocked until it matches (prevents blank state overwriting real data)
+let _loadedKey = null; // fbKey whose cloud state has been successfully loaded, saves are blocked until it matches (prevents blank state overwriting real data)
 let _fbLoadRetries = 0;
-let _applyingRemote = false; // true while merging a remote update in — blocks scheduleSave() from echoing it back
+let _applyingRemote = false; // true while merging a remote update in, blocks scheduleSave() from echoing it back
 let _rolesSnapshot = null; // snapshot of S.roles taken when roles modal opens (for diff logging)
-let _adpExpiry = {}; // { staffId: "YYYY-MM-DD" } — ADP expiry dates, loaded globally from Firebase
-let _wcAuth   = {}; // { staffId: true } — techs authorized as WC Primary
+let _adpExpiry = {}; // { staffId: "YYYY-MM-DD" }, ADP expiry dates, loaded globally from Firebase
+let _wcAuth   = {}; // { staffId: true }, techs authorized as WC Primary
 let _adpDept = ''; // dept filter for ADP modal ('' = all)
-let _adpWarnDays = 30; // ADP warning threshold in days (30 or 45) — configurable, persisted to Firebase
+let _adpWarnDays = 30; // ADP warning threshold in days (30 or 45), configurable, persisted to Firebase
 
 // Who is logged in (set from the server's login/renewal response). mode "view" = can look, not change.
 let _user = { name: '', mode: 'edit' };
@@ -124,7 +124,7 @@ async function refreshSession(){
       body: JSON.stringify({ token: _sessionToken })
     });
     if(res.status===401){ showSessionExpired(); return false; }
-    if(!res.ok) return false;            // server hiccup — keep the current token, try again later
+    if(!res.ok) return false;            // server hiccup, keep the current token, try again later
     const data = await res.json();
     if(data.token){
       _sessionToken = data.token;
@@ -133,7 +133,7 @@ async function refreshSession(){
       if(data.user) applyUser(data.user);
     }
     return true;
-  }catch(e){ console.warn('refreshSession:', e); return false; } // offline — try again later
+  }catch(e){ console.warn('refreshSession:', e); return false; } // offline, try again later
 }
 function showSessionExpired(){
   sessionStorage.removeItem('ops_token'); sessionStorage.removeItem('ops_access');
@@ -177,10 +177,10 @@ function fbSignIn(customToken){
         const newShift=document.getElementById('shift-sel')?.value;
         const newGroup=document.getElementById('shift-group-sel')?.value;
         if(S.loaded && newDate===oldDate && newShift===oldShift && newGroup===oldGroup){
-          // Roster already loaded for the same date/shift — just refresh from Firebase
+          // Roster already loaded for the same date/shift, just refresh from Firebase
           await fbLoad();
         } else {
-          // Date/shift changed or roster not yet loaded — fetch roster first;
+          // Date/shift changed or roster not yet loaded, fetch roster first;
           // loadRoster() will call fbLoad() when done
           loadRoster();
         }
@@ -205,7 +205,7 @@ function fbKey(){
 const SAVE_FIELDS=['overrides','swaps','transfers','backups','ssTechs',
   'soc','pdsc','fgs','ops','roles','actingGL','exclusions'];
 
-// Force save when tab goes to background or closes — works on mobile too
+// Force save when tab goes to background or closes, works on mobile too
 window.addEventListener('beforeunload', ()=>{ if(fbReady&&S.loaded){ fbSave(); } });
 document.addEventListener('visibilitychange', ()=>{
   if(document.visibilityState==='hidden'&&fbReady&&S.loaded){ fbSave(); }
@@ -225,7 +225,7 @@ function saveUserPage(){
 }
 const saveGroupPref=saveUserPage;   // (the Group dropdown calls this)
 
-// Where should this person land? Their own last date/shift/group — unless that date is already in the past,
+// Where should this person land? Their own last date/shift/group, unless that date is already in the past,
 // in which case they go to the current date/shift (keeping their group). pref may be null/partial.
 function pickStartPage(pref, now=dutyPageNow()){
   pref=pref||{};
@@ -245,14 +245,14 @@ function fbSave(){
   if(!fbReady||!S.loaded||isViewOnly()){ return; }
   const key=S._fbKey||fbKey(); // use stored key so mid-switch saves don't write to wrong date
   if(!key){ return; }
-  // Never write until we've actually read this date's cloud state — otherwise a failed/slow
+  // Never write until we've actually read this date's cloud state, otherwise a failed/slow
   // load (e.g. after the page sat idle and the connection dropped) would overwrite real data with blank.
   if(_loadedKey!==key){ pendingSave=true; return; }
   const payload={_savedAt:Date.now(),_key:key,_clientId:_myClientId};
   SAVE_FIELDS.forEach(f=>{
     try{ payload[f]=JSON.parse(JSON.stringify(S[f])); }catch(e){}
   });
-  // Synchronous localStorage backup — survives async Firebase timing issues
+  // Synchronous localStorage backup, survives async Firebase timing issues
   try{ localStorage.setItem('ops_ls_'+key, JSON.stringify(payload)); }catch(e){}
   const el=document.getElementById('save-ts');
   fbDb.ref(key).set(payload)
@@ -269,7 +269,7 @@ async function fbLoad(){
   let stale=false, failed=false;
   try{
     const snap=await fbDb.ref(key).get();
-    // Date/shift changed while we were waiting — a newer load owns the state now; discard this result
+    // Date/shift changed while we were waiting, a newer load owns the state now; discard this result
     if(key!==(S._fbKey||fbKey())){ stale=true; return; }
     if(snap.exists()){
       const raw=snap.val();
@@ -279,7 +279,7 @@ async function fbLoad(){
     } else {
       if(el) el.textContent='☁ No saved data';
     }
-    _loadedKey=key; _fbLoadRetries=0; // cloud state confirmed — saving is now safe
+    _loadedKey=key; _fbLoadRetries=0; // cloud state confirmed, saving is now safe
     secBaselineReset(); // SOC/PDSC/FGS change-log compares against what was just loaded
     renderAll();
   }catch(e){
@@ -300,7 +300,7 @@ async function fbLoad(){
 }
 
 // Identify the currently focused field by its oninput/onchange/onclick attribute
-// string — these are generated per-row with the row's own closure (dk, i, id, …
+// string, these are generated per-row with the row's own closure (dk, i, id, …
 // baked in), so each rendered input/select already has a naturally unique
 // signature we can use to re-find "the same logical field" after a re-render,
 // without having to add id/data attributes everywhere.
@@ -310,7 +310,7 @@ function fieldSig(el){
 
 // Snapshot the focused field (identity, live value/checked, cursor position,
 // scroll position) so a re-render triggered by someone else's change can put
-// it all back exactly as it was — the user never sees their field move,
+// it all back exactly as it was, the user never sees their field move,
 // blank out, or lose their place mid-keystroke.
 function captureFocusSnapshot(){
   const a=document.activeElement;
@@ -334,7 +334,7 @@ function restoreFocusSnapshot(snap){
   for(const c of document.querySelectorAll('input,textarea,select')){
     if(fieldSig(c)===snap.sig){ el=c; break; }
   }
-  if(!el) return; // the row/field no longer exists after the merge — nothing to restore
+  if(!el) return; // the row/field no longer exists after the merge, nothing to restore
   const hasOninput=!!el.getAttribute('oninput'), hasOnchange=!!el.getAttribute('onchange');
   if(snap.checked!==undefined){
     el.checked=snap.checked;
@@ -343,7 +343,7 @@ function restoreFocusSnapshot(snap){
   } else if(snap.value!==undefined){
     el.value=snap.value;
     // Re-fire the field's own handler so S (and the debounced save) picks up
-    // whatever the user had typed — not just the DOM text.
+    // whatever the user had typed, not just the DOM text.
     if(hasOninput) el.dispatchEvent(new Event('input',{bubbles:true}));
     else if(hasOnchange) el.dispatchEvent(new Event('change',{bubbles:true}));
   }
@@ -351,7 +351,7 @@ function restoreFocusSnapshot(snap){
   if(snap.selStart!=null && el.setSelectionRange){ try{ el.setSelectionRange(snap.selStart, snap.selEnd); }catch(e){} }
 }
 
-// Merge a remote payload into local state and re-render — live, immediately —
+// Merge a remote payload into local state and re-render, live, immediately -
 // while preserving exactly what the user was doing (focus, cursor, in-progress
 // text, scroll position). _applyingRemote guards scheduleSave() so re-rendering
 // someone else's change doesn't immediately echo a save straight back; it's
@@ -376,10 +376,10 @@ function setupFbLiveSync(){
   if(!key||!fbReady||!S.loaded) return;
   _fbLiveRef=fbDb.ref(key);
   _fbLiveRef.on('value', snap=>{
-    if(_restoringFromFb||!S.loaded) return; // mid-load — skip
+    if(_restoringFromFb||!S.loaded) return; // mid-load, skip
     if(!snap.exists()) return;
     const raw=snap.val();
-    if(raw._clientId===_myClientId) return; // our own save echoed back — ignore
+    if(raw._clientId===_myClientId) return; // our own save echoed back, ignore
     applyRemoteData(raw);
     showToast('🔄 Live update from another user','ok',2000);
   }, err=>console.error('FB live sync error:',err));
@@ -522,7 +522,7 @@ function showToast(msg,type='info',ms=2500){
   w.appendChild(t);
   setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),250);},ms);
 }
-let _restoringFromFb=false; // true while fbLoad() is running — blocks scheduleSave from overwriting Firebase with blank state
+let _restoringFromFb=false; // true while fbLoad() is running, blocks scheduleSave from overwriting Firebase with blank state
 
 
 
@@ -579,7 +579,7 @@ function sanitizeState(data){
   // ssTechs
   if(!Array.isArray(data.ssTechs)) data.ssTechs=[];
 
-  // roles — full deep sanitize
+  // roles, full deep sanitize
   const defRoles = {
     mocChaser:'', mojo:['','',''],
     wc:[{primary:'',asst:''},{primary:'',asst:''}],
@@ -609,4 +609,4 @@ function sanitizeState(data){
   return data;
 }
 
-// Auto-save hook — patch renderAll
+// Auto-save hook, patch renderAll

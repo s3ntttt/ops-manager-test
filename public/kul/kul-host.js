@@ -1,5 +1,5 @@
 /* KUL board <-> OPS Manager glue. Loaded BEFORE kul-board.js; it defines window.KUL_HOST.
-   Contract (what kul-board.js expects) — all methods may be async:
+   Contract (what kul-board.js expects), all methods may be async:
      mode            "edit" | "view"   from the login's `mode` (the same claim the OPS Manager uses)
      userName        string            shown on the saved board
      loadInputs(iso) / saveInputs(iso, obj)      the six input boxes for a plan date (iso "YYYY-MM-DD")
@@ -10,7 +10,7 @@
 
    Login: the OPS Manager keeps its session token in sessionStorage ("ops_token"). This page reads it, asks /api/auth to
    renew it (the server checks it and returns the Firebase config + a sign-in token that carries edit/view), then signs in.
-   The mode is "view" unless the token says "edit" — no token, bad token, expired token or a failed check all mean view.
+   The mode is "view" unless the token says "edit", no token, bad token, expired token or a failed check all mean view.
    View-only is enforced by the database rules too; this file just keeps the page honest and shows what went wrong. */
 (function () {
   "use strict";

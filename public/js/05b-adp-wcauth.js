@@ -1,8 +1,8 @@
 // ADP expiry + WC-authorised techs: global (not per-date) settings, their badges/warnings and the ADP modal.
-// Split out of 05-render.js — plain functions, shared globals, loaded after it.
+// Split out of 05-render.js, plain functions, shared globals, loaded after it.
 
 // ═══════════════════════════════════
-// ADP EXPIRY — global (not per date)
+// ADP EXPIRY, global (not per date)
 // ═══════════════════════════════════
 async function loadAdpExpiry(){
   if(!fbReady) return;
@@ -57,7 +57,7 @@ function toggleWcAuth(staffId){
 }
 // Returns true if staffId (or any staff matching name) is WC-authorized
 function isWcAuthorizedByName(name){
-  if(!name) return true; // empty slot — not a violation
+  if(!name) return true; // empty slot, not a violation
   const clean=name.replace(/\s*\(BK\)|\s*\(TR\)/g,'').trim();
   return S.staff.some(x=>staffMatchInput(x,clean) && _wcAuth[x.id]);
 }
@@ -152,7 +152,7 @@ function renderAdpModal(){
   const filter=document.getElementById('adp-filter')?.value||'all';
   const deptFilter=(_adpDept||'').toUpperCase();
 
-  // All TECH staff across all depts (IRR, LO, WO, CIM) — permanent only
+  // All TECH staff across all depts (IRR, LO, WO, CIM), permanent only
   const techs=S.staff.filter(s=>s.category==='TECH'&&!s.isBackup);
 
   const deptColor={'IRR':'#3B82F6','LO':'#10B981','WO':'#F59E0B','CIM':'#A855F7'};

@@ -1,5 +1,5 @@
 // Service worker: makes the site installable and keeps a copy of the app files for a faster/safer open.
-// It NEVER touches /api/*, Firebase, Google Sheets or any other site — live data always comes from the network.
+// It NEVER touches /api/*, Firebase, Google Sheets or any other site, live data always comes from the network.
 // Strategy for our own files: network first (so a new deploy shows straight away), cached copy only if offline.
 const CACHE = 'ops-shell-v3';
 

@@ -11,7 +11,7 @@ function buildStaff(rows, dateStr, shift, group){
 }
 
 // Compare two parsed rosters and describe what changed for people ON DUTY (avail.st==='WORKING').
-// Returns { changes:[{name,from,to,delta}], before, after } — empty changes when headcount-relevant data is identical.
+// Returns { changes:[{name,from,to,delta}], before, after }, empty changes when headcount-relevant data is identical.
 function onDutyWeight(s){ return (s && s.avail && s.avail.st==='WORKING') ? (s.avail.half?0.5:1) : 0; }
 function diffRoster(oldStaff, newStaff){
   const om=new Map(oldStaff.map(s=>[s.id,s])), nm=new Map(newStaff.map(s=>[s.id,s]));
@@ -48,7 +48,7 @@ async function loadRoster(){
   showLoading();
   try{
     const rows = await fetchSheet();
-    if(gen!==_rosterGen) return; // a newer loadRoster started — abort this one
+    if(gen!==_rosterGen) return; // a newer loadRoster started, abort this one
     const group = document.getElementById('shift-group-sel')?.value || 'C';
     const staff = buildStaff(rows, dateStr, shift, group);
     S.staff = staff;
@@ -64,7 +64,7 @@ async function loadRoster(){
     S.ssTechs=[]; S.soc=[{flight:'',name:'',time:'',remark:''}];
     S.pdsc=[{reg:'',certifier:''}]; S.fgs=[{reg:'',remark:''}];
     S.ops={ARR:'',DEP:'',TOW:''};
-    S.actingGL={lo:'',irreg:'',wo:'',cim:''}; // acting GLs are per-day — must not carry over to the next date
+    S.actingGL={lo:'',irreg:'',wo:'',cim:''}; // acting GLs are per-day, must not carry over to the next date
     S.roles={
       mocChaser:'',mojo:['','',''],
       wc:[{primary:'',asst:''},{primary:'',asst:''}],
@@ -94,7 +94,7 @@ async function loadRoster(){
     renderAll();
     staggerCards();
     checkDuplicateNames();
-    // Load saved Firebase state — if not ready yet, fbSignIn will call fbLoad when auth completes
+    // Load saved Firebase state, if not ready yet, fbSignIn will call fbLoad when auth completes
     if(fbReady){ fbLoad(); setupPresence(); loadActLogFromFb(); } else _restoringFromFb = false;
   }catch(err){
     hideLoading();
@@ -108,11 +108,11 @@ async function fetchSheet(){
   // Pick the right sheet config for the selected month
   const dateStr = document.getElementById('dp')?.value || '';
   const cfg = getSheetConfigForDate(dateStr);
-  // Route through the backend proxy — API key stays server-side
+  // Route through the backend proxy, API key stays server-side
   const params = new URLSearchParams({ sid: cfg.sid, tab: cfg.tab });
   const doFetch = () => fetch(`/api/sheets?${params}`, { headers: _sessionToken ? { 'Authorization': `Bearer ${_sessionToken}` } : {} });
   let r = await doFetch();
-  if(r.status===401 && await refreshSession()) r = await doFetch(); // token lapsed — renew once and retry
+  if(r.status===401 && await refreshSession()) r = await doFetch(); // token lapsed, renew once and retry
   if(!r.ok){
     let msg = `HTTP ${r.status}`;
     try{ const j=await r.json(); msg=j.error||msg; }catch(_){}
@@ -131,7 +131,7 @@ function fmtDate(iso){
 
 // ── Backup code parser ──
 // Matches exact patterns seen in sheet. Returns {matchesShift, dept} or null.
-// STBY and plain DAY/NIGHT are NOT backup — those are own-shift or standby.
+// STBY and plain DAY/NIGHT are NOT backup, those are own-shift or standby.
 // "B/U SZB", "(D5) B/U PEN" … = backing up ANOTHER STATION (outstation), not KUL. Returns the station code or null.
 // (B/U DAY, B/U NIGHT and B/U KUL are normal KUL backups, so they are not outstation.)
 function outstationOf(raw){
@@ -146,28 +146,28 @@ function parseBkCode(raw, selectedShift){
   const deptMatch = v.match(/\((LO|IRR|IRREG|WO)\)/);
   const dept = deptMatch ? (deptMatch[1]==='LO'?'LO':deptMatch[1]==='WO'?'WO':'IRR') : null;
 
-  // ── Pattern 0: (1/2) DAY / (1/2) NIGHT — half-shift backup from another shift ──
-  // e.g. "(1/2) NIGHT", "(1/2) NIGHT (IRR)" — staff covers only half the shift
+  // ── Pattern 0: (1/2) DAY / (1/2) NIGHT, half-shift backup from another shift ──
+  // e.g. "(1/2) NIGHT", "(1/2) NIGHT (IRR)", staff covers only half the shift
   if(/^\(1\/2\)\s*DAY/.test(v))   return { matchesShift: selectedShift==='DAY',   dept, half:true };
   if(/^\(1\/2\)\s*NIGHT/.test(v)) return { matchesShift: selectedShift==='NIGHT', dept, half:true };
 
-  // ── Pattern 1: DAY (MD) / NIGHT (MD) — mandatory duty ──
+  // ── Pattern 1: DAY (MD) / NIGHT (MD), mandatory duty ──
   // e.g. "DAY (MD)", "NIGHT (MD)"
   if(/^DAY\s*\(MD\)/.test(v))   return { matchesShift: selectedShift==='DAY',   dept };
   if(/^NIGHT\s*\(MD\)/.test(v)) return { matchesShift: selectedShift==='NIGHT', dept };
 
-  // ── Pattern 2: B/U DAY/NIGHT — allow optional parenthesis e.g. "B/U (NIGHT)", "(N5) B/U (NIGHT)" ──
+  // ── Pattern 2: B/U DAY/NIGHT, allow optional parenthesis e.g. "B/U (NIGHT)", "(N5) B/U (NIGHT)" ──
   if(/B\/U\s*\(?\s*DAY/.test(v)||/BU\s*\(?\s*DAY/.test(v)||/B\/UP\s*\(?\s*DAY/.test(v)||/BACKUP\s*\(?\s*DAY/.test(v))
     return { matchesShift: selectedShift==='DAY',   dept };
   if(/B\/U\s*\(?\s*NIGHT/.test(v)||/BU\s*\(?\s*NIGHT/.test(v)||/B\/UP\s*\(?\s*NIGHT/.test(v)||/BACKUP\s*\(?\s*NIGHT/.test(v))
     return { matchesShift: selectedShift==='NIGHT', dept };
 
-  // ── Pattern 3: (D1)-(D6) / (N1)-(N5) prefix — match regardless of what follows ──
+  // ── Pattern 3: (D1)-(D6) / (N1)-(N5) prefix, match regardless of what follows ──
   // e.g. "(N5) B/U (NIGHT)", "(D2)*", "(N1) B/U NIGHT (LO)"
   if(/^\(D[1-6]\)/.test(v)) return { matchesShift: selectedShift==='DAY',   dept };
   if(/^\(N[1-5]\)/.test(v)) return { matchesShift: selectedShift==='NIGHT', dept };
 
-  // ── Pattern 4: (1),(2),(3) etc — generic backup slot for current shift ──
+  // ── Pattern 4: (1),(2),(3) etc, generic backup slot for current shift ──
   // e.g. "(2) B737NG REC (CGK)" = backup slot 2
   if(/^\(\d+\)/.test(v)) return { matchesShift: true, dept };
 
@@ -252,7 +252,7 @@ function parseRoster(rows, targetDate, shiftType, shiftGroup){
 
   if(dateCol===-1) throw new Error(`Date "${targetDate}" not found in sheet.\n\nCheck:\n· Date exists in tab "${S.cfg.tab}"\n· Tab name is spelled exactly right`);
 
-  // 2. Section title detection — maps row text → internal team key
+  // 2. Section title detection, maps row text → internal team key
   const SECTION_MAP = [
     { key:'LO',  pats:['LINE OPERATIONS'] },
     { key:'IRR', pats:['IRREGULARITIES','DMI','TROUBLESHOOTING','ENG SPECIALIST'] },
@@ -262,7 +262,7 @@ function parseRoster(rows, targetDate, shiftType, shiftGroup){
   ];
   function detectSection(row){
     const txt = row.map(v=>String(v||'').toUpperCase()).join(' ');
-    // Must explicitly say the selected shift group — ignores other shift rows
+    // Must explicitly say the selected shift group, ignores other shift rows
     if(!txt.includes('SHIFT '+shiftGroup)) return null;
     for(const {key,pats} of SECTION_MAP){
       for(const p of pats){ if(txt.includes(p)) return key; }
@@ -346,7 +346,7 @@ function parseRoster(rows, targetDate, shiftType, shiftGroup){
     return null;
   }
 
-  // 4. Walk rows — TWO passes in one loop:
+  // 4. Walk rows, TWO passes in one loop:
   //    Pass A: collect Shift C own staff (existing logic)
   //    Pass B: collect backup staff from other shifts with matching backup code
   const staff=[], dbgSections={};
@@ -361,7 +361,7 @@ function parseRoster(rows, targetDate, shiftType, shiftGroup){
     if(!row||!row.length) continue;
     const txt = row.map(v=>String(v||'').toUpperCase()).join(' ');
 
-    // Detect EXCLUDED sections — clear curSection so staff below are skipped.
+    // Detect EXCLUDED sections, clear curSection so staff below are skipped.
     // Check only the first 6 cells (not date columns) to avoid false matches
     // on schedule values like "(PG) JED POSTING" in staff rows.
     // Also gate on "no valid M##### in ID column" to skip staff data rows entirely.
@@ -381,10 +381,10 @@ function parseRoster(rows, targetDate, shiftType, shiftGroup){
           curSection=null; curOtherSection=null; curOtherShift=null; curTransSection=false; curTransDefaultTeam=null;
           continue;
         }
-        // Detect TRANSITION / DEPLOYMENT / LONG LEAVE section — scan for own-shift staff
+        // Detect TRANSITION / DEPLOYMENT / LONG LEAVE section, scan for own-shift staff
         if(hdr.includes('TRANSITION')||hdr.includes('DEPLOYMENT')||hdr.includes('LONG LEAVE')||hdr.includes('INDUCTION')||hdr.includes('BAT VAML')){
           curSection=null; curOtherSection=null; curOtherShift=null; curTransSection=true;
-          // BAT VAML section has no Team column — default to IRR (LAE/TECH on posting)
+          // BAT VAML section has no Team column, default to IRR (LAE/TECH on posting)
           curTransDefaultTeam = hdr.includes('BAT VAML') ? 'IRR' : null;
           continue;
         }
@@ -441,7 +441,7 @@ function parseRoster(rows, targetDate, shiftType, shiftGroup){
     if(curSection){
       // If Shift column is detectable, only collect staff whose shift matches selected group
       // Section header is authoritative: if the header says "IRREGULARITIES SHIFT C",
-      // all staff listed under it belong to Shift C — ignore the individual row's shift column.
+      // all staff listed under it belong to Shift C, ignore the individual row's shift column.
       if(dbgSections[curSection]) dbgSections[curSection].count++;
       staff.push({ id, fullName,
         shortName: sn[fullName]||shortify(fullName),
@@ -492,7 +492,7 @@ function parseRoster(rows, targetDate, shiftType, shiftGroup){
       const isOwnShift = schedUpper===shiftType || schedUpper===shiftType+' (MD)';
       const isMatchingBk = bk && bk.matchesShift;
       if(!isOwnShift && !isMatchingBk) continue; // not working this shift
-      // Duplicate check — but for own-shift: if previously added as cross-shift _BK
+      // Duplicate check, but for own-shift: if previously added as cross-shift _BK
       // (because the person is still listed in another shift's section), upgrade to
       // own-shift by removing the backup entry first.
       if(isOwnShift){
@@ -507,7 +507,7 @@ function parseRoster(rows, targetDate, shiftType, shiftGroup){
       const isNonCS = desig.toUpperCase().includes('(NON-CS)');
       const transCat = (rawCat==='GL' || isNonCS) ? 'TECH' : rawCat;
       if(isOwnShift){
-        // Working own shift — appears as regular staff in their team
+        // Working own shift, appears as regular staff in their team
         staff.push({ id, fullName,
           shortName: sn[fullName]||shortify(fullName),
           desig, acType, desigCode, fleet,
@@ -517,7 +517,7 @@ function parseRoster(rows, targetDate, shiftType, shiftGroup){
           fromShift: null,
           isBackup: false });
       } else {
-        // Has a backup code — appears as cross-shift backup labelled 'T' (Transition)
+        // Has a backup code, appears as cross-shift backup labelled 'T' (Transition)
         staff.push({ id: id+'_BK', fullName,
           shortName: sn[fullName]||shortify(fullName),
           desig, acType, desigCode, fleet,
@@ -528,7 +528,7 @@ function parseRoster(rows, targetDate, shiftType, shiftGroup){
           isBackup: true });
       }
     }
-    // Only scan within known LO/IRREG/WO/CIM/MOC sections — no fallback for unknown sections
+    // Only scan within known LO/IRREG/WO/CIM/MOC sections, no fallback for unknown sections
   }
 
   // Debug info
@@ -657,7 +657,7 @@ function availOf(v, shift){
   if(!raw||raw==='-'||raw==='0'||raw==='FALSE') return { st:'UNKNOWN', lbl:'—', cls:'off', badge:'bof', raw };
   if(raw===shift) return { st:'WORKING', lbl:shift, cls:'working', badge:'bwk', raw };
   if(raw===`(1/2) ${shift}`) return { st:'WORKING', lbl:'½', cls:'working', badge:'bwk', raw, half:true };
-  // Half shift with anything after it, e.g. "(1/2) NIGHT (0100-0600)" or "(1/2) NIGHT (LO)" — still a half-shift worker
+  // Half shift with anything after it, e.g. "(1/2) NIGHT (0100-0600)" or "(1/2) NIGHT (LO)", still a half-shift worker
   if(new RegExp('^\\(1/2\\)\\s*'+shift+'(?![A-Z])').test(raw)) return { st:'WORKING', lbl:'½', cls:'working', badge:'bwk', raw, half:true };
   // If cell contains the shift word but also has a course/task code, treat as WORKING
   if(raw.includes(shift)&&(raw.includes('(C')||raw.includes('COURSE')||raw.includes('TRNG')||raw.includes('REC')||raw.includes('(T')))

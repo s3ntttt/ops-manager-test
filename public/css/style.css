@@ -293,7 +293,7 @@ select option{background:var(--surf2)}
 body.viewonly::before{content:'VIEW ONLY — you can look around, but changes are not saved';display:block;position:sticky;top:0;z-index:9000;text-align:center;font-size:11px;font-weight:700;letter-spacing:1px;padding:4px;background:var(--amber);color:#fff}
 .alog-by{font-size:9px;color:var(--txt3)}
 
-/* SOC / PDSC / FGS tables — spreadsheet-style row selection / drag */
+/* SOC / PDSC / FGS tables, spreadsheet-style row selection / drag */
 table[data-grid] .grid-handle{cursor:grab;user-select:none;text-align:center}
 table[data-grid] tr.grid-sel td{box-shadow:inset 0 0 0 9999px rgba(59,130,246,.28)}
 table[data-grid] tr.grid-sel td.grid-handle{font-weight:700;color:var(--txt)}
@@ -307,7 +307,7 @@ body.viewonly .vo-block{opacity:.4;cursor:not-allowed}
 body.viewonly input:read-only:not(#staff-search):not(#adp-search):not(#access-input){cursor:default}
 
 /* ═══════════════════════════════════════════════════════════════
-   DEVICE LAYOUTS — <html class="mode-phone|mode-tablet|mode-desktop"> is set by js/00-device.js
+   DEVICE LAYOUTS, <html class="mode-phone|mode-tablet|mode-desktop"> is set by js/00-device.js
    (desktop = unchanged). Phone and tablet only add rules below.
    ═══════════════════════════════════════════════════════════════ */
 html{-webkit-text-size-adjust:100%}

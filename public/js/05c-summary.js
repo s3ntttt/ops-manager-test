@@ -68,7 +68,7 @@ function _renderSummaryInner(el){
   };
   const mocNames   = mocActiveNames().join(' / ')||'—';
 
-  // Staff lists — own + cross-shift backups + manual backups
+  // Staff lists, own + cross-shift backups + manual backups
   const xsBk = S.staff.filter(s=>s.isBackup&&isActive(effAvail(s)));
 
   const bycat = (teamKey, cat, manualBk=[]) => {
@@ -76,7 +76,7 @@ function _renderSummaryInner(el){
     const own = S.staff.filter(s=>!s.isBackup&&effectiveDept(s)===teamKey&&s.category===cat&&isOnShift(s));
     const xs  = xsBk.filter(s=>effectiveDept(s)===teamKey&&s.category===cat);
     // A bounded window in the schedule cell (e.g. "(0000-0700)") counts as partial
-    // headcount too, same as a manual backup's RPT range — not a full 1.
+    // headcount too, same as a manual backup's RPT range, not a full 1.
     own.forEach(s=>{ s._fraction=schedValFraction(s.schedVal); });
     xs.forEach(s=>{ s._fraction=schedValFraction(s.schedVal); });
     const mb  = manualBk.filter(b=>normCat(b.pos)===cat&&!b.mcEl);
@@ -119,7 +119,7 @@ function _renderSummaryInner(el){
     </table>`;
 
   const assigned = getAssignedNames();
-  // Acting GL names — exclude from certifier headcounts
+  // Acting GL names, exclude from certifier headcounts
   const actingGLSet=new Set(Object.values(S.actingGL||{}).filter(n=>n).map(n=>n.toUpperCase()));
   const excActingGL=arr=>arr.filter(s=>!actingGLSet.has((displayName(s)||'').toUpperCase()));
   const ssSet    = new Set(S.ssTechs);
@@ -526,7 +526,7 @@ function _renderSummaryInner(el){
       </table>
     </div>`;
 
-  // Count staff — half-shift and flying-on-duty count as 0.5
+  // Count staff, half-shift and flying-on-duty count as 0.5
   const isFlyDuty=s=>s&&!s._manual&&/\(F\d\)/.test((s.schedVal||'').toUpperCase());
   const hCount=arr=>arr.reduce((s,st)=>{
     if(!st) return s+1;

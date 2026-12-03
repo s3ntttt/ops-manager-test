@@ -1,5 +1,5 @@
 // ═══════════════════════════════════
-// SPREADSHEET-STYLE TABLES — SOC, PDSC, FGS
+// SPREADSHEET-STYLE TABLES, SOC, PDSC, FGS
 //   Enter ↓ / Shift+Enter ↑ · Tab → / Shift+Tab ← · arrow ↑↓ move between rows
 //   click the row number to select a row (Shift = range, Ctrl/Cmd = add)
 //   Ctrl+C copy · Ctrl+X cut (empties the cells, row stays) · Ctrl+V paste rows below
@@ -127,7 +127,7 @@ document.addEventListener('cut',e=>{
   const name=_gName, g=GRIDS[name], idx=_gSorted();
   e.clipboardData.setData('text/plain',_gRowsTsv(name,idx));
   if(isViewOnly()) return;
-  // Excel behaviour: the contents go to the clipboard and the cells are emptied — the rows themselves stay in place
+  // Excel behaviour: the contents go to the clipboard and the cells are emptied, the rows themselves stay in place
   const rows=g.get();
   idx.forEach(i=>{ g.cols.forEach(k=>{ rows[i][k]=''; }); delete rows[i].done; });
   _gChanged(name);

@@ -108,7 +108,7 @@ async function loadTowers(){
         return;
       }
     }
-    // No data for this shift — clear so previous shift's list doesn't bleed through
+    // No data for this shift, clear so previous shift's list doesn't bleed through
     S.towers.permanent=[];
     renderAll();
   } catch(e){ console.warn('Towers load error:',e); }
@@ -166,7 +166,7 @@ async function loadTrainees(){
         return;
       }
     }
-    // No data for this shift — clear so previous shift's list doesn't bleed through
+    // No data for this shift, clear so previous shift's list doesn't bleed through
     S.trainees.permanent=[];
   } catch(e){ console.warn('Trainees load error:',e); }
 }

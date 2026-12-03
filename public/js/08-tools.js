@@ -215,7 +215,7 @@ function logEvent(category, detail){
 
 // ── SOC / PDSC / FGS change log ──
 // Keeps a plain-text copy of the three tables from the last time they were loaded/logged. After edits go quiet
-// (3 s) — or straight away for removals, cut, paste and drag — the differences are written to the activity log with
+// (3 s), or straight away for removals, cut, paste and drag, the differences are written to the activity log with
 // the old content, so an accidental delete can be traced and typed back in.
 const SEC_DEFS=[
   { key:'soc',  label:'SOC',  cols:['flight','name','time','remark'], tick:true },
@@ -324,8 +324,8 @@ function toggleActLog(){
 
 // ── Live-sheet watcher ──
 // Re-reads the Google Sheet every few minutes (and when the tab comes back to the foreground). If someone's
-// duty status changed in the sheet (MC, AL, shift swap, added as backup...), the roster is refreshed in place —
-// saved allocations are kept — and the change is written to the activity log with the new on-duty headcount.
+// duty status changed in the sheet (MC, AL, shift swap, added as backup...), the roster is refreshed in place -
+// saved allocations are kept, and the change is written to the activity log with the new on-duty headcount.
 const ROSTER_POLL_MS=3*60*1000;
 let _rosterPolling=false, _lastRosterPoll=Date.now();
 
@@ -334,7 +334,7 @@ function logRosterChanges(d){
   rosterChangeEntries(d).forEach(e=>_logRosterEntry(key, e.detail, e.sig));
 }
 
-// Several people (and the server watcher) may all notice the same sheet edit — a transaction on a content-derived
+// Several people (and the server watcher) may all notice the same sheet edit, a transaction on a content-derived
 // key keeps it to one shared log line (a repeat of the identical change within 60 min is skipped).
 function _logRosterEntry(key, detail, sig){
   const entry={ts:Date.now(), name:'[ROSTER]', action:detail, _evt:true, by:'SHEET'};
@@ -358,7 +358,7 @@ async function pollRoster(){
     const rows=await fetchSheet();
     if(gen!==_rosterGen||!S.loaded) return; // user switched date meanwhile
     const fresh=buildStaff(rows, dateStr, shift, group);
-    if(!fresh.length) return; // sheet momentarily empty/broken — keep what we have
+    if(!fresh.length) return; // sheet momentarily empty/broken, keep what we have
     const d=diffRoster(S.staff, fresh);
     if(!d.changes.length) return;
     const snap=captureFocusSnapshot();

@@ -29,7 +29,7 @@ function generateBriefingText(){
   // MOC
   const mocNames=mocActiveNames().join(' / ')||'—';
 
-  // Certifiers — all on-shift
+  // Certifiers, all on-shift
   const isOnShift=s=>{const a=effAvail(s);if(a.st==='WORKING'||a.st==='BACKUP_SHIFT')return true;if(S.overrides[s.id])return false;const raw=(s.schedVal||'').toUpperCase().trim();return raw.startsWith(shift.toUpperCase());};
   const xsBk=S.staff.filter(s=>s.isBackup&&isActive(effAvail(s)));
   const byCat=(team,cat)=>{
@@ -40,7 +40,7 @@ function generateBriefingText(){
     return [...own,...xs,...mb];
   };
   const dn=s=>s._manual?s.shortName:displayName(s);
-  // Acting GL names — exclude from certifier lists and headcount
+  // Acting GL names, exclude from certifier lists and headcount
   const actingGLNames=new Set(Object.values(S.actingGL||{}).filter(n=>n).map(n=>n.toUpperCase()));
   const notActingGL=s=>!actingGLNames.has((dn(s)||'').toUpperCase());
   const teams=['LO','IRR','WO','CIM'];
@@ -48,7 +48,7 @@ function generateBriefingText(){
   const b2=teams.flatMap(t=>byCat(t,'LAE B2')).filter(notActingGL);
   const lat=teams.flatMap(t=>byCat(t,'LAT')).filter(notActingGL);
 
-  // SS detection — runner timing starts with 06 or 12
+  // SS detection, runner timing starts with 06 or 12
   const isSS=t=>t&&(t.trim().startsWith('06')||t.trim().startsWith('12'));
 
   // Build SS person set from runners
@@ -92,14 +92,14 @@ function generateBriefingText(){
   // MOJO
   const mojoLine=r.mojo.filter(Boolean).map(cleanRoleName).join(' / ');
 
-  // WC — first pair is always SS
+  // WC, first pair is always SS
   const wcLines=r.wc.filter(wc=>wc.primary).map((wc,i)=>{
     const asst=wc.asst?`+ ${cleanRoleName(wc.asst)}`:'';
     const ss=i===0||wc.ss||ssPersons.has(wc.primary);
     return `${cleanRoleName(wc.primary)} ${asst}${ss&&ssOn?' - SS':''}`.trim();
   });
 
-  // Tower — first slot is always SS
+  // Tower, first slot is always SS
   const towerLines=r.towerSlots.filter(t=>t.a).map((t,i)=>{
     let line=cleanRoleName(t.a);
     if(t.b) line+=` / ${cleanRoleName(t.b)}`;
@@ -167,7 +167,7 @@ function matchStaff(name){
   const hasNick = s => !!S.nicknames[s.id];
   const noNick  = s => !S.nicknames[s.id];
 
-  // 1. Exact nickname match — staff with nicknames stop here (highest priority)
+  // 1. Exact nickname match, staff with nicknames stop here (highest priority)
   let found = S.staff.find(s=>hasNick(s)&&S.nicknames[s.id].toUpperCase()===n);
   if(found) return found;
 
@@ -180,17 +180,17 @@ function matchStaff(name){
   if(!found){const m=S.staff.filter(s=>noNick(s)&&s.shortName.toUpperCase().length>=3&&(s.shortName.toUpperCase().startsWith(n)||n.startsWith(s.shortName.toUpperCase())));if(m.length===1)found=m[0];}
   // 5. Unambiguous prefix on fullName (min 3 chars)
   if(!found){const m=S.staff.filter(s=>noNick(s)&&(s.fullName||'').toUpperCase().length>=3&&((s.fullName||'').toUpperCase().startsWith(n)||n.startsWith((s.fullName||'').toUpperCase())));if(m.length===1)found=m[0];}
-  // 6. Unambiguous word-within-fullName — catches "SYAMIM" matching "AMIR SYAMIM"
+  // 6. Unambiguous word-within-fullName, catches "SYAMIM" matching "AMIR SYAMIM"
   if(!found&&n.length>=3){const m=S.staff.filter(s=>noNick(s)&&(s.fullName||'').toUpperCase().split(/\s+/).includes(n));if(m.length===1)found=m[0];}
   if(found) return found;
 
-  // 5. Search towers — exact then startsWith
+  // 5. Search towers, exact then startsWith
   const allTowers=[...(S.towers?.permanent||[]),...(S.towers?.backups||[])];
   let tw=allTowers.find(t=>t?.name&&t.name.toUpperCase()===n);
   if(!tw) tw=allTowers.find(t=>t?.name&&(t.name.toUpperCase().startsWith(n)||n.startsWith(t.name.toUpperCase())));
   if(tw) return {_isTower:true, shortName:tw.name, displayName_:tw.name, id:'_tw_'+tw.name};
 
-  // 6. Search trainees — exact then startsWith
+  // 6. Search trainees, exact then startsWith
   const allTrainees=[...(S.trainees?.permanent||[]),...(S.trainees?.backups||[])];
   let tr=allTrainees.find(t=>t?.name&&t.name.toUpperCase()===n);
   if(!tr) tr=allTrainees.find(t=>t?.name&&(t.name.toUpperCase().startsWith(n)||n.startsWith(t.name.toUpperCase())));
@@ -329,7 +329,7 @@ function renderAllocPreview(parsed){
   });
   html+=`</div>`;
 
-  // Check ALL names for warnings — including tower slot regular staff
+  // Check ALL names for warnings, including tower slot regular staff
   const irregNames=[...parsed.mocChaser,...parsed.mojo,
     ...parsed.wc.flatMap(w=>[w.primary,w.asst]),...parsed.runners.map(r=>r.name)].filter(Boolean);
   const towerNames=parsed.towerSlots.flatMap(t=>[t.a,t.b,t.backup]).filter(Boolean);
@@ -349,7 +349,7 @@ function renderAllocPreview(parsed){
     warnings.forEach((n,wi)=>{
       const s=matchStaff(n); if(!s) return;
       const dn=resolveDisplayName(s), dept=effectiveDept(s);
-      // Store swap candidates in _allocStore for safe access — store IDs to avoid name-clash
+      // Store swap candidates in _allocStore for safe access, store IDs to avoid name-clash
       _allocStore[`w${wi}`]={dn,dept,allocId:s.id};
       irrPool.forEach((irS,si)=>{ _allocStore[`w${wi}_s${si}`]={allocName:dn,allocDept:dept,irrName:displayName(irS),allocId:s.id,irrId:irS.id}; });
 
@@ -389,7 +389,7 @@ function _doSwap(key){
   _swapInProgress=true;
   const d=_allocStore[key];
   if(!d){ _swapInProgress=false; return; }
-  // Find staff IDs — prefer stored IDs to avoid name-collision when displayNames are shared
+  // Find staff IDs, prefer stored IDs to avoid name-collision when displayNames are shared
   const s1=d.irrId?S.staff.find(s=>s.id===d.irrId):S.staff.find(s=>displayName(s)===d.irrName||s.shortName===d.irrName);
   const s2=d.allocId?S.staff.find(s=>s.id===d.allocId):S.staff.find(s=>displayName(s)===d.allocName||s.shortName===d.allocName);
   if(!s1||!s2){ alert('Could not match staff IDs for: '+d.irrName+' / '+d.allocName); _swapInProgress=false; return; }
@@ -429,6 +429,6 @@ function _doApplyAllocation(){
   parsed.runners.forEach((r,i)=>{ if(i<4){ S.roles.runners[i].name=resolve(r.name); if(r.timing) S.roles.runners[i].timing=r.timing; } });
   parsed.towerSlots.forEach((t,i)=>{ if(i<4){ S.roles.towerSlots[i].a=resolve(t.a); S.roles.towerSlots[i].b=resolve(t.b); S.roles.towerSlots[i].backup=resolveWithTrainee(t.backup); S.roles.towerSlots[i].ss=!!t.ss; } });
   closeAllocModal(); renderAll();
-  // Save immediately — scheduleSave() has 500ms delay which loses data if user changes date first
+  // Save immediately, scheduleSave() has 500ms delay which loses data if user changes date first
   if(fbReady && S.loaded) fbSave(); else { pendingSave=true; }
 }

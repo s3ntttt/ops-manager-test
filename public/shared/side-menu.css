@@ -1,4 +1,4 @@
-/* Shared side menu — used by BOTH the OPS Manager (/) and the KUL board (/kul/). Built by /shared/side-menu.js.
+/* Shared side menu, used by BOTH the OPS Manager (/) and the KUL board (/kul/). Built by /shared/side-menu.js.
    Colours use the OPS Manager variables when the page has them, and fall back to the same light palette when it does not. */
 .menu-btn{display:inline-flex;flex-direction:column;justify-content:center;gap:4px;width:38px;height:34px;padding:0 9px;background:none;border:1px solid var(--b2,#B8C8D8);border-radius:var(--r,6px);cursor:pointer;flex-shrink:0;vertical-align:middle}
 .menu-btn span{display:block;height:2px;background:var(--txt2,#2D4A6B);border-radius:1px}

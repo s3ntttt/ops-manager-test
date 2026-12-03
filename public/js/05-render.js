@@ -16,12 +16,12 @@ function renderAll(){
 // Returns the dept a person is actually working in (after swaps/transfers)
 function effectiveDept(s){
   if(!s) return null;
-  // ENG SPECIALIST TEAM always belong to IRR — override any section mis-parse
+  // ENG SPECIALIST TEAM always belong to IRR, override any section mis-parse
   if(S.engSpecialists.includes(s.id)) return 'IRR';
   // Check transfers first
   const tr = S.transfers.find(t=>t.id===s.id);
   if(tr) return tr.toDept;
-  // Check swaps — swap means they go to the OTHER person's original team
+  // Check swaps, swap means they go to the OTHER person's original team
   for(const sw of S.swaps){
     if(sw.id1===s.id){ const other=S.staff.find(x=>x.id===sw.id2); return other?other.team:s.team; }
     if(sw.id2===s.id){ const other=S.staff.find(x=>x.id===sw.id1); return other?other.team:s.team; }
@@ -79,7 +79,7 @@ function renderDept(elId, teamKey, dk){
 
   let h='';
 
-  // ASSIGN ROLES button — only in IRREG
+  // ASSIGN ROLES button, only in IRREG
   if(teamKey==='IRR'){
     h+=`<div style="margin-bottom:14px" class="np">
       <button class="btn btn-amber" style="width:100%;font-size:13px;padding:10px;letter-spacing:2px" onclick="openRolesModal()">
@@ -148,13 +148,13 @@ function renderDept(elId, teamKey, dk){
     </div>
   </div>`;
 
-  // TOWERS — only shown in IRREG tab, not counted in headcount
+  // TOWERS, only shown in IRREG tab, not counted in headcount
   if(teamKey==='IRR'){
     h += renderTowersSection();
     h += renderTraineesSection();
   }
 
-  // MOC — only shown in LO tab
+  // MOC, only shown in LO tab
   if(teamKey==='LO') h += renderMocSection();
 
   el.innerHTML=h;
@@ -238,7 +238,7 @@ function cardHTML(s, viewingDept){
   const engTag = isEng
     ? `<span style="display:inline-block;padding:1px 6px;background:var(--ybg);color:var(--yellow);border:1px solid var(--yellow);border-radius:2px;font-size:8px;font-weight:700;letter-spacing:.5px">⚙ ENG</span>`
     : '';
-  // ADP tag — only for TECH staff; uses staffId directly to avoid name-lookup ambiguity
+  // ADP tag, only for TECH staff; uses staffId directly to avoid name-lookup ambiguity
   const adpTag = (()=>{
     if(s.category!=='TECH'||s.isBackup) return '';
     const exp=_adpExpiry[s.id];
@@ -249,7 +249,7 @@ function cardHTML(s, viewingDept){
     if(days<=_adpWarnDays) return `<span style="display:inline-block;padding:1px 4px;background:#F59E0B;color:#000;border-radius:2px;font-size:7px;font-weight:700;letter-spacing:.3px" title="ADP expiring in ${days} days">ADP ${days}d</span>`;
     return '';
   })();
-  // WC auth tag — show green WC badge on authorized techs so you can spot eligible WC Primary at a glance
+  // WC auth tag, show green WC badge on authorized techs so you can spot eligible WC Primary at a glance
   const wcTag = (s.category==='TECH'&&!s.isBackup&&_wcAuth[s.id])
     ? `<span style="display:inline-block;padding:1px 4px;background:#059669;color:#fff;border-radius:2px;font-size:7px;font-weight:700;letter-spacing:.3px" title="Authorized WC Primary">WC✓</span>`
     : '';

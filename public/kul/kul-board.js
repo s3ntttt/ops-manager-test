@@ -1,5 +1,5 @@
 /* =========================================================================
-   KUL Daily Movement & Bay Board — client-side pipeline
+   KUL Daily Movement & Bay Board, client-side pipeline
    Ported step-for-step from the Python reference implementation
    (kul_board.py), which itself follows Batik_KUL_Movement_System_Spec.md.
    Runs entirely in the browser: PDF text extraction via pdf.js, xlsx
@@ -17,14 +17,14 @@ const LEG_LINE_RE_G = new RegExp(LEG_LINE_RE.source, "g");
 
 const CHARTER_HEADER_RE = /^(?<reg>\d?[A-Z]{1,2}-[A-Z0-9]{2,5})\s*\//;
 // Real charter flight numbers are printed with a space between the carrier
-// code and the number ("ID 7282", "JT 160") — tolerate it, normalized out below.
+// code and the number ("ID 7282", "JT 160"), tolerate it, normalized out below.
 const CHARTER_LEG_RE = /(?<flight>[A-Z]{2}\s?\d{2,4})\s+(?<orig>[A-Z]{3})\s+(?<orig_ts>\d{6})[A-Z]?\s+(?<dest>[A-Z]{3})\s+(?<dest_ts>\d{6})[A-Z]?/;
 
 const BAY_TURN_RE = /ARR\s+(?<arr_flt>[A-Z]{1,2}\d{2,4})\s+DEP\s+(?<dep_flt>[A-Z]{1,2}\d{2,4})\s*-\s*(?<bay>.*?)\s*$/;
 const BAY_ARR_NS_RE = /ARR\s+(?<arr_flt>[A-Z]{1,2}\d{2,4})\s+N\/S\s+KUL\s*-\s*(?<bay>.*?)\s*$/;
 const BAY_DEP_NS_RE = /DEP\s+(?<flt>[A-Z]{1,2}\d{2,4})\s+N\/S\s+KUL\s*-\s*(?<bay>.*?)\s*$/;
 const BAY_DEP_ONLY_RE = /^DEP\s+(?<flt>[A-Z]{1,2}\d{2,4})\s*-\s*(?<bay>.*?)\s*$/;
-// Real headers vary: "9M-LFC", "9M - LRG", "9M – LRF", "PK- LUK (320) (FGS)", "9M-LCV (AIR BORNEO)".
+// Real headers vary: "9M-LFC", "9M - LRG", "9M, LRF", "PK- LUK (320) (FGS)", "9M-LCV (AIR BORNEO)".
 const BAY_REG_HEADER_RE = /^(?<p>\d?[A-Z]{1,2})\s*[-–—]\s*(?<s>[A-Z0-9]{2,5})\s*(?:\([^)]*\)\s*)*$/;
 
 /* ---------------- date helpers (UTC-based, DST-safe) ---------------- */
@@ -65,7 +65,7 @@ function utcToMyt(hhmm, dateObj) {
   return [hh + mm, addDays(dateObj, carry)];
 }
 
-/* ---------------- step 1 — parse movement plan ---------------- */
+/* ---------------- step 1, parse movement plan ---------------- */
 
 function legFromMatch(g, rawLine, baseDate, source) {
   const dd = parseInt(g.date.slice(0, 2), 10);
@@ -141,7 +141,7 @@ function splitMergedLines(line) {
 }
 
 // The charter section is never literally labelled "charter" in the real
-// document — it's a series of dashed banners ("BATIK AIR(ID)", "SUPER AIR
+// document, it's a series of dashed banners ("BATIK AIR(ID)", "SUPER AIR
 // JET(IU)", "LION AIR JET(JT)") followed by "PK-XXX/CARRIER-TYPE/..." blocks.
 // Detecting the boundary via the first PK-style header line is far more
 // robust than matching any particular banner wording.
@@ -190,7 +190,7 @@ function parseMovementPlan(text, baseDate) {
   return { legs, independentLegs, warnings };
 }
 
-/* ---------------- step 4 — parse charter section ---------------- */
+/* ---------------- step 4, parse charter section ---------------- */
 
 function parseCharterSection(text, baseDate) {
   const lines = text.split(/\r?\n/).map(l => l.replace(/\s+$/, ""));
@@ -227,7 +227,7 @@ function parseCharterSection(text, baseDate) {
   return legs;
 }
 
-/* ---------------- step 2 — build KUL turnarounds ---------------- */
+/* ---------------- step 2, build KUL turnarounds ---------------- */
 
 function groupByRegPreservingOrder(legs) {
   const order = [];
@@ -300,11 +300,11 @@ function computeSummary(rows) {
   const layoverDep = { day: 0, night: 0 };
   const nightstopArr = { day: 0, night: 0 };
   const nightstopDep = { day: 0, night: 0 };
-  // Transit turnarounds get tallied on BOTH sides — by STA (so arrivals +
+  // Transit turnarounds get tallied on BOTH sides, by STA (so arrivals +
   // transit-by-arrival reconciles to totalArr per window) and by STD (so
   // departures + transit-by-departure reconciles to totalDep per window).
   // A handful straddle the 07:00/19:00 boundary (e.g. arrive 17:35, depart
-  // 19:00), landing in different windows on each side — that's correct,
+  // 19:00), landing in different windows on each side, that's correct,
   // not a bug, and it's why the two numbers can differ.
   const transitByArr = { day: 0, night: 0 };
   const transitByDep = { day: 0, night: 0 };
@@ -343,7 +343,7 @@ function computeSummary(rows) {
   };
 }
 
-/* ---------------- step 5 — parse bay allotment ---------------- */
+/* ---------------- step 5, parse bay allotment ---------------- */
 
 function parseBayAllotment(text, legs) {
   const legIndex = new Map();
@@ -398,7 +398,7 @@ function parseBayAllotment(text, legs) {
   return records;
 }
 
-/* ---------------- step 6 — merge bay into board ---------------- */
+/* ---------------- step 6, merge bay into board ---------------- */
 
 function mergeBayIntoBoard(rows, bayRecords) {
   const byDep = new Map();
@@ -931,7 +931,7 @@ function compareRevisions(curLegs, prevLegs) {
   return out;
 }
 
-/* ---------------- step 7 — sort ---------------- */
+/* ---------------- step 7, sort ---------------- */
 
 function sortKeyStr(row) {
   const primary = (row.depDate && row.std) ? `0${dateISO(row.depDate)}${row.std}` : null;
@@ -950,7 +950,7 @@ const OUTPUT_COLUMNS = ["REG", "ARR FLT NUMBER", "ARR FROM WHERE", "DEP TO WHERE
 
 function rowToCells(row) {
   // Rows enriched from the previous-day file (see applyPreviousDayCarryOver)
-  // display the carried-over arrival marked with "*" — these are NOT the
+  // display the carried-over arrival marked with "*", these are NOT the
   // same as an in-file arrival: they don't count toward this file's arrival
   // totals in the Summary, they're shown purely so you don't have to look
   // it up by hand.
@@ -982,7 +982,7 @@ const ARRIVAL_COLUMN_INDICES = [1, 2, 5, 7];
 // Whether to tint just the arrival-side cells blue: carried over from the
 // previous day, or a TURNAROUND with an arrival before 1000 MYT. Plain
 // arrival_only / nightstop rows are expected to land at all hours and
-// aren't flagged just for landing early — only skipped if the row already
+// aren't flagged just for landing early, only skipped if the row already
 // got a carrier color (rowHighlightFull takes priority over this).
 function rowHighlightArrivalBlue(row) {
   if (rowHighlightFull(row)) return false;
@@ -1156,7 +1156,7 @@ async function extractPdfText(file) {
     // x-gap logic (below) is the thing deciding where words/columns break.
     const content = await page.getTextContent({ normalizeWhitespace: true, disableCombineTextItems: false });
     // Use each item's *real* rendered width (from pdf.js) rather than a
-    // guessed character width — guessing was inserting a stray space almost
+    // guessed character width, guessing was inserting a stray space almost
     // everywhere on real PDFs, fragmenting numbers like "0100" into "0 10 0".
     const items = content.items
       .filter(it => it.str.length > 0)
