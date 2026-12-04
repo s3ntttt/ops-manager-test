@@ -514,7 +514,8 @@ test('SOC follows the aircraft registration, not the flight: after a swap it sta
   const js = read('public/kul/kul-board.js');
   const fn = n => { const i = js.indexOf('function ' + n + '('); return js.slice(i, js.indexOf('\n}\n', i) + 3); };
   const ctx = vm.createContext({});
-  vm.runInContext(['const KUL = "KUL";', fn('toUTCDate'), fn('socDayMin'), fn('socHm'), fn('parseSocList'), fn('mergeSocIntoBoard')].join('\n') + '\nthis.m = mergeSocIntoBoard; this.p = parseSocList;', ctx);
+  const a = js.indexOf('function socDayMin('), b = js.indexOf('\n}\n', js.indexOf('function mergeSocIntoBoard(')) + 3; // socDayMin .. mergeSocIntoBoard, with SOC_GROUND_MIN and socSuggestions
+  vm.runInContext(['const KUL = "KUL";', fn('parseSocList'), js.slice(a, b)].join('\n') + '\nthis.m = mergeSocIntoBoard; this.p = parseSocList;', ctx);
   const D = { y: 2026, m: 12, d: 4 };
   // charted on 9M-LNA after OD100; the revision moved OD100 onto 9M-LNB
   const rows = [{ reg: '9M-LNB', arrFlt: 'OD100', sta: '1000', arrDate: D, depFlt: 'OD101', std: '1500', depDate: D, remark: '' },

@@ -606,15 +606,52 @@ function parseSocList(text) {
 function socDayMin(d) { return Date.UTC(d.y, d.m - 1, d.d) / 60000; }
 function socHm(m) { return String(Math.floor(m / 60) % 24).padStart(2, "0") + String(m % 60).padStart(2, "0"); }
 
+const SOC_GROUND_MIN = 160; // an SOC needs 2 h 40 min on the ground at KUL (Wilsent, 5 Dec 2026)
+
+// Where an SOC could go when the rules could not place it, or it does not fit where it went: each KUL ground stop of
+// that aircraft on the board (arrival to the next departure, before its first departure, after its last arrival).
+// The charted time is kept when it fits the stop; otherwise the SOC starts at the arrival (or ends at the departure
+// when there is no arrival) and lasts 2 h 40. Stops of at least 2 h 40 come first, nearest the charted time.
+// Each option is a ready line for the SOC list box: picking it replaces the old line and builds again.
+function socSuggestions(rec, rows, base) {
+  const hhmm = s => parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2, 4), 10);
+  const at = (d, t) => (d && t ? socDayMin(d) - base + hhmm(t) : null);
+  const s0 = (rec.day || 0) * 1440 + rec.start, dur = rec.end - rec.start;
+  const hm = m => `${socHm(m)}${m >= 1440 ? " (+1)" : ""}`;
+  const len = m => `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}`;
+  const opts = [];
+  for (const r of rows.filter(x => x.reg === rec.reg && !x.cancelled)) {
+    const a = r.arrCarried ? at(r.carriedArrDate, r.carriedSta) : at(r.arrDate, r.sta), d = at(r.depDate, r.std);
+    const arrFlt = r.arrCarried ? r.carriedArrFlt : r.arrFlt; // an arrival carried over from yesterday (*) counts as landed
+    if (a === null && d === null) continue;
+    if (a !== null && d !== null && d <= a) continue; // departs before it lands: no stop
+    const from = a === null ? -Infinity : a, to = d === null ? Infinity : d;
+    let st, en;
+    if (s0 >= from && s0 + dur <= to) { st = s0; en = s0 + dur; }
+    else { st = a !== null ? Math.max(from, Math.min(s0, to - SOC_GROUND_MIN)) : to - SOC_GROUND_MIN; en = st + SOC_GROUND_MIN; }
+    const day = Math.floor(st / 1440);
+    if (day < 0 || day > 2) continue;
+    const ground = to - from, fits = ground >= SOC_GROUND_MIN && en <= to;
+    const where = a === null ? `before ${r.depFlt} departs ${hm(d)}` : d === null ? `after ${arrFlt} lands ${hm(a)}, no departure after it` : `after ${arrFlt} lands ${hm(a)}, ${r.depFlt} departs ${hm(d)}`;
+    opts.push({
+      line: `${rec.reg} SOC ${socHm(st)}-${socHm(en)} D${day}${a !== null && r.arrFlt ? " AFTER " + r.arrFlt : ""}`, // a carried (*) arrival is not on the row, so no AFTER: placed by time
+      label: `SOC ${hm(st)}-${hm(en)}, ${where}` + (Number.isFinite(ground) ? ` (${len(ground)} on ground${ground < SOC_GROUND_MIN ? ", less than 2h40" : ""})` : ""),
+      fits, gap: Math.abs(st - s0),
+    });
+  }
+  opts.sort((x, y) => (y.fits - x.fits) || x.gap - y.gap);
+  return opts.slice(0, 4).map(({ line, label, fits }) => ({ line, label, fits }));
+}
+
 function mergeSocIntoBoard(rows, socRecords, baseDate) {
-  const notes = { attached: 0, kulTotal: 0, otherStation: 0, unmatched: [], offGround: [], notWritten: [], noTime: [], fltMissing: [] };
+  const notes = { attached: 0, kulTotal: 0, otherStation: 0, unmatched: [], offGround: [], notWritten: [], noTime: [], fltMissing: [], pick: [] };
   const base = socDayMin(baseDate);
   const hhmm = s => parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(2, 4), 10);
   for (const rec of socRecords) {
     if (rec.station !== KUL) { notes.otherStation++; continue; }
     notes.kulTotal++;
     const cands = rows.filter(r => r.reg === rec.reg);
-    if (!cands.length) { notes.unmatched.push(rec.reg); continue; }
+    if (!cands.length) { notes.unmatched.push(rec.reg); notes.pick.push({ reg: rec.reg, raw: rec.raw, why: "this aircraft is not on today's KUL board", options: [] }); continue; }
     let target, text;
     if (rec.start === null) {
       if (cands.length === 1) { target = cands[0]; text = "SOC"; }
@@ -640,11 +677,21 @@ function mergeSocIntoBoard(rows, socRecords, baseDate) {
           if (!best || key[0] < best.key[0] || (key[0] === best.key[0] && (key[1] < best.key[1] || (key[1] === best.key[1] && key[2] < best.key[2])))) best = { key, r, dMin, s1, aMin, s0 };
         }
       }
-      if (!best) { notes.notWritten.push(`${rec.reg} ${socHm(rec.start)}-${socHm(rec.end)}`); continue; }
+      if (!best) {
+        notes.notWritten.push(`${rec.reg} ${socHm(rec.start)}-${socHm(rec.end)}`);
+        notes.pick.push({ reg: rec.reg, raw: rec.raw, why: "no arrival on the board for it to follow", options: socSuggestions(rec, rows, base) });
+        continue;
+      }
       target = best.r;
+      const before = notes.offGround.length;
       if (byFlt.length && best.aMin !== null && Math.abs(best.s0 - best.aMin) > 180) notes.offGround.push(`${rec.reg} ${socHm(rec.start)}-${socHm(rec.end)} (after ${rec.after}, but its arrival time on the board is ${Math.abs(best.s0 - best.aMin)} min away from the SOC start)`);
       else if (best.aMin !== null && best.s0 < best.aMin) notes.offGround.push(`${rec.reg} ${socHm(rec.start)}-${socHm(rec.end)} (starts ${best.aMin - best.s0} min before the arrival time on the board)`);
       if (best.dMin !== null && (best.aMin === null || best.dMin >= best.aMin) && best.s1 > best.dMin + 5) notes.offGround.push(`${rec.reg} ${socHm(rec.start)}-${socHm(rec.end)} (runs past the departure)`);
+      else if (best.dMin !== null && best.aMin !== null && best.dMin > best.aMin && best.dMin - best.aMin < SOC_GROUND_MIN) notes.offGround.push(`${rec.reg} ${socHm(rec.start)}-${socHm(rec.end)} (only ${best.dMin - best.aMin} min on the ground, an SOC needs 2h40)`);
+      if (notes.offGround.length > before) {
+        const opts = socSuggestions(rec, rows, base).filter(o => o.line.replace(/\s+AFTER\s+\S+$/, "") !== rec.raw.toUpperCase().replace(/\s+AFTER\s+\S+$/, ""));
+        notes.pick.push({ reg: rec.reg, raw: rec.raw, why: notes.offGround[notes.offGround.length - 1].replace(/^\S+ \S+ \((.*)\)$/, "$1"), options: opts });
+      }
     }
     target.remark = target.remark ? `${target.remark} / ${text}` : text;
     notes.attached++;
@@ -1764,6 +1811,7 @@ function runPipeline() {
   const { allOk, report } = runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, unmatchedBayRecords, renderedCells, warnings, bayDataProvided, findNegativeTurnarounds(allLegs), eobNotes, revNotes, socNotes, orderNotes, shown, dateNote, fgsNotes, prevMerge);
   renderReport(report, allOk);
   renderEobNickBox(eobNotes);
+  renderSocPickBox(socNotes);
 
   const summary = computeSummary(rows);
   renderSummary(summary);
@@ -2201,6 +2249,45 @@ async function loadRosterNicknames() {
 
 /* "Names to add": EOB people not found on the roster. An edit login types a nickname and saves it to the roster's
    nickname list (settings/nicknames), then the board is built again with it. View logins see the list only. */
+// SOCs the rules could not place, or that do not fit where they went: the places they could go, to pick from.
+// Picking one replaces that SOC's line in the SOC list box (so it is saved with the day) and builds again.
+function renderSocPickBox(socNotes) {
+  const box = document.getElementById("socPickBox");
+  if (!box) return;
+  const list = (socNotes && socNotes.pick) || [];
+  box.textContent = "";
+  box.hidden = !list.length;
+  if (!list.length) return;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const edit = !isViewMode();
+  box.appendChild(el("h3", null, `SOC to place (${list.length})`));
+  box.appendChild(el("p", "eob-nick-help", edit
+    ? "These SOCs could not be placed by the rules, or do not fit where they went. An SOC needs 2h40 on the ground. Pick where it should go: its line in the SOC list is replaced and the board is built again. Places with 2h40 or more come first."
+    : "These SOCs could not be placed by the rules, or do not fit where they went. An edit login can pick where they go."));
+  for (const p of list) {
+    const div = el("div", "soc-pick");
+    div.appendChild(el("div", "soc-pick-head", `${p.raw}: ${p.why}`));
+    if (!p.options.length) div.appendChild(el("div", "soc-pick-none", "Nowhere to put it on this board. Check with MCC, or delete the line from the SOC list."));
+    else if (!p.options.some(o => o.fits)) div.appendChild(el("div", "soc-pick-none", "No ground stop of 2h40 or more for this aircraft on this board. The shorter ones:"));
+    for (const o of p.options) {
+      if (!edit) { div.appendChild(el("div", "soc-pick-opt", o.label)); continue; }
+      const b = el("button", o.fits ? "btn-secondary" : "btn-secondary soc-pick-short", o.label);
+      b.type = "button";
+      b.addEventListener("click", () => {
+        const ta = document.getElementById("socText");
+        const lines = ta.value.split(/\r?\n/);
+        const i = lines.findIndex(l => l.trim() === p.raw);
+        if (i >= 0) lines[i] = o.line; else lines.push(o.line);
+        ta.value = lines.join("\n");
+        try { runPipeline(); } catch (err) { document.getElementById("status").textContent = "Error: " + err.message; return; }
+        document.getElementById("status").textContent += ` SOC for ${p.reg} moved: ${o.line}.`;
+      });
+      div.appendChild(b);
+    }
+    box.appendChild(div);
+  }
+}
+
 function renderEobNickBox(eobNotes) {
   const box = document.getElementById("eobNickBox");
   if (!box) return;

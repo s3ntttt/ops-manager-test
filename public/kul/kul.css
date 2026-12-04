@@ -167,3 +167,10 @@
 td.rev-chg { color:#DC2626 !important; font-weight:700; }
 @media print { td.rev-chg { color:#DC2626 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
 .legend-text-red { color:#DC2626; font-weight:700; }
+
+/* SOC to place: one block per SOC, one button per place it could go */
+.soc-pick { margin: 8px 0 12px; }
+.soc-pick-head { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.soc-pick button { display: block; margin: 4px 0; text-align: left; font-size: 12px; }
+.soc-pick button.soc-pick-short { opacity: .75; border-style: dashed; }
+.soc-pick-none, .soc-pick-opt { font-size: 12px; color: #555; margin: 2px 0; }
