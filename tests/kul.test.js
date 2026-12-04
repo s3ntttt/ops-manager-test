@@ -414,3 +414,89 @@ test('FGS: a charter aircraft marked "REQ FGS" on its header line in the movemen
   assert.deepEqual(Array.from(ctx.charterFgsRegs(split)), ['PK-LAJ', 'PK-LJI'], 'an FGS line after a flight line does not count');
 });
 
+
+// ── revisions: red text for what changed since the plan built before (Rev 0 → A → B) ──
+function revFns() {
+  const js = read('public/kul/kul-board.js');
+  const fn = name => { const i = js.indexOf('function ' + name + '('); assert.ok(i >= 0, name); return js.slice(i, js.indexOf('\n}\n', i) + 3); };
+  const line = re => js.match(re)[0];
+  const src = ['const KUL = "KUL";', line(/const MON3 = [^\n]*/), line(/const OUTPUT_COLUMNS = [^\n]*\n?[^\n]*\];/), fn('toUTCDate'), fn('addDays'), fn('dateISO'), fn('utcToMyt'),
+    fn('compareRevisions'), fn('compareRevisionsDetailed'), js.slice(js.indexOf('const REV_CELLS = {'), js.indexOf('function markRevisionChanges(')), fn('markRevisionChanges'),
+    'let REV_STATE = null;', line(/const normPlan = [^\n]*/), fn('planLabel'), fn('pickRevComparison')].join('\n');
+  const ctx = vm.createContext({});
+  vm.runInContext(src + '\nthis.cmp = compareRevisions; this.det = compareRevisionsDetailed; this.mark = markRevisionChanges; this.pick = pickRevComparison; this.planLabel = planLabel; this.state = () => REV_STATE; this.setState = v => { REV_STATE = v; };', ctx);
+  return ctx;
+}
+const D4 = { y: 2026, m: 12, d: 4 };
+const leg = (flight, dep, arr, etd, eta, reg) => ({ flight, dep, arr, etd, eta, depDate: D4, arrDate: D4, reg });
+const J = v => JSON.parse(JSON.stringify(v));
+
+test('revision: what changed per flight; the report lists are exactly as before', () => {
+  const f = revFns();
+  const prev = [leg('OD100', 'SIN', 'KUL', '0100', '0200', '9M-LNA'), leg('OD101', 'KUL', 'PEN', '0300', '0345', '9M-LNA'), leg('OD300', 'SIN', 'KUL', '1000', '1100', '9M-LNC')];
+  const cur = [leg('OD100', 'SIN', 'KUL', '0100', '0200', '9M-LNB'), leg('OD101', 'KUL', 'PEN', '0330', '0415', '9M-LNA'), leg('OD500', 'KUL', 'JHB', '0500', '0600', '9M-LND')];
+  const d = f.det(cur, prev);
+  assert.deepEqual(J(d.notes), J(f.cmp(cur, prev)));
+  assert.deepEqual([...d.marks.get('arr|OD100|2026-12-04').fields], ['reg']);
+  assert.deepEqual([...d.marks.get('dep|OD101|2026-12-04').fields], ['time']);
+  assert.deepEqual([...d.marks.get('dep|OD500|2026-12-04').fields], ['new']);
+  assert.ok(d.removed.has('arr|OD300|2026-12-04'));
+  assert.equal(d.marks.has('dep|OD101|2026-12-04') && d.marks.get('dep|OD101|2026-12-04').why[0], 'time 1100→1130');
+});
+
+test('revision: only the changed cells turn red; a removed flight\'s greyed row turns red; nothing when not compared', () => {
+  const f = revFns();
+  const det = f.det([leg('OD100', 'SIN', 'KUL', '0100', '0200', '9M-LNB'), leg('OD101', 'KUL', 'PEN', '0330', '0415', '9M-LNA'), leg('OD500', 'KUL', 'JHB', '0500', '0600', '9M-LND')],
+    [leg('OD100', 'SIN', 'KUL', '0100', '0200', '9M-LNA'), leg('OD101', 'KUL', 'PEN', '0300', '0345', '9M-LNA'), leg('OD300', 'SIN', 'KUL', '1000', '1100', '9M-LNC')]);
+  const rows = [
+    { reg: '9M-LNB', arrFlt: 'OD100', arrDate: D4, depFlt: null },                       // aircraft changed (arrival)
+    { reg: '9M-LNA', arrFlt: null, depFlt: 'OD101', depDate: D4 },                        // retimed departure
+    { reg: '9M-LND', arrFlt: null, depFlt: 'OD500', depDate: D4 },                        // new flight
+    { reg: '9M-LNC', arrFlt: 'OD300', arrDate: D4, cancelled: true },                     // gone since the previous rev
+    { reg: '9M-LNZ', arrFlt: 'OD900', arrDate: D4, depFlt: 'OD901', depDate: D4 },        // unchanged
+  ];
+  assert.equal(f.mark(rows, det, 'Rev A'), 4);
+  assert.deepEqual(J(rows.map(r => r.revRed)), [[0, 1], [6], [3, 4, 6, 8], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], null], 'a retime reddens the time only');
+  // a retime past midnight changes the date too: then the date is red as well
+  const late = f.det([leg('OD101', 'KUL', 'PEN', '1700', '1745', '9M-LNA')], [leg('OD101', 'KUL', 'PEN', '1500', '1545', '9M-LNA')]);
+  const r3 = [{ reg: '9M-LNA', depFlt: 'OD101', depDate: { y: 2026, m: 12, d: 5 } }];
+  f.mark(r3, late, 'Rev A');
+  assert.deepEqual(J(r3[0].revRed), [6, 8]);
+  assert.match(rows[1].revWhy, /^Changed since Rev A: OD101: time 1100→1130$/);
+  // a departure removed from an aircraft still on the board: its REG goes red, the row says what went
+  const d2 = f.det([leg('ID7250', 'SUB', 'KUL', '0305', '0545', 'PK-LDK')], [leg('ID7250', 'SUB', 'KUL', '0305', '0545', 'PK-LDK'), leg('ID7251', 'KUL', 'SUB', '1100', '1345', 'PK-LDK')]);
+  const r2 = [{ reg: 'PK-LDK', arrFlt: 'ID7250', arrDate: D4, depFlt: null }];
+  assert.equal(f.mark(r2, d2, 'Rev A'), 1);
+  assert.deepEqual(J(r2[0].revRed), [0]);
+  assert.equal(r2[0].revWhy, 'Changed since Rev A: ID7251 dep removed (was 1900)');
+  f.mark(rows, null, 'x');
+  assert.ok(rows.every(r => r.revRed === null), 'no comparison: no red (e.g. only box 2)');
+});
+
+test('revision: Rev 0 → A compares with 0; then B compares with A (not 0); building the same plan again keeps it', () => {
+  const f = revFns(), R0 = 'PLAN REV 0\nOD100', RA = 'PLAN REV A\nOD100 X', RB = 'PLAN REV B\nOD100 Y';
+  assert.equal(f.pick('2026-12-04', R0, R0, '', '09:00'), null, 'first plan of the day: nothing to compare');
+  assert.deepEqual(J(f.pick('2026-12-04', RA, R0, RA, '10:00')), { text: R0, label: 'Rev 0 (built 09:00)' });
+  assert.deepEqual(J(f.pick('2026-12-04', RA + '  \n', R0, RA, '10:30')), { text: R0, label: 'Rev 0 (built 09:00)' }, 'same plan again (spacing only): same comparison');
+  assert.deepEqual(J(f.pick('2026-12-04', RB, R0, RB, '11:00')), { text: RA + '  \n', label: 'Rev A (built 10:30)' }, 'Rev B is compared with Rev A');
+  assert.deepEqual(J(f.pick('2026-12-04', RB, R0, RB, '11:05')), { text: RA + '  \n', label: 'Rev A (built 10:30)' });
+  // another date starts its own chain; the first build of a day that already has a revision compares it with box 2
+  assert.deepEqual(J(f.pick('2026-12-05', RA, R0, RA, '12:00')), { text: R0, label: 'Rev 0' });
+  assert.equal(f.planLabel('KULOCCOD26338 REVISION: c', 'x'), 'Rev C');
+  assert.equal(f.planLabel('no letter here', 'the base plan'), 'the base plan');
+});
+
+test('revision: red is saved with the board (view logins, later visits), printed, in the .xlsx; the chain is remembered per date', () => {
+  const js = read('public/kul/kul-board.js'), css = read('public/kul/kul.css'), h = read('public/kul/index.html');
+  assert.match(js, /cancelled: !!r\.cancelled, red: r\.revRed \|\| null \}/);
+  assert.match(js, /snap\.rows\.map\(r => r\.title\), snap\.rows\.map\(r => r\.red \|\| null\)\);/);
+  assert.match(js, /shown\.map\(r => r\.revRed\)\);/);
+  assert.match(js, /if \(row\.red\) row\.red\.forEach\(ci => \{.*argb: "FFDC2626"/);
+  assert.match(js, /o\._rev = \{ lastText:/);
+  assert.match(js, /REV_STATE = o && o\._rev && o\._rev\.lastText \? \{ iso, \.\.\.o\._rev \} : \{ iso \};/);
+  assert.match(js, /REV_STATE = \{ iso \};\s*\/\/ the next build starts the revision chain again/);
+  assert.match(js, /change\(s\) since \$\{since\}, shown in red on the board/);
+  assert.match(css, /td\.rev-chg \{ color:#DC2626/);
+  assert.match(css, /@media print \{ td\.rev-chg/);
+  assert.match(h, /Red text<\/span>: changed since the previous revision you built/);
+});

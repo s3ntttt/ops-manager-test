@@ -1002,7 +1002,12 @@ function mergeEobIntoBoard(rows, eobRecords, nicknames, rosterNames) {
 
 const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-function compareRevisions(curLegs, prevLegs) {
+function compareRevisions(curLegs, prevLegs) { return compareRevisionsDetailed(curLegs, prevLegs).notes; }
+
+/* Same comparison, plus what changed per flight for the red text on the board:
+   marks: "arr|OD101|2026-12-04" → { fields: Set("new"|"reg"|"time"|"route"), why: [...] }   (keys of the CURRENT plan)
+   removed: Set of keys of the PREVIOUS plan that are gone. */
+function compareRevisionsDetailed(curLegs, prevLegs) {
   const index = (legs) => {
     const d = new Map();
     for (const l of legs) {
@@ -1026,22 +1031,63 @@ function compareRevisions(curLegs, prevLegs) {
     }
   }
   const out = { new: [], removed: [], aircraft: [], time: [], route: [] };
+  const marks = new Map();
+  const mark = (k, field, why) => { const m = marks.get(k) || { fields: new Set(), why: [] }; m.fields.add(field); m.why.push(why); marks.set(k, m); };
   const dd = d => `${d.d} ${MON3[d.m - 1]}`;
   for (const [ck, pk] of pairs) {
     const c = cur.get(ck), p = prev.get(pk);
     const [side, flt] = ck.split("|");
     const label = `${flt} ${side}`;
-    if (c.reg !== p.reg) out.aircraft.push(`${label} ${p.reg}→${c.reg}`);
+    if (c.reg !== p.reg) { out.aircraft.push(`${label} ${p.reg}→${c.reg}`); mark(ck, "reg", `aircraft ${p.reg}→${c.reg}`); }
     if (c.time !== p.time || ck !== pk) {
-      if (ck !== pk) out.time.push(`${label} ${p.time} (${dd(p.date)})→${c.time} (${dd(c.date)})`);
-      else out.time.push(`${label} ${p.time}→${c.time}`);
+      const t = ck !== pk ? `${p.time} (${dd(p.date)})→${c.time} (${dd(c.date)})` : `${p.time}→${c.time}`;
+      out.time.push(`${label} ${t}`); mark(ck, "time", `time ${t}`);
+      if (ck !== pk) mark(ck, "date", "date changed");
     }
-    if (c.other !== p.other) out.route.push(`${label} ${p.other}→${c.other}`);
+    if (c.other !== p.other) { out.route.push(`${label} ${p.other}→${c.other}`); mark(ck, "route", `route ${p.other}→${c.other}`); }
   }
-  out.new = curLeft.map(k => { const [side, flt] = k.split("|"); return `${flt} ${side} (${cur.get(k).reg} ${cur.get(k).time})`; });
+  out.new = curLeft.map(k => { const [side, flt] = k.split("|"); mark(k, "new", "new flight"); return `${flt} ${side} (${cur.get(k).reg} ${cur.get(k).time})`; });
   out.removed = prevLeft.map(k => { const [side, flt] = k.split("|"); return `${flt} ${side} (${prev.get(k).reg} ${prev.get(k).time})`; });
   for (const key of Object.keys(out)) out[key].sort();
-  return out;
+  const removedInfo = new Map(prevLeft.map(k => { const [side, flt] = k.split("|"); return [k, { side, flt, reg: prev.get(k).reg, time: prev.get(k).time }]; }));
+  return { notes: out, marks, removed: new Set(prevLeft), removedInfo };
+}
+
+/* Red text: the cells of each board row that changed since the plan it is compared with. Column numbers are
+   OUTPUT_COLUMNS: REG 0, ARR FLT 1, ARR FROM 2, DEP TO 3, DEP FLT 4, STA 5, STD 6, ARR DATE 7, DEP DATE 8. */
+const REV_CELLS = {
+  arr: { new: [1, 2, 5, 7], reg: [0, 1], time: [5], date: [7], route: [2] },
+  dep: { new: [3, 4, 6, 8], reg: [0, 4], time: [6], date: [8], route: [3] },
+};
+function markRevisionChanges(shownRows, det, sinceLabel) {
+  let rowsMarked = 0;
+  for (const r of shownRows) {
+    r.revRed = null; r.revWhy = null;
+    if (!det) continue;
+    const keys = { arr: r.arrFlt && r.arrDate ? `arr|${r.arrFlt}|${dateISO(r.arrDate)}` : null, dep: r.depFlt && r.depDate ? `dep|${r.depFlt}|${dateISO(r.depDate)}` : null };
+    const cols = new Set(), why = [];
+    if (r.cancelled) {                                               // a row that was in the previous plan and is gone now
+      if ((keys.arr && det.removed.has(keys.arr)) || (keys.dep && det.removed.has(keys.dep))) { OUTPUT_COLUMNS.forEach((_, i) => cols.add(i)); why.push("removed"); }
+    } else {
+      for (const side of ["arr", "dep"]) {
+        const m = keys[side] && det.marks.get(keys[side]);
+        if (!m) continue;
+        for (const f of m.fields) REV_CELLS[side][f].forEach(i => cols.add(i));
+        why.push(`${side === "arr" ? r.arrFlt : r.depFlt}: ${m.why.filter(w => w !== "date changed").join(", ")}`);
+      }
+    }
+    if (cols.size) { r.revRed = [...cols].sort((a, b) => a - b); r.revWhy = `Changed since ${sinceLabel}: ${why.join("; ")}`; rowsMarked++; }
+  }
+  // a flight removed from an aircraft that is still on the board (and has no greyed CANCELLED row): its REG in red
+  if (det && det.removedInfo) for (const [k, info] of det.removedInfo) {
+    if (shownRows.some(r => r.cancelled && [`arr|${r.arrFlt}|${r.arrDate ? dateISO(r.arrDate) : ""}`, `dep|${r.depFlt}|${r.depDate ? dateISO(r.depDate) : ""}`].includes(k))) continue;
+    const row = shownRows.find(r => !r.cancelled && r.reg === info.reg);
+    if (!row) continue;
+    const note = `${info.flt} ${info.side} removed (was ${info.time})`;
+    if (!row.revRed) { row.revRed = [0]; row.revWhy = `Changed since ${sinceLabel}: ${note}`; rowsMarked++; }
+    else { if (!row.revRed.includes(0)) row.revRed = [0, ...row.revRed]; row.revWhy += `; ${note}`; }
+  }
+  return rowsMarked;
 }
 
 /* ---------------- step 7, sort ---------------- */
@@ -1242,11 +1288,12 @@ function runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, un
     info(`Base order kept: ${orderNotes.kept} row(s) held, ${orderNotes.retimed.length} retimed, ${orderNotes.new.length} new, ${orderNotes.dropped.length} dropped`, det);
   }
   if (revNotes) {
-    const total = Object.values(revNotes).reduce((a, v) => a + v.length, 0);
+    const total = ["new", "removed", "aircraft", "time", "route"].reduce((a, k) => a + revNotes[k].length, 0);
+    const since = revNotes.since || "the base";
     const labels = { new: "New", removed: "Removed", aircraft: "Aircraft changed", time: "Time changed", route: "Route changed" };
     const det = [];
     for (const [key, label] of Object.entries(labels)) if (revNotes[key].length) det.push(`${label} (${revNotes[key].length}): ${revNotes[key].join("; ")}`);
-    info(total ? `Revision: ${total} change(s) vs the base` : "Revision: no changes vs the base", det);
+    info(total ? `Revision: ${total} change(s) since ${since}, shown in red on the board` : `Revision: no changes since ${since}`, det);
   }
   if (fgsNotes) info(`FGS: ${fgsNotes.aircraft} aircraft marked on ${fgsNotes.marked} row(s)` +
       (fgsNotes.fromPlan && fgsNotes.fromPlan.length ? ` (from the movement plan: ${fgsNotes.fromPlan.join(", ")})` : ""),
@@ -1407,7 +1454,7 @@ function renderSummary(summary) {
   `;
 }
 
-function renderTable(containerId, columns, cellRows, emptyMsg, rowClasses = [], arrivalBlueFlags = [], rowTitles = []) {
+function renderTable(containerId, columns, cellRows, emptyMsg, rowClasses = [], arrivalBlueFlags = [], rowTitles = [], redCells = []) {
   const box = document.getElementById(containerId);
   box.innerHTML = "";
   if (!cellRows.length) {
@@ -1433,6 +1480,7 @@ function renderTable(containerId, columns, cellRows, emptyMsg, rowClasses = [], 
       if (!/hl-|cancelled/.test(rowClasses[i] || "") && arrivalBlueFlags[i] && ARRIVAL_COLUMN_INDICES.includes(colIdx)) {
         td.className = "td-blue-arrival";
       }
+      if (redCells[i] && redCells[i].includes(colIdx)) td.classList.add("rev-chg");   // changed since the previous revision
       tr.appendChild(td);
       rowVals.push(val);
     });
@@ -1503,13 +1551,18 @@ function runPipeline() {
   const allLegs = legs.concat(charterLegs);
   const allIndependentLegs = independentLegs.concat(charterLegs);
   warnings.push(...checkSequenceAnomalies(allLegs));
-  const revText = newRevText.trim() && baseText.trim() ? baseText : ""; // compare / keep order only when both plans are loaded
-  let revNotes = null, baseRows = null, orderNotes = null;
-  if (revText.trim()) {
+  const revText = newRevText.trim() && baseText.trim() ? baseText : ""; // keep the base plan's order only when both plans are loaded
+  let revNotes = null, baseRows = null, orderNotes = null, revDet = null, revSince = null;
+  if (revText.trim() && document.getElementById("keepBaseOrder").checked) {
     const pr = parseMovementPlan(revText, baseDate);
-    const revLegs = pr.legs.concat(parseCharterSection(revText, baseDate));
-    revNotes = compareRevisions(allLegs, revLegs);
-    if (document.getElementById("keepBaseOrder").checked) baseRows = sortBoard(buildKulRows(revLegs));
+    baseRows = sortBoard(buildKulRows(pr.legs.concat(parseCharterSection(revText, baseDate))));
+  }
+  const cmp = pickRevComparison(document.getElementById("baseDate").value, movementText, baseText, newRevText,
+    new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+  if (cmp) {                                                       // what changed since the plan built before this one
+    const pc = parseMovementPlan(cmp.text, baseDate);
+    revDet = compareRevisionsDetailed(allLegs, pc.legs.concat(parseCharterSection(cmp.text, baseDate)));
+    revNotes = revDet.notes; revSince = cmp.label;
   }
 
   let rows = buildKulRows(allLegs);
@@ -1541,14 +1594,16 @@ function runPipeline() {
 
   computeRowFlags(rows, warnings, socNotes, eobNotes);
   const shown = displayRows || rows; // with a base revision, flights that were dropped stay as greyed CANCELLED rows
+  const revRowsMarked = markRevisionChanges(shown, revDet, revSince);
+  if (revNotes) { revNotes.since = revSince; revNotes.rowsMarked = revRowsMarked; }
   const rowClasses = shown.map(r => {
     if (r.cancelled) return "cancelled";
     const h = rowHighlightFull(r);
     return (h ? `hl-${h}` : "") + (r.flags && r.flags.length ? " flagged" : "");
   });
-  const rowTitles = shown.map(r => (r.flags || []).join(" | "));
+  const rowTitles = shown.map(r => (r.flags || []).concat(r.revWhy ? [r.revWhy] : []).join(" | "));
   const arrivalBlueFlags = shown.map(r => !r.cancelled && rowHighlightArrivalBlue(r));
-  const renderedCells = renderTable("boardBox", OUTPUT_COLUMNS, shown.map(rowToCells), "No board built yet.", rowClasses, arrivalBlueFlags, rowTitles);
+  const renderedCells = renderTable("boardBox", OUTPUT_COLUMNS, shown.map(rowToCells), "No board built yet.", rowClasses, arrivalBlueFlags, rowTitles, shown.map(r => r.revRed));
   renderTable("statusBox", ["REG", "STATUS"], statusRecords.map(r => [r.reg, r.status]), bayDataProvided ? "No status records yet." : "No bay allotment text provided yet.");
 
   const { allOk, report } = runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, unmatchedBayRecords, renderedCells, warnings, bayDataProvided, findNegativeTurnarounds(allLegs), eobNotes, revNotes, socNotes, orderNotes, shown, dateNote, fgsNotes);
@@ -1597,6 +1652,7 @@ async function downloadXlsx() {
         excelRow.getCell(colIdx + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: HIGHLIGHT_FILL_ARGB.blue } };
       });
     }
+    if (row.red) row.red.forEach(ci => { const c = excelRow.getCell(ci + 1); c.font = { ...(c.font || {}), color: { argb: "FFDC2626" }, bold: true }; });
   });
 
   const ws2 = wb.addWorksheet("Non-Flying Status");
@@ -1728,6 +1784,28 @@ function defaultKulHost() {
   };
 }
 const HOST = (typeof window !== "undefined" && window.KUL_HOST) || defaultKulHost();
+/* Revisions: compare the plan being built with the plan built BEFORE it for this date (Rev 0 → Rev A → Rev B…),
+   so only the latest changes are red. Building the same plan again (e.g. after adding bays) keeps the same red.
+   Remembered with the day's inputs (key _rev), so another edit login carries on from the same point. */
+let REV_STATE = null;   // { iso, lastText, lastLabel, cmpText, cmpLabel }
+const normPlan = t => String(t || "").replace(/\s+/g, " ").trim();
+function planLabel(text, fallback) {
+  const m = String(text || "").match(/\bREV(?:ISION)?\.?\s*[:#-]?\s*([A-Z]|\d{1,2})\b/i);
+  return m ? "Rev " + m[1].toUpperCase() : fallback;
+}
+function pickRevComparison(iso, movementText, baseText, newRevText, nowLabel) {
+  const st = REV_STATE && REV_STATE.iso === iso ? REV_STATE : { iso };
+  const label = planLabel(movementText, newRevText.trim() ? "the new revision" : "the base plan");
+  if (st.lastText != null && normPlan(st.lastText) !== normPlan(movementText)) {
+    st.cmpText = st.lastText; st.cmpLabel = st.lastLabel || "the previous plan";       // a newer plan: compare with the last one built
+  } else if (st.lastText == null && newRevText.trim() && baseText.trim()) {
+    st.cmpText = baseText; st.cmpLabel = planLabel(baseText, "the base plan");         // first build of the day already has a revision
+  }
+  st.lastText = movementText; st.lastLabel = label + (nowLabel ? ` (built ${nowLabel})` : "");
+  REV_STATE = st;
+  return st.cmpText ? { text: st.cmpText, label: st.cmpLabel } : null;
+}
+
 const DAY_BOXES = [["revText", "base plan"], ["movementText", "new revision"], ["prevMovementText", "previous day"], ["eobText", "EOB"], ["socText", "SOC"], ["bayText", "bay"]];
 const isViewMode = () => HOST.mode === "view";
 
@@ -1748,6 +1826,7 @@ async function saveDay() {
   try {
     const o = {};
     for (const [id] of DAY_BOXES) o[id] = document.getElementById(id).value;
+    if (REV_STATE && REV_STATE.iso === iso) o._rev = { lastText: REV_STATE.lastText || null, lastLabel: REV_STATE.lastLabel || null, cmpText: REV_STATE.cmpText || null, cmpLabel: REV_STATE.cmpLabel || null };
     await HOST.saveInputs(iso, o);
   } catch (e) { /* nothing remembered, everything else still works */ }
 }
@@ -1759,6 +1838,7 @@ async function restoreDay() {
   try {
     if (isViewMode()) { memo.textContent = ""; return; }
     const o = await HOST.loadInputs(iso);
+    REV_STATE = o && o._rev && o._rev.lastText ? { iso, ...o._rev } : { iso };   // which plan this date was last built from
     if (!o) { memo.textContent = ""; return; }
     const got = [];
     for (const [id, label] of DAY_BOXES) {
@@ -1773,7 +1853,7 @@ async function restoreDay() {
 function makeSnapshot(shown, rowClasses, rowTitles, arrivalBlueFlags, summary, report, allOk, statusRecords, planDate, rowCount) {
   return {
     v: 1, savedAt: Date.now(), savedBy: HOST.userName || "", planDate, rowCount, allOk,
-    rows: shown.map((r, i) => ({ cells: rowToCells(r), cls: rowClasses[i] || "", title: rowTitles[i] || "", hl: r.cancelled ? null : (rowHighlightFull(r) || null), blue: !!arrivalBlueFlags[i], cancelled: !!r.cancelled })),
+    rows: shown.map((r, i) => ({ cells: rowToCells(r), cls: rowClasses[i] || "", title: rowTitles[i] || "", hl: r.cancelled ? null : (rowHighlightFull(r) || null), blue: !!arrivalBlueFlags[i], cancelled: !!r.cancelled, red: r.revRed || null })),
     summary: { ...summary, boundaryCrossers: summary.boundaryCrossers.map(r => ({ reg: r.reg, arrFlt: r.arrFlt, sta: r.sta, depFlt: r.depFlt, std: r.std })) },
     report, status: statusRecords.map(r => [r.reg, r.status]),
   };
@@ -1789,7 +1869,7 @@ function adoptSnapshot(snap) { // what downloads and print use
 }
 function showSnapshot(snap, note) {
   renderEobNickBox(null);                                          // the "names to add" box belongs to a fresh build only
-  renderTable("boardBox", OUTPUT_COLUMNS, snap.rows.map(r => r.cells), "No board built yet.", snap.rows.map(r => r.cls), snap.rows.map(r => r.blue && !r.cancelled), snap.rows.map(r => r.title));
+  renderTable("boardBox", OUTPUT_COLUMNS, snap.rows.map(r => r.cells), "No board built yet.", snap.rows.map(r => r.cls), snap.rows.map(r => r.blue && !r.cancelled), snap.rows.map(r => r.title), snap.rows.map(r => r.red || null));
   renderTable("statusBox", ["REG", "STATUS"], snap.status, "No status records yet.");
   renderReport(snap.report, snap.allOk);
   renderSummary(snap.summary);
@@ -1829,7 +1909,8 @@ document.getElementById("baseDate").addEventListener("change", async () => {
 document.getElementById("forgetDayBtn").addEventListener("click", async () => {
   const iso = document.getElementById("baseDate").value;
   try { if (iso && HOST.forgetInputs) await HOST.forgetInputs(iso); } catch (e) { /* ignore */ }
-  document.getElementById("dayMemo").textContent = iso ? "Forgot the saved inputs for this date." : "";
+  REV_STATE = { iso };                                               // the next build starts the revision chain again
+  document.getElementById("dayMemo").textContent = iso ? "Forgot the saved inputs for this date (and which revision was built last)." : "";
 });
 
 document.getElementById("pdfInput").addEventListener("change", async (e) => {

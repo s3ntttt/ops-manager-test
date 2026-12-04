@@ -162,3 +162,8 @@
 .eob-nick-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .eob-nick-msg { font-size:13px; color:#92400E; }
 @media print { .eob-nick { display:none !important; } }
+
+/* changed since the previous revision (kul-board.js markRevisionChanges) */
+td.rev-chg { color:#DC2626 !important; font-weight:700; }
+@media print { td.rev-chg { color:#DC2626 !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; } }
+.legend-text-red { color:#DC2626; font-weight:700; }
