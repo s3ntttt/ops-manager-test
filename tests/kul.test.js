@@ -500,3 +500,12 @@ test('revision: red is saved with the board (view logins, later visits), printed
   assert.match(css, /@media print \{ td\.rev-chg/);
   assert.match(h, /Red text<\/span>: changed since the previous revision you built/);
 });
+
+test('revision: with "keep the base plan\'s order" ticked, the order always comes from box 2 (Rev 0), never from the revision compared with', () => {
+  const js = read('public/kul/kul-board.js');
+  const i = js.indexOf('const revText = newRevText.trim() && baseText.trim() ? baseText : "";');
+  assert.ok(i > 0);
+  const part = js.slice(i, js.indexOf('let rows = buildKulRows(allLegs);', i));
+  assert.match(part, /if \(revText\.trim\(\) && document\.getElementById\("keepBaseOrder"\)\.checked\) \{\s*const pr = parseMovementPlan\(revText, baseDate\);\s*baseRows = sortBoard\(buildKulRows\(pr\.legs\.concat\(parseCharterSection\(revText, baseDate\)\)\)\);/);
+  assert.doesNotMatch(part, /baseRows = [^;]*cmp/, 'the comparison plan never sets the order');
+});
