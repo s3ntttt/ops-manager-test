@@ -95,12 +95,22 @@ test('FIREBASE_SECURITY.md rules: boardPlot readable by any signed-in login, wri
   assert.ok(rules.kulBoard && rules.shifts);                                   // older rules still there
 });
 
-test('board.js: names only go to the cloud (no photo), photo stays in IndexedDB, view logins cannot place names', () => {
+test('board.js: names only go to the cloud (no photo), one path per board, photos stay in IndexedDB, view logins cannot place names', () => {
   const js = read('public/board/board.js');
-  assert.match(js, /savePlot\(key, payload\(\)\)/);
-  assert.doesNotMatch(js.slice(js.indexOf('function payload()'), js.indexOf('function changed()')), /dataUrl|photo|src/i);
+  assert.match(js, /savePlot\(key \+ "\/b" \+ \(i \+ 1\), payload\(st\.boards\[i\]\)\)/);
+  assert.doesNotMatch(js.slice(js.indexOf('function payload('), js.indexOf('function changed()')), /dataUrl|photo|src/i);
   assert.match(js, /indexedDB/);
+  assert.match(js, /MAX_BOARDS = 5/);
   assert.match(js, /if \(!isEdit\(\)\) \{ \$\("clearBtn"\)\.hidden = true/);
+});
+
+test('board.js: technicians white, certifiers green, arrivals blue (page and downloaded picture agree)', () => {
+  const js = read('public/board/board.js'), css = read('public/board/board.css');
+  assert.match(js, /function colourOf\(l\) \{ return l\.a \? "arr" : \(l\.c === "cert" \? "cert" : "tech"\); \}/);
+  assert.match(js, /col === "arr" \? "#1D4ED8" : col === "cert" \? "#15803D" : "#fff"/);
+  assert.match(css, /\.bd-label\.cert \{ background:#15803D; color:#fff; \}/);
+  assert.match(css, /\.bd-label\.arr \{ background:#1D4ED8; color:#fff; \}/);
+  assert.match(read('public/board/index.html'), /id="arrChk"/);
 });
 
 const PORT = 4200 + Math.floor(Math.random() * 300);

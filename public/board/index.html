@@ -10,12 +10,12 @@
 <body>
 <header>
   <div class="bd-title"><span id="menuSlot"></span><h1>Plot Board</h1></div>
-  <p class="bd-intro">Upload the photo of the movement board, drag a technician or certifier onto the aircraft row, then download or share the picture.</p>
+  <p class="bd-intro">Upload up to 5 photos of the movement board (Board 1 to 5), drag a technician or certifier onto the aircraft row, then download or share the pictures. Technicians are white, certifiers green, arrivals blue.</p>
 </header>
 
 <main>
   <section class="bd-bar">
-    <label class="bd-btn bd-primary" for="photoInput">1 &middot; Upload board photo</label>
+    <label class="bd-btn bd-primary" for="photoInput">Upload photo to this board</label>
     <input type="file" id="photoInput" accept="image/*" hidden />
     <span id="listInfo" class="bd-info"></span>
     <button id="refreshBtn" class="bd-btn" type="button" title="Read the roster page's lists again">Refresh names</button>
@@ -23,6 +23,7 @@
 
   <div class="bd-grid">
     <aside class="bd-side">
+      <label class="bd-arr"><input type="checkbox" id="arrChk" /> Place as ARRIVAL (blue)</label>
       <div class="bd-h">Departments</div>
       <div id="deptToggles" class="bd-toggles"></div>
       <div id="armedNote" class="bd-armed" hidden></div>
@@ -30,13 +31,18 @@
     </aside>
 
     <section class="bd-stage-wrap">
+      <div id="boardTabs" class="bd-tabs" role="tablist" aria-label="Boards"></div>
       <div class="bd-tools">
         <label>Name size <input type="range" id="sizeRange" min="1" max="4" step="0.1" value="1.7" /></label>
         <button id="delBtn" class="bd-btn" type="button" disabled>Delete selected</button>
+        <button id="arrBtn" class="bd-btn" type="button" disabled>Arrival / normal</button>
+        <button id="rmPhotoBtn" class="bd-btn" type="button">Remove photo</button>
         <button id="clearBtn" class="bd-btn" type="button">Clear all names</button>
         <span class="bd-grow"></span>
         <button id="dlBtn" class="bd-btn bd-primary" type="button">Download</button>
         <button id="shareBtn" class="bd-btn bd-primary" type="button">Share</button>
+        <button id="dlAllBtn" class="bd-btn" type="button" title="All boards that have a photo">Download all</button>
+        <button id="shareAllBtn" class="bd-btn" type="button" title="All boards that have a photo">Share all</button>
       </div>
       <div id="saveNote" class="bd-note"></div>
       <div id="stage" class="bd-stage" hidden>

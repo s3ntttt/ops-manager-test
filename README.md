@@ -14,7 +14,7 @@ A web app for the Batik Air KUL Shift C ground operations team. It reads the dai
 
 **KUL board.** `/kul/` builds the daily KUL movement and bay board from the movement plan, EOB list, SOC screenshot and bay text, and saves it per day. Edit logins build and save. View logins can only look at it, print it and download it.
 
-**Plot Board.** `/board/` is for the handover: upload a photo of the office movement board, drag technicians and certifiers from the day's available list onto the aircraft rows, then download or share the picture to WhatsApp. The name list is the same as the Summary tab (each department can be shown or hidden) and is read from the roster page, so open the roster for the date and shift first. Name positions are saved per date, shift and group for edit logins. The photo stays on the device that uploaded it. On a phone, tap a name and then tap the photo.
+**Plot Board.** `/board/` is for the handover: upload up to 5 photos of the office movement boards (Board 1 to 5), drag technicians and certifiers from the day's available list onto the aircraft rows, then download or share the pictures to WhatsApp. Technicians show white, certifiers green and arrivals blue. The name list is the same as the Summary tab (each department can be shown or hidden) and is read from the roster page, so open the roster for the date and shift first. Name positions are saved per date, shift and group for edit logins. The photo stays on the device that uploaded it. On a phone, tap a name and then tap the photo.
 
 **Side menu.** The 3-line button at the top left opens a menu with Roster, KUL Board, Plot Board, Dark/Light, Config and Log out. All three pages share the same menu.
 
