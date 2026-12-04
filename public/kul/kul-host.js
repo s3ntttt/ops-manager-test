@@ -106,6 +106,11 @@
     return ref("index").then(function (r) { return r.once("value"); }).then(function (s) { var v = s.val() || {}; return Object.keys(v).sort().reverse(); });
   };
 
+  // the roster's nicknames (settings/nicknames, keyed by Staff ID): the EOB column shows them instead of the PDF's names
+  host.loadNicknames = function () {
+    return connect().then(function (db) { return db.ref("settings/nicknames").once("value"); }).then(function (s) { return s.val() || {}; });
+  };
+
   window.KUL_HOST = host;
   if (token && live) connect().catch(function () { /* shown on first use */ });   // starts the login check early so `mode` is confirmed
 })();

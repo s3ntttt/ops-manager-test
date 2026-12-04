@@ -68,7 +68,7 @@
         { sel: "#prevMovementText", box: ".card", edit: true, missing: KUL_EDIT_ONLY, title: "1 · Previous day's plan", text: "Optional. Fills in arrivals for aircraft that landed late yesterday." },
         { sel: "#revText", box: ".card", edit: true, missing: KUL_EDIT_ONLY, title: "2 · Today's movement plan", text: "The base. Upload the PDF, then check the extracted text: a PDF can come out with odd spacing." },
         { sel: "#movementText", box: ".card", edit: true, missing: KUL_EDIT_ONLY, title: "3 · New revision", text: "When a new revision comes, put it here and build again. The report lists what is new, removed, moved or retimed." },
-        { sel: "#eobText", box: ".card", edit: true, missing: KUL_EDIT_ONLY, title: "4 · EOB list", text: "Optional. Fills the EOB for KUL departures, matched by flight number." },
+        { sel: "#eobText", box: ".card", edit: true, missing: KUL_EDIT_ONLY, title: "4 · EOB list", text: "Optional. Fills the EOB for KUL departures, matched by flight number. Names show as the roster nickname, matched by staff ID (no nickname: the name from the PDF)." },
         { sel: "#socText", box: ".card", edit: true, missing: KUL_EDIT_ONLY, title: "5 · SOC from MCC", text: "Upload MCC chart screenshots and the pink SOC boxes are read into the remarks. Check the list before building. The first time it needs internet." },
         { sel: "#bayText", box: ".card", edit: true, missing: KUL_EDIT_ONLY, title: "6 · Parking bays", text: "Usually comes later. Paste it and build again to fill the BAY column." },
         { sel: "#baseDate", box: ".card", title: "Date", text: "Edit login: check the date before building. View login: pick the date of the saved board you want to see." },

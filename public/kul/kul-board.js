@@ -431,6 +431,21 @@ const EOB_LINE_RE = /^(?<day>\d{1,2})[ -](?<mon>[A-Za-z]{3})[ -](?<year>\d{4})\s
 const EOB_STAFF_RE = /^(?<id>[A-Z]\d{4,6})\s+(?<name>.+?)\s+(?:LAE|CRS|B1|B2)\b/;
 const MONTHS_EOB = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
 
+/* Roster nicknames: the roster page keeps them in Firebase settings/nicknames, keyed by Staff ID (a backup card's key
+   ends in _BK). On the board, an EOB name is replaced by that person's nickname, matched by the staff ID at the start
+   of the EOB line. Someone with no nickname keeps the name from the PDF. */
+function normStaffId(id) { return String(id || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+function nickIndex(nicks) {
+  const idx = new Map();
+  for (const [key, val] of Object.entries(nicks || {})) {
+    const nick = String(val == null ? "" : val).trim();
+    const bk = /_BK$/i.test(key), id = normStaffId(String(key).replace(/_BK$/i, ""));
+    if (!nick || !id) continue;
+    if (!bk || !idx.has(id)) idx.set(id, nick);          // the person's own nickname wins over one set on a backup card
+  }
+  return idx;
+}
+
 function parseEobList(text) {
   const records = [];
   for (const raw of text.split(/\r?\n/)) {
@@ -438,16 +453,18 @@ function parseEobList(text) {
     const m = line.match(EOB_LINE_RE);
     if (!m || !(m.groups.mon.toUpperCase() in MONTHS_EOB)) continue;
     const rest = m.groups.rest.trim();
-    let name;
+    let name, staffId = null;
     if (rest.toUpperCase().startsWith("TBA")) name = "TBA";
     else {
       const sm = rest.match(EOB_STAFF_RE);
       name = sm ? sm.groups.name.trim() : rest.replace(/^[A-Z]\d{4,6}\s+/, "").trim();
+      const idm = sm ? sm.groups.id : (rest.match(/^([A-Z]\d{4,6})\s+/) || [])[1];
+      staffId = idm ? normStaffId(idm) : null;
     }
     records.push({
       date: { y: parseInt(m.groups.year, 10), m: MONTHS_EOB[m.groups.mon.toUpperCase()], d: parseInt(m.groups.day, 10) },
       reg: m.groups.reg ? "9M-" + m.groups.reg : null,
-      flight: m.groups.flt, dep: m.groups.frm, arr: m.groups.to, timeDep: m.groups.t1, name, rawLine: line,
+      flight: m.groups.flt, dep: m.groups.frm, arr: m.groups.to, timeDep: m.groups.t1, name, staffId, rawLine: line,
     });
   }
   return records;
@@ -847,7 +864,9 @@ async function socReadChart(img, ocrFn, assumedPxPerHour = 33.58) {
   return { socs, warn };
 }
 
-function mergeEobIntoBoard(rows, eobRecords) {
+function mergeEobIntoBoard(rows, eobRecords, nicknames) {
+  const nicks = nickIndex(nicknames);
+  const nicknamed = new Set(), withId = new Set();
   // The EOB belongs to the DEPARTURE FLIGHT, not the aircraft: match on flight number + date only.
   // If the same flight number is on the list twice for one date, the departure time picks the right one.
   const kulDeps = eobRecords.filter(r => r.dep === KUL);
@@ -874,7 +893,14 @@ function mergeEobIntoBoard(rows, eobRecords) {
       continue;
     }
     const names = [];
-    for (const rec of recs) { used.add(rec); if (!names.includes(rec.name)) names.push(rec.name); }
+    for (const rec of recs) {
+      used.add(rec);
+      const nick = rec.staffId ? nicks.get(rec.staffId) : null;
+      if (rec.staffId) withId.add(rec.staffId);
+      if (nick) nicknamed.add(rec.staffId);
+      const shown = nick || rec.name;
+      if (!names.includes(shown)) names.push(shown);
+    }
     row.eob = names.join(" / ");
   }
   const unused = kulDeps.filter(r => !used.has(r)).map(r => `${r.flight} ${dateISO(r.date)} ${r.dep}-${r.arr} ${r.timeDep}`);
@@ -882,6 +908,7 @@ function mergeEobIntoBoard(rows, eobRecords) {
     assigned: rows.filter(r => r.eob).length,
     kulDepartures: rows.filter(r => r.depFlt).length,
     missing, unused, ambiguous, timeMismatch: [...timeMismatch].sort(),
+    nicknames: nicknames ? { loaded: true, available: nicks.size, matched: nicknamed.size, people: withId.size } : { loaded: false },
   };
 }
 
@@ -1137,6 +1164,11 @@ function runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, un
   }
   if (socNotes) info(`SOC: ${socNotes.attached} of ${socNotes.kulTotal} written in REMARK` + (socNotes.otherStation ? ` (${socNotes.otherStation} at other stations ignored)` : ""));
   if (eobNotes) info(`EOB: ${eobNotes.assigned} of ${eobNotes.kulDepartures} KUL departures named`);
+  if (eobNotes && eobNotes.nicknames) {
+    const nn = eobNotes.nicknames;
+    if (!nn.loaded) info("EOB names are as in the PDF: the roster nicknames could not be loaded (log in on the OPS Manager, then build again)");
+    else info(`EOB: ${nn.matched} of ${nn.people} people shown by their roster nickname (matched by staff ID); the rest keep the PDF name`);
+  }
 
   return { allOk, report };
 }
@@ -1392,7 +1424,7 @@ function runPipeline() {
   if (baseRows) { const o = orderLikeBase(rows, baseRows); rows = o.rows; orderNotes = o.notes; displayRows = o.display; }
 
   const eobText = document.getElementById("eobText").value;
-  const eobNotes = eobText.trim() ? mergeEobIntoBoard(rows, parseEobList(eobText)) : null;
+  const eobNotes = eobText.trim() ? mergeEobIntoBoard(rows, parseEobList(eobText), ROSTER_NICKS) : null;
 
   const prevMovementText = document.getElementById("prevMovementText").value;
   let carryOverNote = "";
@@ -1573,6 +1605,7 @@ ARR ID501 DEP ID502 -C27`;
      loadInputs(iso) / saveInputs(iso, obj)      the six input boxes for a plan date (iso = "YYYY-MM-DD")
      loadBoard(iso) / saveBoard(iso, snapshot)   the built board for a plan date (snapshot is plain JSON)
      listBoardDates()                            array of iso dates that have a saved board, newest first
+     loadNicknames()                             optional: the roster's { staffId: nickname } map, for the EOB column
    All methods may return a Promise. */
 function defaultKulHost() {
   const P_IN = "kulBoard.day.", P_BD = "kulBoard.board.";
@@ -1585,6 +1618,7 @@ function defaultKulHost() {
     loadBoard: async iso => get(P_BD + iso), saveBoard: async (iso, o) => put(P_BD, iso, o),
     listBoardDates: async () => keysOf(P_BD).map(k => k.slice(P_BD.length)).reverse(),
     forgetInputs: async iso => { try { localStorage.removeItem(P_IN + iso); } catch (e) { /* ignore */ } },
+    loadNicknames: async () => get("ops_nicknames"),
   };
 }
 const HOST = (typeof window !== "undefined" && window.KUL_HOST) || defaultKulHost();
@@ -1804,7 +1838,21 @@ document.getElementById("socImgInput").addEventListener("change", async (e) => {
   }
 });
 
-document.getElementById("buildBtn").addEventListener("click", () => {
+/* roster nicknames for the EOB column: from the login's database (host), else this browser's copy kept by the roster page */
+let ROSTER_NICKS = null;
+async function loadRosterNicknames() {
+  ROSTER_NICKS = null;
+  if (typeof HOST.loadNicknames === "function") {
+    try {
+      const v = await Promise.race([HOST.loadNicknames(), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 5000))]);
+      if (v && typeof v === "object") { ROSTER_NICKS = v; return; }
+    } catch (e) { /* fall back to this browser's copy */ }
+  }
+  try { const raw = localStorage.getItem("ops_nicknames"); if (raw) ROSTER_NICKS = JSON.parse(raw) || null; } catch (e) { /* ignore */ }
+}
+
+document.getElementById("buildBtn").addEventListener("click", async () => {
+  if (document.getElementById("eobText").value.trim()) await loadRosterNicknames();
   try { runPipeline(); }
   catch (err) { document.getElementById("status").textContent = "Error: " + err.message; console.error(err); }
 });
