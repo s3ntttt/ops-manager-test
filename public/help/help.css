@@ -1,0 +1,32 @@
+/* How to page. Same palette as the Plot Board; body.dark is set by the shared side menu. */
+:root { --hp-bg:#f7f8fa; --hp-surf:#fff; --hp-b:#D1DCE8; --hp-txt:#0D1B2A; --hp-txt2:#2D4A6B; --hp-amber:#D97706; }
+body.dark { --hp-bg:#0b1220; --hp-surf:#111a2b; --hp-b:#26364d; --hp-txt:#e6edf6; --hp-txt2:#9db3cf; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--hp-bg); color:var(--hp-txt); font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+header { padding:12px 16px 4px; max-width:820px; margin:0 auto; }
+.hp-title { display:flex; align-items:center; gap:12px; }
+.hp-title h1 { margin:0; font-size:20px; }
+.hp-intro { margin:6px 0 10px; color:var(--hp-txt2); font-size:13px; }
+.hp-search { width:100%; padding:10px 12px; font-size:15px; border:1px solid var(--hp-b); border-radius:8px; background:var(--hp-surf); color:var(--hp-txt); }
+.hp-search:focus { outline:2px solid var(--hp-amber); outline-offset:0; }
+.hp-none { color:var(--hp-txt2); font-size:13px; }
+main { padding:6px 16px 48px; max-width:820px; margin:0 auto; }
+.hp-group { font-size:11px; font-weight:700; letter-spacing:1.5px; text-transform:uppercase; color:var(--hp-txt2); margin:18px 0 6px; }
+details { background:var(--hp-surf); border:1px solid var(--hp-b); border-radius:10px; margin:0 0 8px; }
+details[open] { border-color:var(--hp-amber); }
+summary { cursor:pointer; padding:12px 14px; font-weight:700; list-style:none; display:flex; align-items:center; gap:8px; }
+summary::-webkit-details-marker { display:none; }
+summary::before { content:"▸"; color:var(--hp-amber); transition:transform .15s; }
+details[open] > summary::before { transform:rotate(90deg); }
+details > :not(summary) { margin-left:14px; margin-right:14px; }
+details > :last-child { margin-bottom:14px; }
+details p { margin-top:0; }
+ol, ul { padding-left:20px; }
+li { margin:4px 0; }
+.hp-notes { color:var(--hp-txt2); }
+.hp-notes b { color:var(--hp-txt); }
+code { font:12px ui-monospace,Consolas,monospace; background:var(--hp-bg); border:1px solid var(--hp-b); border-radius:4px; padding:0 4px; }
+.tag { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.5px; padding:1px 6px; border-radius:4px; vertical-align:1px; }
+.tag.edit { background:var(--hp-amber); color:#fff; }
+.hp-hidden { display:none; }
+@media print { #menuSlot, .hp-search { display:none; } details { break-inside:avoid; } }

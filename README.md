@@ -14,9 +14,11 @@ A web app for the Batik Air KUL Shift C ground operations team. It reads the dai
 
 **KUL board.** `/kul/` builds the daily KUL movement and bay board from the movement plan, EOB list, SOC screenshot and bay text, and saves it per day. Edit logins build and save. View logins can only look at it, print it and download it.
 
-**Plot Board.** `/board/` is for the handover: upload up to 5 photos of the office movement boards (Board 1 to 5), drag technicians and certifiers from the day's available list onto the aircraft rows, then download or share the pictures to WhatsApp. Technicians show white, certifiers green and arrivals blue. The name list is the same as the Summary tab (each department can be shown or hidden) and is read from the roster page, so open the roster for the date and shift first. Name positions are saved per date, shift and group for edit logins. The photo stays on the device that uploaded it. On a phone the names sit in a strip at the bottom: swipe it sideways to scroll, drag a name up onto the photo (it floats above your finger), or tap a name and then tap the photo. Pinch to zoom, drag to move the photo, and Undo takes back the last change.
+**Plot Board.** `/board/` is for the handover: upload up to 5 photos of the office movement boards (Board 1 to 5), drag technicians and certifiers from the day's available list onto the aircraft rows, then download or share the pictures to WhatsApp. Technicians show white, certifiers green and arrivals blue. The name list is the same as the Summary tab (each department can be shown or hidden) and is read from the roster page, so open the roster for the date and shift first. Name positions are saved per date, shift and group for edit logins. The photo stays on the device that uploaded it. On a phone the names sit in a strip at the top: swipe it sideways to scroll, tap a name and then tap the photo, or drag a name down onto the photo. With a name selected, drag anywhere to move it. Two fingers zoom and move the photo, and Undo takes back the last change.
 
-**Side menu.** The 3-line button at the top left opens a menu with Roster, KUL Board, Plot Board, Dark/Light, Config and Log out. All three pages share the same menu.
+**How to.** `/help/` explains each part of the app in short steps, with a search box. HOW TO in the menu opens the topic for the page you are on (`/help/#roster`, `#kul`, `#board`). It is a plain page with no login and no data. When you rename a button, `tests/help.test.js` fails until the How to text is updated too.
+
+**Side menu.** The 3-line button at the top left opens a menu with Roster, KUL Board, Plot Board, How to, Dark/Light, Config and Log out. All four pages share the same menu.
 
 **Cloud sync.** Allocations are saved to Firebase Realtime Database, so a change on one device shows on the others. Each date, shift and group has its own saved state, and localStorage keeps a copy for when the connection drops.
 
@@ -42,8 +44,9 @@ Other features: day and night shifts with groups A to D, an ENG Specialist team 
 server.js              Express backend (auth, token renewal, Google Sheets proxy)
 public/index.html      Roster page markup
 public/css/style.css   Styles
-public/shared/         Side menu used by both pages (side-menu.js, side-menu.css)
+public/shared/         Side menu used by every page (side-menu.js, side-menu.css)
 public/board/          Plot Board page (board.js, board-host.js, board.css)
+public/help/           How to page (index.html holds the text; help.js opens a topic from the link and runs the search)
 public/kul/            KUL board page (own HTML, CSS and scripts; kul-host.js connects it to the login and Firebase)
 public/js/             Roster page scripts, loaded in filename order
   00-device            phone / tablet / desktop layout switch, install button
@@ -76,7 +79,7 @@ Keep the KUL files out of `public/js/`: the test sandbox loads every script in t
 npm test
 ```
 
-The tests cover roster parsing, headcount maths, login, the KUL page and the side menu. They need Node 18 or newer. When a roster quirk causes a bug, add a test for it so it stays fixed. The DEBUG panel is hidden by default; open the site with `?debug=1` to show it.
+The tests cover roster parsing, headcount maths, login, the KUL page, the side menu and the How to page. They need Node 18 or newer. When a roster quirk causes a bug, add a test for it so it stays fixed. The DEBUG panel is hidden by default; open the site with `?debug=1` to show it.
 
 ## Sheet watcher
 

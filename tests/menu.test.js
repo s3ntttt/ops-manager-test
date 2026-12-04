@@ -69,7 +69,7 @@ test('menu: both pages load the shared css + script and have a menu slot; the me
 
 test('menu: identical items on the roster page and the KUL page; only the highlighted page differs', () => {
   const a = runMenu({ pathname: '/' }), b = runMenu({ pathname: '/kul/' });
-  const strip = h => h.replace(/ side-cur/g, '');
+  const strip = h => h.replace(/ side-cur/g, '').replace(/href="\/help\/[^"]*"/, 'href="/help/"');   // HOW TO opens the current page's topic
   assert.equal(strip(a.byId['side-menu'].innerHTML), strip(b.byId['side-menu'].innerHTML));
   for (const re of [/>ROSTER</, /href="\/kul\/"/, /id="darkToggle"/, /opsMenuConfig\(\)/, /id="logout-btn"/]) assert.match(a.byId['side-menu'].innerHTML, re);
   assert.equal((a.byId['side-menu'].innerHTML.match(/id="darkToggle"/g) || []).length, 1);
@@ -80,7 +80,7 @@ test('menu: identical items on the roster page and the KUL page; only the highli
 
 test('menu: PLOT BOARD item on every page, highlighted only on /board/', () => {
   const a = runMenu({ pathname: '/' }), k = runMenu({ pathname: '/kul/' }), p = runMenu({ pathname: '/board/' });
-  const strip = h => h.replace(/ side-cur/g, '');
+  const strip = h => h.replace(/ side-cur/g, '').replace(/href="\/help\/[^"]*"/, 'href="/help/"');   // HOW TO opens the current page's topic
   assert.equal(strip(a.byId['side-menu'].innerHTML), strip(p.byId['side-menu'].innerHTML));
   assert.match(p.byId['side-menu'].innerHTML, /side-item side-cur" href="\/board\/"/);
   assert.doesNotMatch(p.byId['side-menu'].innerHTML, /side-cur" href="\/(kul\/)?"/);
@@ -190,3 +190,13 @@ test('the SETUP window is closed by default (it used to show for a moment on eve
   assert.match(mainHtml, /<div class="overlay" id="setup-ov">/);
   assert.doesNotMatch(mainHtml, /class="overlay show"/);
 });
+
+test('menu: HOW TO on every page opens the topic for that page, highlighted only on /help/', () => {
+  const want = { '/': '/help/#roster', '/kul/': '/help/#kul', '/board/': '/help/#board', '/help/': '/help/' };
+  for (const [page, href] of Object.entries(want)) {
+    const html = runMenu({ pathname: page }).byId['side-menu'].innerHTML;
+    assert.match(html, new RegExp('href="' + href.replace(/[/#]/g, '\\$&') + '"[^>]*>❓ HOW TO<'), page);
+    assert.equal(/side-cur" href="\/help\//.test(html), page === '/help/', page + ' highlight');
+  }
+});
+

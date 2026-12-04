@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>How to: OPS Manager</title>
+<link rel="stylesheet" href="/help/help.css" />
+<link rel="stylesheet" href="/shared/side-menu.css" />
+</head>
+<body>
+<header>
+  <div class="hp-title"><span id="menuSlot"></span><h1>How to</h1></div>
+  <p class="hp-intro">Tap a topic to see what it is for and how to use it. <span class="tag edit">EDIT</span> means it needs an edit login. View logins can look but not change.</p>
+  <input type="search" id="hpSearch" class="hp-search" placeholder="Search, e.g. backup, snapshot, KUL" aria-label="Search the how-to topics" />
+  <p id="hpNone" class="hp-none" hidden>Nothing matches. Try another word.</p>
+</header>
+
+<main id="hpTopics">
+
+<h2 class="hp-group">Getting started</h2>
+
+<details id="start">
+  <summary>Log in and find your way around</summary>
+  <p>The app has three pages: <b>Roster</b> (the manpower for the shift), <b>KUL Board</b> (movement and bay board) and <b>Plot Board</b> (names on the board photo). This How to page is the fourth.</p>
+  <ol>
+    <li>Type your own passcode and tap <b>ENTER</b>.</li>
+    <li>Open the <b>3-line button</b> at the top left to move between pages, switch dark/light, open Config or log out.</li>
+  </ol>
+  <ul class="hp-notes">
+    <li>Your passcode is either <b>edit</b> (can change things) or <b>view</b> (look only).</li>
+    <li>A login lasts 12 hours and renews while the app is open. If it runs out, log in again.</li>
+    <li>Every change is saved with your name in the activity log.</li>
+  </ul>
+</details>
+
+<details id="roster">
+  <summary>Load the roster for a date and shift</summary>
+  <ol>
+    <li>Pick the <b>date</b>.</li>
+    <li>Pick the <b>shift group</b> (C or D) and <b>DAY</b> or <b>NIGHT</b>.</li>
+    <li>Tap <b>⟳ LOAD ROSTER</b>. Staff are read from the Google Sheet and split into LO, IRREG, WO, CIM and the SUMMARY tab.</li>
+  </ol>
+  <ul class="hp-notes">
+    <li>When you log in, the app opens on the date, shift and group you used last (unless that date has passed).</li>
+    <li><b>📋</b> next to LOAD ROSTER opens <b>SAVED ROSTERS</b>, earlier copies of the roster you can look back at.</li>
+    <li>From 4 Dec 2026 shifts are 0700-1900 (DAY) and 1900-0700 (NIGHT). Dates up to 3 Dec use the old 0600/1800 times.</li>
+  </ul>
+</details>
+
+<h2 class="hp-group">Roster page</h2>
+
+<details id="cards">
+  <summary>Staff cards: change someone's status</summary>
+  <p>Each person is a card showing name, designation, aircraft type and staff ID. The colour shows their status.</p>
+  <ol>
+    <li><span class="tag edit">EDIT</span> Tap a card to step through: <b>AL/OFF → MC/EL → FLYING → CRS/PROJECT → TRANSFERRED → back to normal</b>.</li>
+    <li><span class="tag edit">EDIT</span> Or use the small <b>MC/EL</b> and <b>AL</b> buttons on the card to set that one straight away. Tap again to undo.</li>
+    <li><span class="tag edit">EDIT</span> <b>✎</b> on a card sets a nickname. Type <b>EXCLUDE</b> there to hide that person from all lists for good, or <b>RESTORE</b> to bring them back.</li>
+  </ol>
+  <ul class="hp-notes">
+    <li>Hidden people are listed under <b>⋯ MORE → 🚫 HIDDEN</b>.</li>
+    <li>Changes save by themselves and show on everyone's screen.</li>
+  </ul>
+</details>
+
+<details id="headcount">
+  <summary>How the headcount is worked out</summary>
+  <ul class="hp-notes">
+    <li>Each person working counts as <b>1</b>.</li>
+    <li>Half shift, for example <code>(1/2) NIGHT</code>, counts <b>0.5</b>.</li>
+    <li>Someone at work for only part of the shift counts as that part, shown like <b>×0.75</b>.</li>
+    <li>A flight code with a time, for example <code>(F5) … (1930-2230)</code>, means away for that window, so 3 hours away out of 12 counts <b>0.75</b>.</li>
+    <li>Duty Engineers (MOC/DE) are <b>not</b> counted in the headcount.</li>
+    <li>Outstation backups, for example <code>B/U SZB</code>, are not counted at KUL.</li>
+  </ul>
+  <p>If a number looks wrong, check the person's cell in the roster sheet first. Most surprises come from a new or mistyped code.</p>
+</details>
+
+<details id="backups">
+  <summary>Add backup manpower</summary>
+  <p>For someone from another shift who comes in to help.</p>
+  <ol>
+    <li><span class="tag edit">EDIT</span> Open the department tab (LO, IRREG, WO or CIM) and scroll to <b>BACKUP MANPOWER</b>.</li>
+    <li>Type the <b>name</b>, pick the <b>position</b> (GL, LAT, LAE B1, LAE B2, TECH…), type the <b>aircraft type</b>.</li>
+    <li>Time is optional: one time, for example <code>0800</code>, means they report late and stay to the end. A range, for example <code>1900-0100</code>, means they are only there for that window.</li>
+    <li>Tap <b>+ ADD</b>.</li>
+  </ol>
+  <ul class="hp-notes"><li>A backup with a time counts as a part of 1 in the headcount.</li></ul>
+</details>
+
+<details id="swap">
+  <summary>Swap or transfer staff between departments</summary>
+  <ol>
+    <li><span class="tag edit">EDIT</span> In a department tab, tap <b>⇄ SWAP / TRANSFER</b>.</li>
+    <li>Pick the person and where they go, then confirm.</li>
+  </ol>
+  <ul class="hp-notes">
+    <li>Moved people show with a "moved" mark in their new department.</li>
+    <li>To undo, open the same window again, or tap the name in the hidden/transferred banner.</li>
+  </ul>
+</details>
+
+<details id="towers">
+  <summary>Towers and trainees</summary>
+  <ol>
+    <li><span class="tag edit">EDIT</span> Tap <b>✎ TOWER STAFF</b> to set who mans each tower. You can add permanent towers and backup tower staff.</li>
+    <li><span class="tag edit">EDIT</span> Tap <b>✎ TRAINEES</b> to add trainees for the shift.</li>
+  </ol>
+</details>
+
+<details id="summary">
+  <summary>Summary tab: roles, Acting GL and the briefing text</summary>
+  <ol>
+    <li>Open the <b>SUMMARY OPS</b> tab. It lists who is available by department and category.</li>
+    <li><span class="tag edit">EDIT</span> <b>✎ ASSIGN ROLES</b>: set MOC, MOJO, Wheel Crew, Runners and Towers.</li>
+    <li><span class="tag edit">EDIT</span> <b>✎</b> next to a group: name the Acting Group Leader. It applies to that day and shift only.</li>
+    <li><span class="tag edit">EDIT</span> <b>📋 PASTE ALLOCATION</b>: paste an allocation message, tap <b>🔍 PARSE &amp; PREVIEW</b>, check the names, then tap <b>✓ APPLY ROLES</b>.</li>
+    <li><b>📤 GENERATE TEXT</b>: builds the WhatsApp briefing. Tap <b>📋 COPY</b> and paste it in WhatsApp.</li>
+  </ol>
+  <ul class="hp-notes"><li>The app warns you if one person is given two roles.</li></ul>
+</details>
+
+<details id="preplan">
+  <summary>Pre-plan snapshot for WhatsApp</summary>
+  <p>A picture of the allocation, technicians and certifiers, with a short message ("PREPLAN FOR TONIGHT" or "TOMORROW").</p>
+  <ol>
+    <li>In the SUMMARY tab, tap <b>📸 PRE-PLAN SNAPSHOT</b>.</li>
+    <li><b>On a phone:</b> tap <b>📤 SHARE</b> and pick the WhatsApp group. The message goes with the picture.</li>
+    <li><b>On a PC:</b> tap <b>⬇ DOWNLOAD</b>, then in WhatsApp attach it as a <b>Document</b> (a normal photo gets blurred). Tap <b>📝 COPY TEXT</b> and paste it as the caption.</li>
+  </ol>
+</details>
+
+<details id="soc">
+  <summary>SOC, PDSC and FGS tables</summary>
+  <p>Type in them like Excel.</p>
+  <ul class="hp-notes">
+    <li><span class="tag edit">EDIT</span> <b>Enter</b> goes down, <b>Tab</b> goes right.</li>
+    <li>Select rows to <b>copy, cut and paste</b>, including from Excel.</li>
+    <li><b>Drag</b> a row to change the order.</li>
+    <li>Changes save by themselves and show in the activity log.</li>
+  </ul>
+</details>
+
+<details id="more">
+  <summary>The ⋯ MORE buttons: Sync, Reset, Hidden, Snap, Log</summary>
+  <p>On a phone these sit behind <b>⋯ MORE</b>. On a PC they are in the top bar.</p>
+  <ul class="hp-notes">
+    <li><b>☁ SYNC</b>: reload this shift's saved plan from the cloud.</li>
+    <li><span class="tag edit">EDIT</span> <b>🗑 RESET</b>: clears everything saved for this date and shift (roles, swaps, backups, SOC/PDSC/FGS). The roster itself stays. It asks first and <b>cannot be undone</b>.</li>
+    <li><b>🚫 HIDDEN</b>: people hidden with EXCLUDE.</li>
+    <li><b>📸 SNAP</b>: keep a copy of the roster as it is now (TAKE SNAPSHOT NOW) and look at older copies.</li>
+    <li><b>📋 LOG</b>: who changed what, when. <code>[ROSTER]</code> lines are changes made in the sheet itself.</li>
+    <li><b>🔖 ADP</b>: ADP expiry dates per technician, with a warning before they expire.</li>
+  </ul>
+</details>
+
+<h2 class="hp-group">Other pages</h2>
+
+<details id="kul">
+  <summary>KUL Board: build the daily movement and bay board</summary>
+  <p>Builds the merged KUL board from the documents as they come in. Only box 2 is needed. The rest are optional.</p>
+  <ol>
+    <li>Box <b>1</b>: previous day's movement plan (PDF). Fills arrivals for aircraft that landed late yesterday.</li>
+    <li>Box <b>2</b>: today's movement plan (PDF). This is the base.</li>
+    <li>Box <b>3</b>: a new revision when it comes. The report lists what is new, removed, moved or retimed.</li>
+    <li>Box <b>4</b>: EOB list (PDF). Fills the EOB for KUL departures.</li>
+    <li>Box <b>5</b>: MCC chart screenshot(s). Reads the pink SOC boxes into the remarks. The first time it needs internet.</li>
+    <li>Box <b>6</b>: parking bay text. Usually comes later. Paste it and build again.</li>
+    <li>Box <b>7</b>: check the date and tap <b>Build &amp; Validate Board</b>. Read the <b>Validation Report</b> for anything flagged.</li>
+    <li>Download <b>.xlsx</b> or <b>.csv</b>, or <b>Print board</b>.</li>
+  </ol>
+  <ul class="hp-notes">
+    <li><span class="tag edit">EDIT</span> Building saves the board for that date. The line under Build says <b>"Saved for …"</b> or <b>"NOT saved"</b> with the reason.</li>
+    <li>View logins see the last saved board and can print and download it.</li>
+    <li>Always check the extracted text boxes before building. A PDF can come out with odd spacing.</li>
+  </ul>
+</details>
+
+<details id="board">
+  <summary>Plot Board: put names on the movement board photo</summary>
+  <p>For the handover: names of available technicians and certifiers on a photo of the office board, then shared to WhatsApp.</p>
+  <ol>
+    <li>First open the <b>Roster</b> for the date and shift in the same browser. The Plot Board takes its names from there. Tap <b>Refresh names</b> if the list looks old.</li>
+    <li>Pick <b>Board 1 to 5</b> and tap <b>Upload photo to this board</b>.</li>
+    <li><span class="tag edit">EDIT</span> <b>PC:</b> drag a name from the list onto the aircraft row. <b>Phone:</b> tap a name in the strip at the top, then tap the photo where it goes. Or drag the name down onto the photo. Swipe the strip sideways to see more names.</li>
+    <li>Tick <b>ARRIVAL (blue)</b> before placing to mark an arrival. To change one later, select it and tap <b>Arrival / normal</b>.</li>
+    <li>Tap <b>Download</b> or <b>Share</b> (or <b>Download all</b> / <b>Share all</b> for every board with a photo).</li>
+  </ol>
+  <ul class="hp-notes">
+    <li>Colours: technicians white, certifiers green, arrivals blue.</li>
+    <li>Move a placed name: select it, then drag. Remove it: select it and tap <b>Delete selected</b>. <b>Undo</b> takes back the last change.</li>
+    <li>Phone: two fingers to zoom and move the photo. <b>Fit</b> goes back to the whole photo.</li>
+    <li>Name positions are saved for everyone. The <b>photo stays on your device only</b>, so others need to upload their own.</li>
+  </ul>
+</details>
+
+<h2 class="hp-group">Phone and settings</h2>
+
+<details id="phone">
+  <summary>Use it on a phone, or install it as an app</summary>
+  <ul class="hp-notes">
+    <li>The layout changes to phone size by itself. <b>🖥 DESKTOP VIEW</b> switches to the full PC layout. <b>📱 PHONE VIEW</b> switches back. Your choice is remembered.</li>
+    <li><b>Android:</b> tap <b>📲 INSTALL</b> (or browser menu → Install app).</li>
+    <li><b>iPhone:</b> Safari → Share → <b>Add to Home Screen</b>.</li>
+    <li>After an update, close the app fully and open it again if you still see the old version.</li>
+  </ul>
+</details>
+
+<details id="settings">
+  <summary>Dark mode, Config and log out</summary>
+  <ul class="hp-notes">
+    <li><b>Menu → 🌙 DARK / ☀ LIGHT</b>: changes all pages on this device.</li>
+    <li><span class="tag edit">EDIT</span> <b>Menu → ⚙ CONFIG</b>: the roster sheet used for each month. When a new month's sheet comes, tap <b>+ ADD MONTH</b>, fill it in, then <b>SAVE &amp; LOAD ROSTER</b>.</li>
+    <li><b>Menu → ⎋ LOG OUT</b>: ends your session on this device.</li>
+  </ul>
+</details>
+
+<details id="trouble">
+  <summary>Something looks wrong</summary>
+  <ul class="hp-notes">
+    <li><b>Names blank or in the wrong place after a new month starts:</b> the sheet layout changed. Tell the app owner. The app needs a fix.</li>
+    <li><b>"Cloud load failed, retrying… (saving paused)":</b> log out and in again. If it stays, tell the app owner. Saving is paused on purpose so nothing gets overwritten.</li>
+    <li><b>You can't change anything:</b> you are on a view login, or your login ran out. Log in again.</li>
+    <li><b>Someone's number looks wrong:</b> check their cell in the roster sheet. See "How the headcount is worked out".</li>
+    <li><b>Plot Board has no names:</b> open the Roster for that date and shift first, then tap Refresh names.</li>
+    <li><b>KUL Board says "NOT saved":</b> the reason is on that line. Tell the app owner if it says PERMISSION_DENIED.</li>
+    <li><b>Still the old version after an update:</b> press Ctrl+F5 on a PC, or close and reopen the app on a phone.</li>
+  </ul>
+</details>
+
+</main>
+
+<script src="/shared/side-menu.js"></script>
+<script src="/help/help.js"></script>
+</body>
+</html>
