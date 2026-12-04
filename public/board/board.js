@@ -213,6 +213,12 @@
   function refreshList() { var l = readList(); st.list = l || st.list; renderInfo(); renderToggles(); if (l) openKey(l); else { renderChips(); } }
 
   /* ---------- drag and tap ---------- */
+  /* ---------- bin: drag a name onto it to delete it (Wilsent, 5 Dec 2026). Shown only while dragging, edit logins only.
+     A name taken off the photo goes back to where it was first, so Undo brings it back in its old place. ---------- */
+  function binShow(on) { var b = $("bin"); if (!b) return; b.hidden = !(on && isEdit()); if (!on) b.classList.remove("hot"); }
+  function overBin(x, y) { var b = $("bin"); if (!b || b.hidden) return false; var r = b.getBoundingClientRect(); return x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12; }
+  function binHover(x, y) { var b = $("bin"); if (b) b.classList.toggle("hot", overBin(x, y)); }
+
   function arm(name, kind) { st.armed = name ? { n: name, k: kind } : null; var a = $("armedNote"); a.hidden = !name; if (name) { a.innerHTML = ""; a.appendChild(document.createTextNode("Tap the photo to place " + name + ". ")); var b = document.createElement("button"); b.textContent = "cancel"; b.onclick = function () { arm(null); renderChips(); }; a.appendChild(b); } $("stage").classList.toggle("placing", !!name); if (!name) moveHint(); renderChips(); }
 
   $("chips").addEventListener("pointerdown", function (e) {
@@ -224,17 +230,17 @@
       if (!ghost) {
         var go = touch ? (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) : Math.hypot(mx, my) > 6;   // by touch a sideways swipe scrolls the strip instead
         if (!go) return;
-        ghost = document.createElement("div"); ghost.className = "bd-ghost"; ghost.textContent = n; document.body.appendChild(ghost);
+        ghost = document.createElement("div"); ghost.className = "bd-ghost"; ghost.textContent = n; document.body.appendChild(ghost); binShow(true);
       }
-      gx = ev.clientX; gy = ev.clientY - dy; ghost.style.left = gx + "px"; ghost.style.top = gy + "px";
+      gx = ev.clientX; gy = ev.clientY - dy; ghost.style.left = gx + "px"; ghost.style.top = gy + "px"; binHover(ev.clientX, ev.clientY);
       if (touch) ev.preventDefault();
     }
     function up(ev) {
       document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", cancel);
-      if (ghost) { ghost.remove(); var pt = stagePoint(gx, gy); if (pt) { arm(null); addLabel(n, k, pt); } return; }
+      if (ghost) { ghost.remove(); var binned = overBin(ev.clientX, ev.clientY); binShow(false); if (binned) return; var pt = stagePoint(gx, gy); if (pt) { arm(null); addLabel(n, k, pt); } return; }
       if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 10) arm(st.armed && st.armed.n === n ? null : n, k);   // a tap: pick this name, then tap the photo
     }
-    function cancel() { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", cancel); if (ghost) ghost.remove(); }
+    function cancel() { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", cancel); if (ghost) ghost.remove(); binShow(false); }
     document.addEventListener("pointermove", move); document.addEventListener("pointerup", up); document.addEventListener("pointercancel", cancel);
   });
 
@@ -254,12 +260,17 @@
     e.preventDefault();
     var moved = false, sx = e.clientX, sy = e.clientY, lx = l.x, ly = l.y, before = JSON.stringify(B().labels);
     function move(ev) {
-      var r = $("stage").getBoundingClientRect(); moved = true;
+      var r = $("stage").getBoundingClientRect(); if (!moved) binShow(true); moved = true;
       l.x = Math.max(0, Math.min(100, Math.round((lx + (ev.clientX - sx) / r.width * 100) * 10) / 10));
       l.y = Math.max(0, Math.min(100, Math.round((ly + (ev.clientY - sy) / r.height * 100) * 10) / 10));
-      el.style.left = l.x + "%"; el.style.top = l.y + "%";
+      el.style.left = l.x + "%"; el.style.top = l.y + "%"; binHover(ev.clientX, ev.clientY);
     }
-    function up() { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); if (moved) { var h = st.hist[st.cur]; h.push(before); if (h.length > 40) h.shift(); $("undoBtn").disabled = false; changed(); } }
+    function up(ev) {
+      document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up);
+      var binned = moved && ev && overBin(ev.clientX, ev.clientY); binShow(false);
+      if (binned) { l.x = lx; l.y = ly; delLabel(l.id); return; }
+      if (moved) { var h = st.hist[st.cur]; h.push(before); if (h.length > 40) h.shift(); $("undoBtn").disabled = false; changed(); }
+    }
     document.addEventListener("pointermove", move); document.addEventListener("pointerup", up);
   });
 
@@ -313,7 +324,8 @@
     } else if (pan0 && pan0.drag) {
       var sr = $("stage").getBoundingClientRect(), ddx = e.clientX - pan0.x, ddy = e.clientY - pan0.y;
       if (!pan0.moved && Math.hypot(ddx, ddy) < 6) return;
-      pan0.moved = true; panned = true; var dl = pan0.drag.l;
+      if (!pan0.moved) binShow(true);
+      pan0.moved = true; panned = true; var dl = pan0.drag.l; binHover(e.clientX, e.clientY);
       dl.x = Math.max(0, Math.min(100, Math.round((pan0.drag.lx + ddx / sr.width * 100) * 10) / 10));
       dl.y = Math.max(0, Math.min(100, Math.round((pan0.drag.ly + ddy / sr.height * 100) * 10) / 10));
       var de = $("labels").querySelector('[data-id="' + dl.id + '"]'); if (de) { de.style.left = dl.x + "%"; de.style.top = dl.y + "%"; }
@@ -324,7 +336,11 @@
     }
   });
   function endPtr(e) {
-    if (pan0 && pan0.drag && pan0.moved && e.type === "pointerup") { var h = st.hist[st.cur]; h.push(pan0.drag.before); if (h.length > 40) h.shift(); $("undoBtn").disabled = false; changed(); }
+    if (pan0 && pan0.drag && pan0.moved) {
+      var binned = e.type === "pointerup" && overBin(e.clientX, e.clientY), dg = pan0.drag; binShow(false);
+      if (binned) { dg.l.x = dg.lx; dg.l.y = dg.ly; delLabel(dg.l.id); pan0.drag = null; }
+      else if (e.type === "pointerup") { var h = st.hist[st.cur]; h.push(dg.before); if (h.length > 40) h.shift(); $("undoBtn").disabled = false; changed(); }
+    }
     delete ptrs[e.pointerId]; var n = Object.keys(ptrs).length; if (n < 2) pin0 = null; if (!n) pan0 = null;
   }
   document.addEventListener("pointerup", endPtr); document.addEventListener("pointercancel", endPtr);
@@ -406,4 +422,15 @@
   renderInfo(); renderToggles(); renderChips(); renderTabs();
   if (first) openKey(first);
   if (!isEdit()) note("View login: you can look at the boards, download them and share them. Names can only be placed by an edit login.");
+
+  /* ---------- phone: the names strip sits right above the photo (it still sticks to the top while scrolling), so a
+     name is dragged a short way (Wilsent, 5 Dec 2026). On a wider screen it stays the column on the left. ---------- */
+  (function () {
+    var side = document.querySelector(".bd-side"), home = side && side.parentNode, next = side && side.nextSibling;
+    if (!side || !window.matchMedia) return;
+    var mq = window.matchMedia("(max-width:800px)");
+    function place() { if (mq.matches) $("view").parentNode.insertBefore(side, $("view")); else if (side.parentNode !== home) home.insertBefore(side, next); }
+    place();
+    if (mq.addEventListener) mq.addEventListener("change", place); else if (mq.addListener) mq.addListener(place);
+  })();
 })();

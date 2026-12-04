@@ -82,4 +82,9 @@ main { padding:10px 16px 40px; }
   .bd-armed { margin-bottom:6px; }
   .bd-hint { display:none; }
 }
-@media print { .bd-bar, .bd-side, .bd-tools, header, .bd-note { display:none !important; } }
+/* bin: shown while a name is dragged; drop on it to delete */
+.bd-bin { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(28px + env(safe-area-inset-bottom)); z-index:500; padding:16px 26px; border-radius:32px;
+  background:#fff; border:2px dashed #DC2626; color:#DC2626; font-weight:700; font-size:15px; box-shadow:0 6px 20px rgba(0,0,0,.3); pointer-events:none; transition:transform .1s; }
+.bd-bin.hot { background:#DC2626; color:#fff; border-style:solid; transform:translateX(-50%) scale(1.12); }
+@media (max-width:800px) { .bd-stage-wrap > .bd-side { margin:0 -6px 6px; } }
+@media print { .bd-bar, .bd-side, .bd-tools, header, .bd-note, .bd-bin { display:none !important; } }

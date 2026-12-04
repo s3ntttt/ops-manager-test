@@ -173,3 +173,16 @@ test('board on a phone: the wide names strip cannot stretch the page (grid colum
   assert.match(css, /\.bd-side, \.bd-stage-wrap, \.bd-chips, \.bd-toggles \{ min-width:0; max-width:100%; \}/);
   assert.match(read('public/board/index.html'), /<meta name="viewport" content="width=device-width, initial-scale=1" \/>/);
 });
+
+test('plot board: a bin to drag a name onto (shown only while dragging, edit only); phone: names strip right above the photo', () => {
+  const fs2 = require('node:fs'), p2 = require('node:path');
+  const js = fs2.readFileSync(p2.join(__dirname, '..', 'public', 'board', 'board.js'), 'utf8');
+  const html = fs2.readFileSync(p2.join(__dirname, '..', 'public', 'board', 'index.html'), 'utf8');
+  assert.match(html, /<div id="bin" class="bd-bin" hidden>🗑 Drop here to delete<\/div>/);
+  assert.match(js, /function binShow\(on\) \{ var b = \$\("bin"\); if \(!b\) return; b\.hidden = !\(on && isEdit\(\)\);/);
+  // the three drags: a new name (not placed when dropped on the bin), a name moved by its own drag, a selected name moved by trackpad drag
+  assert.match(js, /var binned = overBin\(ev\.clientX, ev\.clientY\); binShow\(false\); if \(binned\) return;/);
+  assert.match(js, /if \(binned\) \{ l\.x = lx; l\.y = ly; delLabel\(l\.id\); return; \}/, 'goes back to its old place first, so Undo restores it there');
+  assert.match(js, /if \(binned\) \{ dg\.l\.x = dg\.lx; dg\.l\.y = dg\.ly; delLabel\(dg\.l\.id\);/);
+  assert.match(js, /if \(mq\.matches\) \$\("view"\)\.parentNode\.insertBefore\(side, \$\("view"\)\);/);
+});
