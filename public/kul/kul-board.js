@@ -192,6 +192,19 @@ function parseMovementPlan(text, baseDate) {
 
 /* ---------------- step 4, parse charter section ---------------- */
 
+/* Charter aircraft that need FGS say so on their header line in the movement plan:
+   "PK-LAJ/ID-A320/C12/Y144 UPDATED REQ FGS". Returns those regs, e.g. ["PK-LAJ"]. */
+function charterFgsRegs(text) {
+  const lines = String(text || "").split(/\r?\n/).map(l => l.trim());
+  const start = findCharterStart(lines), out = [];
+  if (start < 0) return out;
+  for (const line of lines.slice(start)) {
+    const h = line.match(CHARTER_HEADER_RE);
+    if (h && /\bFGS\b/.test(line.slice(h[0].length)) && !out.includes(h.groups.reg)) out.push(h.groups.reg);
+  }
+  return out;
+}
+
 function parseCharterSection(text, baseDate) {
   const lines = text.split(/\r?\n/).map(l => l.replace(/\s+$/, ""));
   const charterStart = findCharterStart(lines);
@@ -1224,9 +1237,10 @@ function runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, un
     for (const [key, label] of Object.entries(labels)) if (revNotes[key].length) det.push(`${label} (${revNotes[key].length}): ${revNotes[key].join("; ")}`);
     info(total ? `Revision: ${total} change(s) vs the base` : "Revision: no changes vs the base", det);
   }
-  if (fgsNotes) info(`FGS: ${fgsNotes.aircraft} of ${fgsNotes.listed} aircraft on the roster's FGS list are on this board (${fgsNotes.marked} row(s) marked FGS)`,
-    fgsNotes.notOnBoard.length ? ["Not on this board: " + fgsNotes.notOnBoard.join(", ")] : []);
-  else if (fgsNotes === null) info("FGS: the roster's FGS list could not be read (log in on the OPS Manager), so no FGS from it");
+  if (fgsNotes) info(`FGS: ${fgsNotes.aircraft} aircraft marked on ${fgsNotes.marked} row(s)` +
+      (fgsNotes.fromPlan && fgsNotes.fromPlan.length ? ` (from the movement plan: ${fgsNotes.fromPlan.join(", ")})` : ""),
+    fgsNotes.notOnBoard.length ? ["On the FGS list but not on this board: " + fgsNotes.notOnBoard.join(", ")] : []);
+  if (fgsNotes === null || (fgsNotes && fgsNotes.listRead === false)) info("FGS: the roster's FGS list could not be read (log in on the OPS Manager), so no FGS from it");
   if (socNotes) info(`SOC: ${socNotes.attached} of ${socNotes.kulTotal} written in REMARK` + (socNotes.otherStation ? ` (${socNotes.otherStation} at other stations ignored)` : ""));
   if (eobNotes) info(`EOB: ${eobNotes.assigned} of ${eobNotes.kulDepartures} KUL departures named`);
   if (eobNotes && eobNotes.nicknames) {
@@ -1510,7 +1524,9 @@ function runPipeline() {
 
   const socText = document.getElementById("socText").value;
   const socNotes = socText.trim() ? mergeSocIntoBoard(rows, parseSocList(socText), baseDate) : null;
-  const fgsNotes = FGS_LIST ? mergeFgsIntoBoard(rows, FGS_LIST) : null;
+  const planFgs = charterFgsRegs(movementText);                     // PK- aircraft marked "REQ FGS" in the plan
+  const fgsNotes = FGS_LIST || planFgs.length ? mergeFgsIntoBoard(rows, (FGS_LIST || []).concat(planFgs.map(reg => ({ reg, remark: "" })))) : null;
+  if (fgsNotes) { fgsNotes.fromPlan = planFgs; fgsNotes.listRead = !!FGS_LIST; }
 
   computeRowFlags(rows, warnings, socNotes, eobNotes);
   const shown = displayRows || rows; // with a base revision, flights that were dropped stay as greyed CANCELLED rows

@@ -371,11 +371,13 @@ test('FGS: every row of an FGS aircraft gets FGS (and the list\'s remark, e.g. G
 
 test('FGS: Build reads the list every time, the report says how many were marked, and old callers still work', () => {
   const js = read('public/kul/kul-board.js');
-  assert.match(js, /const fgsNotes = FGS_LIST \? mergeFgsIntoBoard\(rows, FGS_LIST\) : null;/);
+  assert.match(js, /const planFgs = charterFgsRegs\(movementText\);/);
+  assert.match(js, /const fgsNotes = FGS_LIST \|\| planFgs\.length \? mergeFgsIntoBoard\(rows, \(FGS_LIST \|\| \[\]\)\.concat\(planFgs\.map/);
   assert.match(js, /orderNotes, shown, dateNote, fgsNotes\);/);
-  assert.match(js, /aircraft on the roster's FGS list are on this board/);
-  assert.match(js, /if \(fgsNotes === null\) info\("FGS: the roster's FGS list could not be read/);
-  assert.ok(js.indexOf('mergeSocIntoBoard(rows') < js.indexOf('mergeFgsIntoBoard(rows, FGS_LIST)'), 'FGS goes after the SOC in REMARK');
+  assert.match(js, /aircraft marked on \$\{fgsNotes\.marked\} row\(s\)/);
+  assert.match(js, /from the movement plan: /);
+  assert.match(js, /if \(fgsNotes === null \|\| \(fgsNotes && fgsNotes\.listRead === false\)\) info\("FGS: the roster's FGS list could not be read/);
+  assert.ok(js.indexOf('mergeSocIntoBoard(rows') < js.indexOf('mergeFgsIntoBoard(rows, (FGS_LIST'), 'FGS goes after the SOC in REMARK');
 });
 
 test('kul-host: loadFgsList reads settings/fgs (read only) and always returns a list', async () => {
@@ -384,5 +386,25 @@ test('kul-host: loadFgsList reads settings/fgs (read only) and always returns a 
   assert.deepEqual(JSON.parse(JSON.stringify(await e.host.loadFgsList())), [{ reg: '9M-LNA', remark: '' }, { reg: 'lrg', remark: 'x' }]);
   assert.deepEqual(e.calls.reads, ['settings/fgs']);
   assert.deepEqual(e.calls.sets, []);
+});
+
+test('FGS: a charter aircraft marked "REQ FGS" on its header line in the movement plan (real Dec 2026 layout)', () => {
+  const js = read('public/kul/kul-board.js');
+  const fn = name => { const i = js.indexOf('function ' + name + '('); return js.slice(i, js.indexOf('\n}\n', i) + 3); };
+  const ctx = vm.createContext({});
+  vm.runInContext(js.match(/const CHARTER_HEADER_RE = [^\n]*/)[0] + '\n' + fn('findCharterStart') + fn('charterFgsRegs') + '\nthis.charterFgsRegs = charterFgsRegs;', ctx);
+  const plan = [
+    'KULOCCOD26338 - 04 DEC 2026', '22.07 OD100 SIN KUL 0100 0200 9M-LNA 738 150 FGS MAYBE',
+    'PK-LBS/ID-B738/C12/Y150 UPDATED', 'ID 7282 CGK 040300S KUL 040510S', 'ID 7283 KUL 040605S CGK 040820S', '',
+    'PK-LDK/ID-B738/C12/Y150 UPDATED', 'ID 7250 SUB 040305S KUL 040545S', '',
+    'PK-LAJ/ID-A320/C12/Y144 UPDATED REQ FGS', 'ID 7264 KNO 032300S KUL 040010S', 'ID 7263 KUL 040110S KNO 040215S',
+    '-------------------------------SUPER AIR JET (IU)----------------------------',
+    'PK-SJC/IU-A320/Y180 UPDATED', 'IU 168 BTJ 040400S KUL 040540S',
+    'PK-LJI/JT-739/Y215 UPDATED FGS', 'JT 160 PKU 040550S KUL 040655S',
+  ].join('\n');
+  assert.deepEqual(Array.from(ctx.charterFgsRegs(plan)), ['PK-LAJ', 'PK-LJI'], 'header line only; the 9M part of the plan is not read');
+  assert.deepEqual(Array.from(ctx.charterFgsRegs('PK-LAJ/ID-A320/C12/Y144 UPDATED REQ FGS\nPK-LAJ/ID-A320 REQ FGS')), ['PK-LAJ'], 'listed once');
+  assert.deepEqual(Array.from(ctx.charterFgsRegs('PK-LAJ/ID-A320/C12/Y144 UPDATED REQ FGSX')), [], 'whole word only');
+  assert.deepEqual(Array.from(ctx.charterFgsRegs('')), []);
 });
 
