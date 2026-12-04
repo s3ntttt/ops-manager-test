@@ -146,7 +146,26 @@ test('menu: SELF-CHECK only for an admin login; the page shows server data only,
   assert.doesNotMatch(run('h.' + b64({ name: 'AMIR', mode: 'edit' }) + '.s'), /SELF-CHECK/);
   assert.doesNotMatch(run(null), /SELF-CHECK/);
   assert.doesNotMatch(run('h.' + b64({ name: 'WILSENT', admin: true }) + '.s', '/admin/'), /TOUR THIS PAGE/);
+  assert.match(run('h.' + b64({ name: 'WILSENT', admin: true }) + '.s'), /opsMenuConfig\(\)[^>]*>⚙ CONFIG</, 'admin sees CONFIG');
+  assert.doesNotMatch(run('h.' + b64({ name: 'ZUL', mode: 'edit' }) + '.s'), /CONFIG/, 'an edit login does not');
   const page = read('public/admin/admin.js');
   assert.doesNotMatch(page, /innerHTML/, 'error text from browsers is never put in as HTML');
   assert.match(page, /\/api\/admin\/health/); assert.match(page, /\/api\/admin\/errors/);
 });
+
+test('CONFIG: only the admin can open it in the app (menu, #config link and the roster error screen)', () => {
+  const { loadApp } = require('./helpers');
+  const app = loadApp({});
+  const cls = new Set();
+  Object.assign(app.els, { 'cfg-sid': { value: '' }, 'cfg-tab': { value: '' }, 'cfg-ov': { classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c) } } });
+  app.run('renderSheetConfigs = () => {}');
+  const opened = () => cls.has('show');
+  app.run("applyUser({name:'ZUL',mode:'edit'}); __toasts=[]; showToast=(m)=>__toasts.push(m); openSettings()");
+  assert.equal(opened(), false);
+  assert.match(app.run('__toasts[0]'), /Only the admin can change the CONFIG/);
+  app.run("applyUser({name:'WILSENT',mode:'edit',admin:true}); openSettings()");
+  assert.equal(opened(), true);
+  const err = read('public/js/06-actions-modals.js');
+  assert.match(err, /\$\{isAdminUser\(\)\?'<button class="btn btn-ghost" onclick="openSettings\(\)">⚙ OPEN CONFIG<\/button>':'[^']*ask the admin/);
+});
+

@@ -26,6 +26,8 @@ let _user = { name: '', mode: 'edit' };
 let _writesLocked = false;
 let _lastBlockedToast = 0;
 function isViewOnly(){ return _user.mode==='view'; }
+// The admin (server setting ADMIN_USERS, default WILSENT) is the only one who may change the CONFIG (month sheets).
+function isAdminUser(){ return !!_user.admin; }
 
 // View-only: every Firebase write (except the "who is viewing" presence marker) becomes a no-op,
 // so a view-only login can never change saved data from the app.
@@ -47,7 +49,7 @@ function lockFirebaseWrites(){
 }
 
 function applyUser(u){
-  if(u && u.name) _user = { name: String(u.name), mode: u.mode==='view' ? 'view' : 'edit' };
+  if(u && u.name) _user = { name: String(u.name), mode: u.mode==='view' ? 'view' : 'edit', admin: u.admin===true };
   document.body.classList.toggle('viewonly', isViewOnly());
   const chip=document.getElementById('user-chip');
   if(chip && _user.name){ chip.style.display='inline-block'; chip.textContent='👤 '+_user.name+(isViewOnly()?' · VIEW ONLY':''); chip.classList.toggle('vo',isViewOnly()); }

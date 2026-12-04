@@ -93,7 +93,7 @@ function showErr(m){
       </div>
       <div style="display:flex;gap:10px">
         <button class="btn btn-amber" onclick="loadRoster()">⟳ RETRY</button>
-        <button class="btn btn-ghost" onclick="openSettings()">⚙ OPEN CONFIG</button>
+        ${isAdminUser()?'<button class="btn btn-ghost" onclick="openSettings()">⚙ OPEN CONFIG</button>':'<span style="font-size:11px;color:var(--txt2);align-self:center">If it keeps failing, ask the admin to check the CONFIG.</span>'}
       </div>
     </div>`;
 }

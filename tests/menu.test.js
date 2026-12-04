@@ -71,7 +71,8 @@ test('menu: identical items on the roster page and the KUL page; only the highli
   const a = runMenu({ pathname: '/' }), b = runMenu({ pathname: '/kul/' });
   const strip = h => h.replace(/ side-cur/g, '').replace(/href="\/help\/[^"]*"/, 'href="/help/"');   // HOW TO opens the current page's topic
   assert.equal(strip(a.byId['side-menu'].innerHTML), strip(b.byId['side-menu'].innerHTML));
-  for (const re of [/>ROSTER</, /href="\/kul\/"/, /id="darkToggle"/, /opsMenuConfig\(\)/, /id="logout-btn"/]) assert.match(a.byId['side-menu'].innerHTML, re);
+  for (const re of [/>ROSTER</, /href="\/kul\/"/, /id="darkToggle"/, /id="logout-btn"/]) assert.match(a.byId['side-menu'].innerHTML, re);
+  assert.doesNotMatch(a.byId['side-menu'].innerHTML, /opsMenuConfig\(\)/, 'CONFIG is for the admin only');
   assert.equal((a.byId['side-menu'].innerHTML.match(/id="darkToggle"/g) || []).length, 1);
   assert.match(a.byId['side-menu'].innerHTML, /side-item side-cur" href="\/">ROSTER/);
   assert.match(b.byId['side-menu'].innerHTML, /side-item side-cur" href="\/kul\/"/);

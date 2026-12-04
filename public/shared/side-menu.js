@@ -1,7 +1,7 @@
 /* Shared side menu: ONE menu for the OPS Manager (/), the KUL board (/kul/), the Plot Board (/board/) and How to (/help/). Edit it here and every page changes.
    A page only needs:  <link rel="stylesheet" href="/shared/side-menu.css">, an empty <span id="menuSlot"></span> where the
    3-line button goes, and this script at the end of <body>.
-   Items: ROSTER, KUL BOARD, PLOT BOARD, TOUR THIS PAGE, HOW TO, DARK/LIGHT, CONFIG, LOG OUT. HOW TO opens the topic for the page you are on;
+   Items: ROSTER, KUL BOARD, PLOT BOARD, TOUR THIS PAGE, HOW TO, (admin only: SELF-CHECK, CONFIG), DARK/LIGHT, LOG OUT. HOW TO opens the topic for the page you are on;
    TOUR THIS PAGE starts the guided tour from shared/tour.js (not shown on the How to page, which has no tour).  The OPS Manager page has the real CONFIG window and log-out; on the
    KUL page CONFIG opens the OPS Manager at its CONFIG window and LOG OUT clears the session and goes back to the login. */
 (function () {
@@ -88,8 +88,8 @@
       ((onHelp || onAdmin) ? '' : '<button class="side-item" onclick="opsMenuTour()" title="Show me the buttons on this page, one by one">▶ TOUR THIS PAGE</button>') +
       '<a class="side-item' + cur("help") + '" href="' + helpHref + '" title="How to use each part of the app">❓ HOW TO</a>' +
       (isAdminLogin() || onAdmin ? '<a class="side-item' + cur("admin") + '" href="/admin/" title="Admin only: health checks and errors">🛠 SELF-CHECK</a>' : '') +
+      (isAdminLogin() ? '<button class="side-item" onclick="opsMenuConfig()" title="Admin only: the roster sheet for each month">⚙ CONFIG</button>' : '') +
       '<button id="darkToggle" onclick="opsToggleDark()">🌙 DARK</button>' +
-      '<button class="side-item" onclick="opsMenuConfig()">⚙ CONFIG</button>' +
       '<div class="side-spacer"></div>' +
       '<button id="logout-btn" class="side-item" style="display:none" onclick="opsLogout()" title="Log out">⎋ LOG OUT</button>';
     doc.body.appendChild(bg); doc.body.appendChild(nav);

@@ -232,6 +232,7 @@ document.addEventListener('keydown', e => {
 });
 
 function openSettings(){
+  if(!isAdminUser()){ showToast('Only the admin can change the CONFIG','info',3000); return; }
   document.getElementById('cfg-sid').value = S.cfg.sid;
   document.getElementById('cfg-tab').value = S.cfg.tab;
   renderSheetConfigs();
