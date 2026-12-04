@@ -1244,11 +1244,16 @@ function markRevisionChangesByFlight(shownRows, det, sinceLabel) {
 
 /* ---------------- step 7, sort ---------------- */
 
+// Order of the board: by STD, an arrival with no departure after it by its STA among them. With the switch "night stops
+// at the bottom" (Wilsent, 5 Dec 2026): rows with a departure first, by STD; then the aircraft that stay (arrival with
+// no departure after it), by STA. The switch is remembered on this device (localStorage kul_ns_last).
+let NS_LAST = false;
+try { NS_LAST = typeof localStorage !== "undefined" && localStorage.getItem("kul_ns_last") === "1"; } catch (e) { /* off */ }
 function sortKeyStr(row) {
   const primary = (row.depDate && row.std) ? `0${dateISO(row.depDate)}${row.std}` : null;
   if (primary) return primary;
-  const fallback = (row.arrDate && row.sta) ? `0${dateISO(row.arrDate)}${row.sta}` : null;
-  return fallback || "1";
+  const fallback = (row.arrDate && row.sta) ? `${NS_LAST ? 1 : 0}${dateISO(row.arrDate)}${row.sta}` : null;
+  return fallback || "2";
 }
 
 function sortBoard(rows) {
@@ -2247,6 +2252,18 @@ document.getElementById("baseDate").addEventListener("change", async () => {
   await restoreDay();
   await showSavedBoard(document.getElementById("baseDate").value, !isViewMode());
 });
+(function () {
+  const cb = document.getElementById("nsLast");
+  if (!cb) return;
+  cb.checked = NS_LAST;
+  cb.addEventListener("change", () => {
+    NS_LAST = cb.checked;
+    try { localStorage.setItem("kul_ns_last", NS_LAST ? "1" : "0"); } catch (e) { /* only for this visit */ }
+    if (!isViewMode() && document.querySelector("#boardBox table") && document.getElementById("revText").value.trim()) {
+      try { runPipeline(); } catch (err) { document.getElementById("status").textContent = "Error: " + err.message; }
+    }
+  });
+})();
 document.getElementById("forgetDayBtn").addEventListener("click", async () => {
   const iso = document.getElementById("baseDate").value;
   try { if (iso && HOST.forgetInputs) await HOST.forgetInputs(iso); } catch (e) { /* ignore */ }

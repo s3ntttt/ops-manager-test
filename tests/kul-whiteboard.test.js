@@ -79,3 +79,20 @@ test('KUL board opens on the roster page\'s date (same tab): the roster writes i
   assert.match(js, /if \(\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(rosterDate\) && !el\.value\) \{\s*el\.value = rosterDate;/);
   assert.match(js, /if \(v\) \{ sessionStorage\.setItem\("ops_date", v\);/, 'a date picked on the board is kept too');
 });
+
+test('KUL board switch "night stops at the bottom": departures by STD first, then arrivals with no departure by STA', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'kul', 'index.html'), 'utf8');
+  assert.match(html, /<input type="checkbox" id="nsLast" \/> Night stops at the bottom/);
+  const c = vm.createContext({});
+  const src = js.slice(js.indexOf('let NS_LAST = false;'), js.indexOf('\n}\n', js.indexOf('function sortBoard(')) + 3);
+  vm.runInContext(fn('dateISO') + src + '\nthis.sort = sortBoard; this.set = v => { NS_LAST = v; };', c);
+  const D = { y: 2026, m: 12, d: 5 };
+  const rows = [
+    { reg: 'A', depDate: D, std: '0900' }, { reg: 'NS1', arrDate: D, sta: '0800' },
+    { reg: 'B', arrDate: D, sta: '0600', depDate: D, std: '1000' }, { reg: 'NS2', arrDate: D, sta: '0700' },
+  ];
+  assert.deepEqual(JSON.parse(JSON.stringify(c.sort(rows).map(r => r.reg))), ['NS2', 'NS1', 'A', 'B'], 'off: one list by time, as before');
+  c.set(true);
+  assert.deepEqual(JSON.parse(JSON.stringify(c.sort(rows).map(r => r.reg))), ['A', 'B', 'NS2', 'NS1'], 'on: departures by STD, then night stops by STA');
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'kul', 'kul.css'), 'utf8'), /body\.view-only \.edit-only \{ display: none !important; \}/);
+});

@@ -124,7 +124,7 @@
   /* ---- print: the Movement Board only, landscape, colours kept ---- */
   .print-only { display: none; }
   .chip { padding: 2px 8px; font-size: 12px; margin: 0 2px; }
-  body.view-only main > .card.input-card, body.view-only #buildBtn, body.view-only #sampleBtn, body.view-only #forgetDayBtn { display: none !important; }
+  body.view-only main > .card.input-card, body.view-only #buildBtn, body.view-only #sampleBtn, body.view-only #forgetDayBtn, body.view-only .edit-only { display: none !important; }
   @media print {
     @page { size: A4 landscape; margin: 8mm; }
     html, body { background: #fff !important; }
