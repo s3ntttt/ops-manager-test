@@ -663,15 +663,16 @@ function socGeometry(img) {
   const px = (x, y) => (y * W + x) * 4;
   const gray = (x, y) => { const i = px(x, y); return Math.round(0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]); };
 
-  // 1) UTC-midnight lines: dark red (83,19,20)
+  // 1) UTC-midnight lines: dark red (83,19,20). The match is loose on purpose: a picture sent through WhatsApp is
+  // compressed again and the red shifts (one of two lines was missed on 5 Dec 2026, which put every time out).
   const lineCols = [];
   for (let x = 0; x < W; x++) {
     let n = 0;
     for (let y = 0; y < H; y++) {
-      const i = px(x, y);
-      if (Math.abs(d[i] - 83) < 18 && Math.abs(d[i + 1] - 19) < 18 && Math.abs(d[i + 2] - 20) < 18) n++;
+      const i = px(x, y), r = d[i], g = d[i + 1], b = d[i + 2];
+      if (Math.abs(r - 83) < 32 && g < 50 && b < 50 && r - g > 35 && r - b > 35) n++;
     }
-    if (n / H > 0.3) lineCols.push(x);
+    if (n / H > 0.25) lineCols.push(x);
   }
   const lines = [];
   for (const x of lineCols) {
@@ -679,6 +680,37 @@ function socGeometry(img) {
     else lines.push([x]);
   }
   const lineX = lines.map(a => a.reduce((s, v) => s + v, 0) / a.length);
+
+  // 1b) hour width from the thin grey hour lines (one every hour), so the scale is known even with one red line.
+  // A grid column is a dark grey pixel with lighter pixels 2 px either side, on at least a fifth of the rows.
+  const gridX = [];
+  for (let x = SOC_CHART_LEFT; x < W - 2; x++) {
+    let n = 0;
+    for (let y = 0; y < H; y++) {
+      const i = px(x, y), r = d[i], g = d[i + 1], b = d[i + 2];
+      if (Math.max(r, g, b) - Math.min(r, g, b) > 24 || r < 90 || r > 200) continue;
+      const l = d[px(x - 2, y)], rr = d[px(x + 2, y)];
+      if (l - r > 30 && rr - r > 30) n++;
+    }
+    if (n / H > 0.2 && !(gridX.length && x - gridX[gridX.length - 1] <= 2)) gridX.push(x);
+  }
+  let pxPerHour = null;
+  if (gridX.length >= 4) {
+    const gaps = gridX.slice(1).map((x, i) => x - gridX[i]).sort((a, b) => a - b);
+    const g0 = gaps[Math.floor(gaps.length / 2)];
+    if (g0 >= 12 && g0 <= 80) {
+      // spread the estimate over the whole width: (last - first) / number of hours between them
+      const span = gridX[gridX.length - 1] - gridX[0];
+      pxPerHour = span / Math.round(span / g0);
+    }
+  }
+  // 1c) only one red line found: add the ones 24 h either side that fall inside the chart, so lineX[0] is always the
+  // first UTC midnight on the chart (08:00 KUL on the board day).
+  if (lineX.length === 1 && pxPerHour) {
+    const day = 24 * pxPerHour;
+    while (lineX[0] - day >= SOC_CHART_LEFT) lineX.unshift(lineX[0] - day);
+    while (lineX[lineX.length - 1] + day < W) lineX.push(lineX[lineX.length - 1] + day);
+  }
 
   // 2) aircraft rows: thin dark separator lines in the label column (x 4..45)
   const gcol = [];
@@ -746,8 +778,9 @@ function socGeometry(img) {
     if (area > 1500 && w > 50 && h > 18) boxes.push({ x: minx, y: miny, w, h });
   }
   boxes.sort((a, b) => a.y - b.y || a.x - b.x);
-  return { lineX, bands, boxes };
+  return { lineX, bands, boxes, pxPerHour, inferredLines: lines.length === 1 && lineX.length > 1 };
 }
+const SOC_CHART_LEFT = 154; // the chart starts right of the yellow/blue aircraft-name column
 
 // Flight bars (blue/orange/purple blobs) in the chart: saturated colour, opened 3x3, connected components.
 function socBars(img) {
@@ -789,9 +822,22 @@ function socBars(img) {
       }
     }
     const w = maxx - minx + 1, h = maxy - miny + 1;
-    if (w > 30 && h > 14 && h < 34) out.push({ x: minx, y: miny, w, h });
+    if (w > 17 && h > 14 && h < 34) out.push({ x: minx, y: miny, w, h }); // short sectors are drawn ~25 px wide ("PEN OD")
   }
   return out.sort((a, b) => a.y - b.y || a.x - b.x);
+}
+
+// What a flight bar says: { flight: "OD631" } for an arrival with its number, { origin: "SBW" } for an arrival whose
+// number is not printed (short bar "SBW OD"), { departure: true } for a bar from KUL, { other: true } for a purple
+// MTCE box, {} when it cannot be read.
+function socBarRead(text) {
+  const f = socArrivalFlight(text);
+  if (f) return { flight: f };
+  const c = text.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  if (/M[TI1]CE|^B\d{5}/.test(c)) return { other: true }; // a purple maintenance box, not a flight
+  if (/KULOD/.test(c)) return { departure: true };
+  const m = c.match(/([A-Z]{3})OD(?!\d)/);
+  return m ? { origin: m[1] } : {};
 }
 
 // "PEN OD 2103 KUL" read from a bar -> flight if it is an ARRIVAL into KUL (origin is not KUL), else null
@@ -804,7 +850,7 @@ function socArrivalFlight(text) {
 
 // KUL minutes-of-day (0..1439) for an x position, given the midnight lines
 function socXToMinutes(x, geo, assumedPxPerHour) {
-  const pxh = geo.lineX.length >= 2 ? (geo.lineX[1] - geo.lineX[0]) / 24 : assumedPxPerHour;
+  const pxh = geo.lineX.length >= 2 ? (geo.lineX[1] - geo.lineX[0]) / 24 : (geo.pxPerHour || assumedPxPerHour);
   return 480 + (x - geo.lineX[0]) / pxh * 60;
 }
 
@@ -845,7 +891,8 @@ async function socReadChart(img, ocrFn, assumedPxPerHour = 33.58) {
   const geo = socGeometry(img);
   const warn = [], socs = [];
   if (!geo.lineX.length) { warn.push("No UTC-midnight line (dark red vertical line) found in the picture, so times cannot be read. Include at least one in the screenshot."); return { socs, warn }; }
-  if (geo.lineX.length === 1) warn.push("Only one UTC-midnight line is visible, so the standard chart zoom was assumed. Include both red lines for exact times.");
+  if (geo.lineX.length === 1) warn.push(geo.pxPerHour ? "Only one UTC-midnight line is visible: the hour width was measured from the grid lines. Check the times against MCC." : "Only one UTC-midnight line is visible and the grid lines could not be measured, so the standard chart zoom was assumed. Include both red lines for exact times.");
+  if (geo.inferredLines) warn.push("Only one UTC-midnight line was seen; the other was placed 24 h away using the grid lines. Check the times against MCC.");
   if (!geo.boxes.length) { warn.push("No pink SOC boxes found in the picture."); return { socs, warn }; }
   const regs = [];
   for (const b of geo.bands) {
@@ -866,9 +913,11 @@ async function socReadChart(img, ocrFn, assumedPxPerHour = 33.58) {
     const reg = bi >= 0 ? regs[bi] : null;
     const txt = (await ocrFn(socPrep(img, bx.x + 1, bx.y + 1, bx.x + bx.w - 1, bx.y + bx.h - 1), SOC_BOX_CHARS)).toUpperCase();
     const where = `box at x=${bx.x}, y=${bx.y}`;
-    if (!/SOC/.test(txt.replace(/\s+/g, ""))) { warn.push(`Pink box not read as SOC, skipped (${where}; read as "${txt.replace(/\s+/g, " ").trim()}")`); continue; }
-    const sm = txt.match(/\(([A-Z]{3})\)/);
-    const station = sm ? sm[1] : null;
+    // Every pink box on the MCC chart is an SOC (Wilsent, 5 Dec 2026), so the box colour decides and the text is read
+    // only for the station. The text reader often misreads the word SOC itself (03C, S44, SHE...).
+    const sm = txt.match(/\(([A-Z0-9]{3})\)/);
+    let station = sm ? sm[1] : null;
+    if (station && station !== KUL && /^(K[UV0O][L1I]|K.L|KU.|.UL)$/.test(station)) station = KUL; // KUI, KOL... = KUL
     const start = socXToMinutes(bx.x, geo, assumedPxPerHour), end = socXToMinutes(bx.x + bx.w, geo, assumedPxPerHour);
     const edge = bx.x + bx.w >= img.width - 2 ? " (box touches the right edge of the picture: end time may be cut)" : "";
     if (!reg) { warn.push(`SOC found but the aircraft name could not be read (${where}, ${hm(start)}-${hm(end)}). Add it by hand.`); continue; }
@@ -882,22 +931,32 @@ async function socReadChart(img, ocrFn, assumedPxPerHour = 33.58) {
       const band = geo.bands[bi];
       const mine = allBars.filter(b => b.y + b.h / 2 >= band.y0 && b.y + b.h / 2 < band.y1 && !(b.x >= bx.x - 2 && Math.abs(b.y - bx.y) <= 3 && b.w === bx.w));
       const endOf = b => { let cur = b, moved = true; while (moved) { moved = false; for (const o of mine) if (o !== cur && Math.abs(o.y - cur.y) <= 3 && o.x >= cur.x + cur.w - 2 && o.x <= cur.x + cur.w + 8 && o.x + o.w > cur.x + cur.w) { cur = o; moved = true; break; } } return cur.x + cur.w; };
-      const withEnd = mine.map(b => ({ b, end: endOf(b) }));
+      // one entry per flight: touching blobs share the same end, keep the widest (the one carrying the text)
+      const byEnd = new Map();
+      for (const b of mine) { const e = endOf(b), k = byEnd.get(e); if (!k || b.w > k.b.w) byEnd.set(e, { b, end: e }); }
+      const withEnd = [...byEnd.values()];
       const inside = withEnd.filter(o => o.end >= bx.x - 5 && o.end <= bx.x + bx.w + 3).sort((p, q) => Math.abs(p.end - bx.x) - Math.abs(q.end - bx.x));
       const before = withEnd.filter(o => o.end <= bx.x + 25 && !inside.includes(o)).sort((p, q) => q.end - p.end);
+      // Only the nearest bar counts. When its flight number is not printed (a short bar shows just "SBW OD"), the SOC
+      // is written "AFTER SBW" and flagged; jumping back to an older bar gave a wrong flight (9M-LCK, 5 Dec 2026).
+      // A bar read as a departure from KUL is passed over; a bar that cannot be read at all stops the search.
       for (const o of inside.concat(before).slice(0, 8)) {
         const b = o.b;
         // Read each bar several ways (normal split, and black-text-only at three strengths for dark bars) and take the
-        // flight most of them agree on: one pass alone can misread a digit (613 -> 612).
-        const votes = new Map();
+        // answer most of them agree on: one pass alone can misread a digit (613 -> 612).
+        const fv = new Map(), ov = new Map(); let dep = 0;
         for (const dark of [false, 150, 135, 165]) {
           const t = await ocrFn(socPrep(img, b.x + 1, b.y + 1, b.x + b.w - 1, b.y + b.h - 1, dark), SOC_BOX_CHARS);
-          const f = socArrivalFlight(t);
-          if (f) votes.set(f, (votes.get(f) || 0) + 1);
+          const a = socBarRead(t);
+          if (a.flight) fv.set(a.flight, (fv.get(a.flight) || 0) + 1);
+          else if (a.origin) ov.set(a.origin, (ov.get(a.origin) || 0) + 1);
+          else if (a.departure || a.other) dep++;
         }
-        let f = null, top = 0;
-        for (const [k, n] of votes) if (n > top) { f = k; top = n; }
-        if (f) { after = f; break; }
+        const top = m => { let k = null, n = 0; for (const [kk, nn] of m) if (nn > n) { k = kk; n = nn; } return k; };
+        if (fv.size) { after = top(fv); break; }
+        if (ov.size) { const org = top(ov); after = org; warn.push(`${reg}: the flight before the SOC (from ${org}) has no number on the chart. Check which flight it is.`); break; }
+        if (dep) continue;
+        break;
       }
     }
     const day = Math.floor(r5(start) / 1440); // 0 = the chart's first day (the board day), 1 = next day
@@ -2019,7 +2078,7 @@ document.getElementById("socImgInput").addEventListener("change", async (e) => {
     const have = new Set(box.value.split(/\r?\n/).map(l => l.trim()));
     const fresh = lines.filter(l => !have.has(l));
     if (fresh.length) box.value = (box.value.trim() ? box.value.trim() + "\n" : "") + fresh.join("\n");
-    const away = fresh.filter(l => /\([A-Z]{3}\)/.test(l)).length;
+    const away = lines.filter(l => /\([A-Z]{3}\)/.test(l)).length; // all found, not only the new ones (it said 0 on a re-upload)
     st.textContent = `Found ${lines.length} SOC box(es) (${away} at other stations — kept in the list but ignored). Check the list below against MCC before building.` + (warns.length ? " Notes: " + warns.join(" | ") : "");
   } catch (err) {
     st.textContent = "Could not read the picture: " + err.message + ". You can still type the SOC list by hand.";
