@@ -192,15 +192,26 @@ function parseMovementPlan(text, baseDate) {
 
 /* ---------------- step 4, parse charter section ---------------- */
 
-/* Charter aircraft that need FGS say so on their header line in the movement plan:
-   "PK-LAJ/ID-A320/C12/Y144 UPDATED REQ FGS". Returns those regs, e.g. ["PK-LAJ"]. */
+/* Charter aircraft that need FGS say so in the movement plan, as "REQ FGS" or "FGS": on the aircraft's header line
+   ("PK-LAJ/ID-A320/C12/Y144 UPDATED REQ FGS"), or on a line of its own just under it, before its first flight
+   (a PDF can break the line there). Returns those regs, e.g. ["PK-LAJ"]. */
+const FGS_ONLY_LINE_RE = /^(?:(?:UPDATED|REQ)\s+)*FGS\.?$/;
 function charterFgsRegs(text) {
   const lines = String(text || "").split(/\r?\n/).map(l => l.trim());
   const start = findCharterStart(lines), out = [];
   if (start < 0) return out;
+  const add = reg => { if (reg && !out.includes(reg)) out.push(reg); };
+  let cur = null, beforeFirstFlight = false;
   for (const line of lines.slice(start)) {
+    if (!line) continue;
     const h = line.match(CHARTER_HEADER_RE);
-    if (h && /\bFGS\b/.test(line.slice(h[0].length)) && !out.includes(h.groups.reg)) out.push(h.groups.reg);
+    if (h) {
+      cur = h.groups.reg; beforeFirstFlight = true;
+      if (/\bFGS\b/.test(line.slice(h[0].length))) add(cur);
+      continue;
+    }
+    if (cur && beforeFirstFlight && FGS_ONLY_LINE_RE.test(line.toUpperCase())) { add(cur); continue; }
+    beforeFirstFlight = false;                                      // a flight line (or anything else) ends the header part
   }
   return out;
 }

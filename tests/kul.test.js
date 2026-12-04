@@ -392,7 +392,7 @@ test('FGS: a charter aircraft marked "REQ FGS" on its header line in the movemen
   const js = read('public/kul/kul-board.js');
   const fn = name => { const i = js.indexOf('function ' + name + '('); return js.slice(i, js.indexOf('\n}\n', i) + 3); };
   const ctx = vm.createContext({});
-  vm.runInContext(js.match(/const CHARTER_HEADER_RE = [^\n]*/)[0] + '\n' + fn('findCharterStart') + fn('charterFgsRegs') + '\nthis.charterFgsRegs = charterFgsRegs;', ctx);
+  vm.runInContext(js.match(/const CHARTER_HEADER_RE = [^\n]*/)[0] + '\n' + js.match(/const FGS_ONLY_LINE_RE = [^\n]*/)[0] + '\n' + fn('findCharterStart') + fn('charterFgsRegs') + '\nthis.charterFgsRegs = charterFgsRegs;', ctx);
   const plan = [
     'KULOCCOD26338 - 04 DEC 2026', '22.07 OD100 SIN KUL 0100 0200 9M-LNA 738 150 FGS MAYBE',
     'PK-LBS/ID-B738/C12/Y150 UPDATED', 'ID 7282 CGK 040300S KUL 040510S', 'ID 7283 KUL 040605S CGK 040820S', '',
@@ -406,5 +406,11 @@ test('FGS: a charter aircraft marked "REQ FGS" on its header line in the movemen
   assert.deepEqual(Array.from(ctx.charterFgsRegs('PK-LAJ/ID-A320/C12/Y144 UPDATED REQ FGS\nPK-LAJ/ID-A320 REQ FGS')), ['PK-LAJ'], 'listed once');
   assert.deepEqual(Array.from(ctx.charterFgsRegs('PK-LAJ/ID-A320/C12/Y144 UPDATED REQ FGSX')), [], 'whole word only');
   assert.deepEqual(Array.from(ctx.charterFgsRegs('')), []);
+  // "REQ FGS" or "FGS" on a line of its own under the aircraft line (PDF line break), before its first flight
+  const split = ['PK-LAJ/ID-A320/C12/Y144 UPDATED', 'REQ FGS', 'ID 7264 KNO 032300S KUL 040010S', '',
+    'PK-LJI/JT-739/Y215 UPDATED', 'FGS', 'JT 160 PKU 040550S KUL 040655S',
+    'PK-LBS/ID-B738/C12/Y150 UPDATED', 'ID 7282 CGK 040300S KUL 040510S', 'FGS',
+    'PK-SJC/IU-A320/Y180 UPDATED', 'IU 168 BTJ 040400S KUL 040540S'].join('\n');
+  assert.deepEqual(Array.from(ctx.charterFgsRegs(split)), ['PK-LAJ', 'PK-LJI'], 'an FGS line after a flight line does not count');
 });
 
