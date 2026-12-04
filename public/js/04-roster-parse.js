@@ -42,10 +42,18 @@ function rosterSnapshot(staff){ const o={}; staff.forEach(s=>{ o[s.id]={w:onDuty
 function snapshotToStaff(snap){ return Object.keys(snap||{}).map(id=>({ id, shortName:snap[id].n, schedVal:snap[id].v, avail:{ st:snap[id].w>0?'WORKING':'OFF', half:snap[id].w===0.5 } })); }
 
 let _rosterGen=0; // increment on each call; stale calls abort on completion
+function kulBoardDateFor(iso, shift){
+  if(shift!=='NIGHT') return iso;
+  const d=new Date(iso+'T00:00:00'); d.setDate(d.getDate()+1);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
 async function loadRoster(){
   const gen=++_rosterGen; // capture this call's generation
-  // the KUL board opens on the roster's date (same tab, so sessionStorage): change the date here, the board follows
-  try{ const d=document.getElementById('dp').value; if(d) sessionStorage.setItem('ops_date', d); }catch(_){}
+  // the KUL board follows the roster's shift (same tab, so sessionStorage; Wilsent, 5 Dec 2026): a night shift builds
+  // the NEXT day's movement board (4 Dec NIGHT -> the 5 Dec plan), a day shift uses its own day's board (5 Dec DAY ->
+  // 5 Dec, built the night before). So 5 Dec NIGHT opens the 6 Dec board: a fresh one.
+  try{ const d=document.getElementById('dp').value, sh=(document.getElementById('shift-sel')||{}).value;
+    if(d){ sessionStorage.setItem('ops_date', kulBoardDateFor(d, sh)); sessionStorage.setItem('ops_date_from', fmtDate(d)+' '+(sh||'')); } }catch(_){}
   const dateStr = fmtDate(document.getElementById('dp').value);
   const shift   = document.getElementById('shift-sel').value;
   setSt(`Fetching ${dateStr}...`);

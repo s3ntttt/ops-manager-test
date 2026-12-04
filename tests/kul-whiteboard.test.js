@@ -68,8 +68,14 @@ test('"not back to KUL": entries changed since the compared plan are red, aircra
 
 test('KUL board opens on the roster page\'s date (same tab): the roster writes it, the board reads it first', () => {
   const roster = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', '04-roster-parse.js'), 'utf8');
-  assert.match(roster, /async function loadRoster\(\)\{[\s\S]{0,300}sessionStorage\.setItem\('ops_date', d\)/);
+  assert.match(roster, /async function loadRoster\(\)\{[\s\S]{0,1200}sessionStorage\.setItem\('ops_date', kulBoardDateFor\(d, sh\)\)/);
+  const { loadApp } = require('./helpers');
+  const app = loadApp();
+  assert.equal(app.run("kulBoardDateFor('2026-12-04','NIGHT')"), '2026-12-05', '4 Dec night builds the 5 Dec board');
+  assert.equal(app.run("kulBoardDateFor('2026-12-05','DAY')"), '2026-12-05', '5 Dec day uses the 5 Dec board');
+  assert.equal(app.run("kulBoardDateFor('2026-12-05','NIGHT')"), '2026-12-06', '5 Dec night starts a fresh 6 Dec board');
+  assert.equal(app.run("kulBoardDateFor('2026-12-31','NIGHT')"), '2027-01-01');
   assert.match(js, /rosterDate = sessionStorage\.getItem\("ops_date"\)/);
   assert.match(js, /if \(\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(rosterDate\) && !el\.value\) \{\s*el\.value = rosterDate;/);
-  assert.match(js, /if \(v\) sessionStorage\.setItem\("ops_date", v\);/, 'a date picked on the board is kept too');
+  assert.match(js, /if \(v\) \{ sessionStorage\.setItem\("ops_date", v\);/, 'a date picked on the board is kept too');
 });

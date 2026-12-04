@@ -2243,7 +2243,7 @@ function applyMode() {
 }
 
 document.getElementById("baseDate").addEventListener("change", async () => {
-  try { const v = document.getElementById("baseDate").value; if (v) sessionStorage.setItem("ops_date", v); } catch (e) { /* ignore */ }
+  try { const v = document.getElementById("baseDate").value; if (v) { sessionStorage.setItem("ops_date", v); sessionStorage.removeItem("ops_date_from"); } } catch (e) { /* ignore */ }
   await restoreDay();
   await showSavedBoard(document.getElementById("baseDate").value, !isViewMode());
 });
@@ -2509,7 +2509,9 @@ document.getElementById("printBtn").addEventListener("click", () => window.print
   try { rosterDate = sessionStorage.getItem("ops_date") || ""; } catch (e) { /* ignore */ }
   if (/^\d{4}-\d{2}-\d{2}$/.test(rosterDate) && !el.value) {
     el.value = rosterDate;
-    if (isViewMode()) { if (!(await showSavedBoard(rosterDate, false))) document.getElementById("status").textContent = `No saved board for ${rosterDate} (the roster's date). Pick another date above.`; }
+    let from = ""; try { from = sessionStorage.getItem("ops_date_from") || ""; } catch (e) { /* ignore */ }
+    if (from) document.getElementById("status").textContent = `Roster ${from.trim()}: board for ${rosterDate}.`;
+    if (isViewMode()) { if (!(await showSavedBoard(rosterDate, false))) document.getElementById("status").textContent = `No saved board for ${rosterDate} (${from ? "roster " + from.trim() : "the roster's date"}). Pick another date above.`; }
     else el.dispatchEvent(new Event("change"));
     return;
   }
