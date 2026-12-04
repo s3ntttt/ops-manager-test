@@ -24,7 +24,8 @@
     <label for="prevPdfInput">Upload PDF</label>
     <input type="file" id="prevPdfInput" accept="application/pdf" />
     <label for="prevMovementText">Extracted text (review / fix spacing before parsing)</label>
-    <textarea id="prevMovementText" placeholder="Optional — yesterday's movement plan. Used only to fill in the ARR side of today's rows whose inbound flight isn't in today's file."></textarea>
+    <textarea id="prevMovementText" placeholder="Optional — yesterday's movement plan. Fills in the ARR side of today's rows whose inbound flight isn't in today's file. Tick the box below if this is yesterday's LAST revision and it came out after today's base."></textarea>
+    <label style="display:block;margin-top:8px"><input type="checkbox" id="prevIsNewer" /> This is yesterday's last revision and it came out <b>after</b> today's base plan: use its times and aircraft for flights that started yesterday, and add the ones it moved into today (only while box 3 is empty)</label>
     <p class="hint" id="prevPdfStatus">
       If a tail's departure has no matching arrival in today's file, and that tail landed on the date you pick (below) at 04:00 MYT
       or later, the arrival is filled in and marked with * . An arrival from the previous day, or before 04:00, is a night-stop and stays blank.

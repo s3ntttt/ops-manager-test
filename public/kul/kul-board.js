@@ -1249,6 +1249,84 @@ function applyPreviousDayCarryOver(rows, prevDayRows, boardDate) {
   return { carriedCount, leftBlankCount };
 }
 
+// Box 1 ticked as newer than today's base (Wilsent ticks it by hand: it is not always so). Today's base can be issued
+// before yesterday's last revision (5 Dec 2026: OD643 moved from 9M-LNZ 04.12 to 9M-LCW 05.12, OD642 retimed past
+// midnight, OD216 retimed). Each flight in yesterday's file that touches KUL and is dated yesterday or today:
+// - replaces today's copy of the same flight (number and sector) when time or aircraft differ. A flight yesterday's
+//   file moved into today replaces today's stale copy still dated yesterday;
+// - is added when today's file does not have it, it departs KUL (or was moved into today) and it is at KUL on the
+//   board date from 04:00 MYT. Plain arrivals from yesterday stay with the carry-over (*), as before.
+// Nothing else is moved between aircraft: rotations that no longer join up are left to the checks, for OCC to sort.
+function mergePrevDayLegs(todayLegs, prevLegs, baseDate) {
+  const yISO = dateISO(addDays(baseDate, -1)), tISO = dateISO(baseDate);
+  const out = todayLegs.slice();
+  const notes = { replaced: [], added: [], changed: [] };
+  const fmt = l => `${dateISO(l.depDate).slice(8)}.${dateISO(l.depDate).slice(5, 7)} ${l.flight} ${l.dep}-${l.arr} ${l.etd}-${l.eta} ${l.reg}`;
+  const touched = new Set();
+  for (const p of prevLegs) {
+    if (p.source !== "movement" || (p.dep !== KUL && p.arr !== KUL)) continue;
+    const pd = dateISO(p.depDate);
+    if (pd !== yISO && pd !== tISO) continue;
+    const same = l => l.flight === p.flight && l.dep === p.dep && l.arr === p.arr;
+    let i = -1;
+    if (pd === tISO && !prevLegs.some(q => q !== p && same(q) && dateISO(q.depDate) === yISO))
+      i = out.findIndex(l => same(l) && dateISO(l.depDate) === yISO);
+    if (i < 0) i = out.findIndex(l => same(l) && dateISO(l.depDate) === pd);
+    if (i >= 0) {
+      const t = out[i];
+      const swap = t.reg !== p.reg, rtm = t.etd !== p.etd || t.eta !== p.eta || dateISO(t.depDate) !== pd;
+      if (!swap && !rtm) continue;
+      out[i] = { ...p, prevDay: swap ? "SWAP" : "RTM" };
+      notes.replaced.push(`${fmt(t)}  became  ${fmt(p)}`); notes.changed.push(out[i]);
+      touched.add(t.reg); touched.add(p.reg);
+    } else {
+      // a plain arrival from yesterday is left to the carry-over (*); only departures, and flights moved into today, are added
+      if (p.dep !== KUL && pd !== tISO) continue;
+      const [hm, d] = p.dep === KUL ? utcToMyt(p.etd, p.depDate) : utcToMyt(p.eta, p.arrDate);
+      if (dateISO(d) !== tISO || parseInt(hm.slice(0, 2), 10) < 4) continue;
+      const leg = { ...p, prevDay: "ADDED" };
+      out.push(leg); notes.added.push(fmt(p)); notes.changed.push(leg); touched.add(p.reg);
+    }
+  }
+  // each aircraft keeps its place in the plan; a changed aircraft's flights are put back in time order
+  const firstPos = new Map(); out.forEach((l, k) => { if (!firstPos.has(l.reg)) firstPos.set(l.reg, k); });
+  const legs = out.map((l, k) => ({ l, k })).sort((a, b) =>
+    firstPos.get(a.l.reg) - firstPos.get(b.l.reg) ||
+    (touched.has(a.l.reg) ? legDtMs(a.l.depDate, a.l.etd) - legDtMs(b.l.depDate, b.l.etd) : 0) ||
+    a.k - b.k).map(x => x.l);
+  return { legs, notes };
+}
+
+// With box 1 ticked as newer: where yesterday's last revision leaves each aircraft, against today's first flight.
+// 9M-LNZ on 5 Dec 2026: yesterday's file ends at PER (OD191), today's base starts it from KUL (OD1900).
+function prevDayLocationBreaks(todayLegs, prevLegs) {
+  const out = [], at = l => legDtMs(l.depDate, l.etd);
+  for (const reg of new Set(todayLegs.map(l => l.reg))) {
+    const first = todayLegs.filter(l => l.reg === reg).reduce((a, b) => (at(b) < at(a) ? b : a));
+    const before = prevLegs.filter(l => l.reg === reg && at(l) < at(first));
+    if (!before.length) continue;
+    const last = before.reduce((a, b) => (at(b) > at(a) ? b : a));
+    if (last.arr !== first.dep) out.push(`CHECK ${reg}: location break — ${last.flight} in the previous day's last revision arrives ${last.arr} but ${first.flight} departs ${first.dep} — [${(last.rawLine || "").trim()}] then [${(first.rawLine || "").trim()}]`);
+  }
+  return out;
+}
+
+// REMARK and an orange bar on the rows changed by box 1: "RTM / SWAP / ADDED per 04 DEC rev".
+function markPrevDayRows(rows, changed, prevDate) {
+  const tag = `per ${String(prevDate.d).padStart(2, "0")} ${MON3[prevDate.m - 1].toUpperCase()} rev`;
+  let n = 0;
+  for (const leg of changed) {
+    const text = `${leg.prevDay} ${tag}`;
+    const hit = rows.filter(r => r.reg === leg.reg && ((leg.arr === KUL && r.arrFlt === leg.flight) || (leg.dep === KUL && r.depFlt === leg.flight)));
+    for (const r of hit) {
+      if (!(r.remark || "").includes(text)) { r.remark = r.remark ? `${r.remark} / ${text}` : text; n++; }
+      const why = `${leg.flight} taken from the previous day's last revision (box 1): ${leg.prevDay === "ADDED" ? "not in today's plan" : leg.prevDay === "SWAP" ? "aircraft changed" : "retimed"}`;
+      if (r.flags && !r.flags.includes(why)) r.flags.push(why);
+    }
+  }
+  return n;
+}
+
 /* ---------------- validation checklist ---------------- */
 
 function legTupleKey(l) { return [l.reg, l.flight, l.dep, l.arr, l.etd, l.eta].join("~"); }
@@ -1262,7 +1340,7 @@ function symmetricDiffCount(setA, setB) {
 }
 
 // Report items: { group: "check" | "todo" | "info", ok (checks only), text, detail: [lines shown when opened] }
-function runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, unmatchedBayRecords, renderedCells, contiguityWarnings, bayDataProvided, negativeFlights = [], eobNotes = null, revNotes = null, socNotes = null, orderNotes = null, displayRows = null, dateNote = null, fgsNotes = undefined) {
+function runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, unmatchedBayRecords, renderedCells, contiguityWarnings, bayDataProvided, negativeFlights = [], eobNotes = null, revNotes = null, socNotes = null, orderNotes = null, displayRows = null, dateNote = null, fgsNotes = undefined, prevMerge = null) {
   const report = [];
   let allOk = true;
   const check = (ok, label, detail) => { allOk = allOk && ok; report.push({ group: "check", ok, text: label, detail: detail || [] }); };
@@ -1358,6 +1436,9 @@ function runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, un
       (fgsNotes.fromPlan && fgsNotes.fromPlan.length ? ` (from the movement plan: ${fgsNotes.fromPlan.join(", ")})` : ""),
     fgsNotes.notOnBoard.length ? ["On the FGS list but not on this board: " + fgsNotes.notOnBoard.join(", ")] : []);
   if (fgsNotes === null || (fgsNotes && fgsNotes.listRead === false)) info("FGS: the roster's FGS list could not be read (log in on the OPS Manager), so no FGS from it");
+  if (prevMerge && prevMerge.skipped) info("Previous day's file (box 1) NOT used for changes: a revision of today is in box 3, and it should already hold them. Box 1 still fills missing arrivals (*).");
+  else if (prevMerge) info(`Previous day's last revision (box 1) used: ${prevMerge.replaced.length} flight(s) changed, ${prevMerge.added.length} added, ${prevMerge.rowsMarked || 0} row(s) marked in REMARK. Check the location breaks below with OCC.`,
+    prevMerge.replaced.concat(prevMerge.added.map(a => "added: " + a)));
   if (socNotes) info(`SOC: ${socNotes.attached} of ${socNotes.kulTotal} written in REMARK` + (socNotes.otherStation ? ` (${socNotes.otherStation} at other stations ignored)` : ""));
   if (eobNotes) info(`EOB: ${eobNotes.assigned} of ${eobNotes.kulDepartures} KUL departures named`);
   if (eobNotes && eobNotes.nicknames) {
@@ -1607,8 +1688,22 @@ function runPipeline() {
 
   const { legs, independentLegs, warnings } = parseMovementPlan(movementText, baseDate);
   const charterLegs = parseCharterSection(movementText, baseDate);
-  const allLegs = legs.concat(charterLegs);
-  const allIndependentLegs = independentLegs.concat(charterLegs);
+  let allLegs = legs.concat(charterLegs);
+  let allIndependentLegs = independentLegs.concat(charterLegs);
+  // box 1 ticked as newer than today's base: its changes to flights that started yesterday come first (see mergePrevDayLegs)
+  const prevForMerge = document.getElementById("prevMovementText").value;
+  let prevMerge = null;
+  if (document.getElementById("prevIsNewer").checked && prevForMerge.trim()) {
+    if (newRevText.trim()) prevMerge = { skipped: true };
+    else {
+      const pl = parseMovementPlan(prevForMerge, addDays(baseDate, -1)).legs;
+      const m = mergePrevDayLegs(allLegs, pl, baseDate);
+      allLegs = m.legs;
+      allIndependentLegs = mergePrevDayLegs(allIndependentLegs, pl, baseDate).legs; // same change, so "plan read twice" still compares like with like
+      prevMerge = m.notes;
+      warnings.push(...prevDayLocationBreaks(allLegs, pl));
+    }
+  }
   warnings.push(...checkSequenceAnomalies(allLegs));
   const revText = newRevText.trim() && baseText.trim() ? baseText : ""; // keep the base plan's order only when both plans are loaded
   let revNotes = null, baseRows = null, orderNotes = null, revDet = null, revSince = null;
@@ -1652,6 +1747,7 @@ function runPipeline() {
   if (fgsNotes) { fgsNotes.fromPlan = planFgs; fgsNotes.listRead = !!FGS_LIST; }
 
   computeRowFlags(rows, warnings, socNotes, eobNotes);
+  if (prevMerge && prevMerge.changed) prevMerge.rowsMarked = markPrevDayRows(rows, prevMerge.changed, addDays(baseDate, -1));
   const shown = displayRows || rows; // with a base revision, flights that were dropped stay as greyed CANCELLED rows
   const revRowsMarked = markRevisionChanges(shown, revDet, revSince);
   if (revNotes) { revNotes.since = revSince; revNotes.rowsMarked = revRowsMarked; }
@@ -1665,7 +1761,7 @@ function runPipeline() {
   const renderedCells = renderTable("boardBox", OUTPUT_COLUMNS, shown.map(rowToCells), "No board built yet.", rowClasses, arrivalBlueFlags, rowTitles, shown.map(r => r.revRed));
   renderTable("statusBox", ["REG", "STATUS"], statusRecords.map(r => [r.reg, r.status]), bayDataProvided ? "No status records yet." : "No bay allotment text provided yet.");
 
-  const { allOk, report } = runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, unmatchedBayRecords, renderedCells, warnings, bayDataProvided, findNegativeTurnarounds(allLegs), eobNotes, revNotes, socNotes, orderNotes, shown, dateNote, fgsNotes);
+  const { allOk, report } = runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, unmatchedBayRecords, renderedCells, warnings, bayDataProvided, findNegativeTurnarounds(allLegs), eobNotes, revNotes, socNotes, orderNotes, shown, dateNote, fgsNotes, prevMerge);
   renderReport(report, allOk);
   renderEobNickBox(eobNotes);
 
@@ -1885,6 +1981,7 @@ async function saveDay() {
   try {
     const o = {};
     for (const [id] of DAY_BOXES) o[id] = document.getElementById(id).value;
+    o._prevNewer = document.getElementById("prevIsNewer").checked;
     if (REV_STATE && REV_STATE.iso === iso) o._rev = { lastText: REV_STATE.lastText || null, lastLabel: REV_STATE.lastLabel || null, cmpText: REV_STATE.cmpText || null, cmpLabel: REV_STATE.cmpLabel || null };
     await HOST.saveInputs(iso, o);
   } catch (e) { /* nothing remembered, everything else still works */ }
@@ -1904,6 +2001,7 @@ async function restoreDay() {
       const box = document.getElementById(id);
       if (o[id] && o[id].trim() && !box.value.trim()) { box.value = o[id]; got.push(label); }
     }
+    if (typeof o._prevNewer === "boolean") document.getElementById("prevIsNewer").checked = o._prevNewer;
     memo.textContent = got.length ? `Saved for this date and put back into the empty boxes: ${got.join(", ")}.` : "";
   } catch (e) { memo.textContent = ""; }
 }

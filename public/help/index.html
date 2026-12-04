@@ -178,7 +178,10 @@
   <summary>KUL Board: build the daily movement and bay board</summary>
   <p>Builds the merged KUL board from the documents as they come in. Only box 2 is needed. The rest are optional.</p>
   <ol>
-    <li>Box <b>1</b>: previous day's movement plan (PDF). Fills arrivals for aircraft that landed late yesterday.</li>
+    <li>Box <b>1</b>: previous day's movement plan (PDF). Fills arrivals for aircraft that landed late yesterday.
+      If it is yesterday's <b>last</b> revision and it came out <b>after</b> today's base, tick the box under it: yesterday's
+      retimes and aircraft changes go onto today's board (REMARK "RTM / SWAP / ADDED per 04 DEC rev"), and aircraft whose
+      flights no longer join up get an orange bar. Check those with OCC. The tick is ignored once a revision of today is in box 3.</li>
     <li>Box <b>2</b>: today's movement plan (PDF). This is the base.</li>
     <li>Box <b>3</b>: a new revision when it comes (Rev A, B, C…). Put each new one in box 3 and build. What changed <b>since the revision you built before</b> turns <b>red</b> on the board: new flights, new times, a different aircraft or route. A removed flight turns its aircraft's REG red. Hover a row to see what changed. When Rev B comes after Rev A, only B's changes are red, not A's.</li>
     <li>Box <b>4</b>: EOB list (PDF). Fills the EOB for KUL departures. Each name is matched by <b>staff ID</b> and shows as on the roster: their nickname, else their roster name. Someone not on the roster keeps the PDF name and is <b>flagged</b>: a box above the Validation Report lists them. <span class="tag edit">EDIT</span> Type their nickname (a suggestion is filled in) and tap <b>Save nicknames and build again</b>. It is added to the roster's nicknames, so next time they are found.</li>

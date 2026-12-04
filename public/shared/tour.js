@@ -65,7 +65,7 @@
       title: "KUL Board",
       steps: [
         { title: "KUL Board tour", text: "Edit logins build the day's KUL movement and bay board here from the documents, as they come in (only box 2 is needed). View logins see the saved board and can download or print it." },
-        { sel: "#prevMovementText", box: ".card", edit: true, missing: KUL_EDIT_ONLY, title: "1 · Previous day's plan", text: "Optional. Fills in arrivals for aircraft that landed late yesterday." },
+        { sel: "#prevMovementText", box: ".card", edit: true, missing: KUL_EDIT_ONLY, title: "1 · Previous day's plan", text: "Optional. Fills in arrivals for aircraft that landed late yesterday. If it is yesterday's last revision and came out after today's base, tick the box under it to carry yesterday's retimes onto today's board." },
         { sel: "#revText", box: ".card", edit: true, missing: KUL_EDIT_ONLY, title: "2 · Today's movement plan", text: "The base. Upload the PDF, then check the extracted text: a PDF can come out with odd spacing. A charter aircraft whose line says REQ FGS gets FGS in REMARK." },
         { sel: "#movementText", box: ".card", edit: true, missing: KUL_EDIT_ONLY, title: "3 · New revision", text: "Each new revision (A, B, C…) goes here: build again. What changed since the revision you built before turns red on the board, so with Rev B only B's changes are red. Hover a row to see what changed." },
         { sel: "#eobText", box: ".card", edit: true, missing: KUL_EDIT_ONLY, title: "4 · EOB list", text: "Optional. Fills the EOB for KUL departures, matched by flight number. Names show as on the roster (nickname, else roster name), matched by staff ID. Anyone not on the roster is flagged, and a box above the Validation Report lets you type their nickname." },

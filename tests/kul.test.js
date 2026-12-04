@@ -373,7 +373,7 @@ test('FGS: Build reads the list every time, the report says how many were marked
   const js = read('public/kul/kul-board.js');
   assert.match(js, /const planFgs = charterFgsRegs\(movementText\);/);
   assert.match(js, /const fgsNotes = FGS_LIST \|\| planFgs\.length \? mergeFgsIntoBoard\(rows, \(FGS_LIST \|\| \[\]\)\.concat\(planFgs\.map/);
-  assert.match(js, /orderNotes, shown, dateNote, fgsNotes\);/);
+  assert.match(js, /orderNotes, shown, dateNote, fgsNotes(, prevMerge)?\);/);
   assert.match(js, /aircraft marked on \$\{fgsNotes\.marked\} row\(s\)/);
   assert.match(js, /from the movement plan: /);
   assert.match(js, /if \(fgsNotes === null \|\| \(fgsNotes && fgsNotes\.listRead === false\)\) info\("FGS: the roster's FGS list could not be read/);
