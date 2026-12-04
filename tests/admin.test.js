@@ -27,7 +27,7 @@ test.after(() => proc && proc.kill());
 
 test('admin pages: no login → 401, any other login (even edit) → 403, WILSENT → allowed', async () => {
   const [w, a, z] = [await login('aaa'), await login('bbb'), await login('ccc')];
-  for (const p of ['/api/admin/errors', '/api/admin/health']) {
+  for (const p of ['/api/admin/errors', '/api/admin/health', '/api/admin/status']) {
     assert.equal((await call('GET', p)).status, 401, p);
     assert.equal((await call('GET', p, a)).status, 403, p + ' view login');
     assert.equal((await call('GET', p, z)).status, 403, p + ' edit login');

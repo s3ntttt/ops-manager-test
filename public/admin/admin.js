@@ -43,25 +43,55 @@
       .then(function () { $("adRun").disabled = false; });
   }
 
+  // Errors are grouped by how much they matter (the server says: high, medium, low), then the same message from
+  // anyone is one line with a count. "Needs a look" is open; the other two stay folded (duplicate nicknames are
+  // often on purpose, Wilsent 5 Dec 2026).
+  var PRIO = [["high", "Needs a look", true], ["medium", "Worth knowing", false], ["low", "Usually on purpose (e.g. duplicate nicknames)", false]];
+  function uniq(a) { var o = []; a.forEach(function (x) { if (x && o.indexOf(x) < 0) o.push(x); }); return o; }
+  function occurrence(e) {
+    var item = el("div", "ad-occ"), top = el("div", "ad-err-top");
+    top.appendChild(el("span", null, when(e.last || e.at)));
+    top.appendChild(el("span", null, (e.user || "?") + (e.mode ? " (" + e.mode + ")" : "")));
+    top.appendChild(el("span", null, e.page || "?"));
+    top.appendChild(el("span", null, device(e.ua)));
+    if ((e.count || 1) > 1) top.appendChild(el("span", "ad-count", "×" + e.count));
+    item.appendChild(top);
+    var extra = [e.src ? e.src + (e.line ? ":" + e.line + (e.col ? ":" + e.col : "") : "") : "", e.stack || "", e.url ? "Page: " + e.url : "", e.ua ? "Browser: " + e.ua : "",
+      e.count > 1 ? "First seen: " + new Date(e.at).toLocaleString() : ""].filter(Boolean).join("\n");
+    if (extra) { var d = el("details", "ad-more"); d.appendChild(el("summary", null, "details")); d.appendChild(el("pre", null, extra)); item.appendChild(d); }
+    return item;
+  }
   function showErrors() {
     var f = $("adFilter").value, list = all.filter(function (e) { return !f || e.page === f; }), box = $("adErrors");
     box.textContent = "";
     $("adErrCount").textContent = "(" + list.length + ")";
     if (!list.length) { box.appendChild(el("p", "ad-muted", "No errors. 🎉")); return; }
-    list.forEach(function (e) {
-      var item = el("div", "ad-err"), top = el("div", "ad-err-top");
-      top.appendChild(el("span", "ad-kind", e.kind || "error"));
-      top.appendChild(el("span", null, when(e.last || e.at)));
-      top.appendChild(el("span", null, (e.user || "?") + (e.mode ? " (" + e.mode + ")" : "")));
-      top.appendChild(el("span", null, e.page || "?"));
-      top.appendChild(el("span", null, device(e.ua)));
-      if ((e.count || 1) > 1) top.appendChild(el("span", "ad-count", "×" + e.count));
-      item.appendChild(top);
-      item.appendChild(el("div", "ad-err-msg", e.msg));
-      var extra = [e.src ? e.src + (e.line ? ":" + e.line + (e.col ? ":" + e.col : "") : "") : "", e.stack || "", e.url ? "Page: " + e.url : "", e.ua ? "Browser: " + e.ua : "",
-        e.count > 1 ? "First seen: " + new Date(e.at).toLocaleString() : ""].filter(Boolean).join("\n");
-      if (extra) { var d = el("details", "ad-more"); d.appendChild(el("summary", null, "details")); d.appendChild(el("pre", null, extra)); item.appendChild(d); }
-      box.appendChild(item);
+    PRIO.forEach(function (p) {
+      var items = list.filter(function (e) { return (e.prio || "high") === p[0]; });
+      var groups = {}, order = [];
+      items.forEach(function (e) { var k = (e.kind || "error") + "|" + e.msg; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(e); });
+      var times = items.reduce(function (a, e) { return a + (e.count || 1); }, 0);
+      var sec = el("details", "ad-sec ad-sec-" + p[0]);
+      sec.open = p[2] && items.length > 0;
+      sec.appendChild(el("summary", null, p[1] + ": " + order.length + " message(s), " + times + " time(s)"));
+      if (!items.length) sec.appendChild(el("p", "ad-muted", "None."));
+      order.forEach(function (k) {
+        var g = groups[k], e0 = g[0], n = g.reduce(function (a, e) { return a + (e.count || 1); }, 0);
+        var last = g.reduce(function (m, e) { return Math.max(m, e.last || e.at || 0); }, 0);
+        var item = el("div", "ad-err"), top = el("div", "ad-err-top");
+        top.appendChild(el("span", "ad-kind", e0.kind || "error"));
+        top.appendChild(el("span", "ad-count", "×" + n));
+        top.appendChild(el("span", null, "last " + when(last)));
+        top.appendChild(el("span", null, uniq(g.map(function (e) { return e.user; })).join(", ")));
+        top.appendChild(el("span", null, uniq(g.map(function (e) { return device(e.ua); })).join(", ")));
+        item.appendChild(top);
+        item.appendChild(el("div", "ad-err-msg", e0.msg));
+        var d = el("details", "ad-more"); d.appendChild(el("summary", null, g.length + " report(s)"));
+        g.forEach(function (e) { d.appendChild(occurrence(e)); });
+        item.appendChild(d);
+        sec.appendChild(item);
+      });
+      box.appendChild(sec);
     });
   }
   function loadErrors() {
@@ -75,6 +105,8 @@
       Object.keys(pages).sort().forEach(function (p) { var o = el("option", null, p); o.value = p; sel.appendChild(o); });
       sel.value = pages[keep] ? keep : "";
       showErrors();
+      try { localStorage.setItem("ops_admin_seen", String(Date.now())); } catch (e) { /* the menu's red dot just stays */ }
+      if (window.opsMenuDot) window.opsMenuDot();
     }).catch(function (e) { if (e && e.gate) gate(e.gate); else $("adSource").textContent = "Could not load the errors: " + (e.message || e); });
   }
 

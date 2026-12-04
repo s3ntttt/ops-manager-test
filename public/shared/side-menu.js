@@ -94,7 +94,7 @@
       '<a class="side-item' + cur("board") + '" href="/board/" title="Put technician and certifier names on the movement board photo">PLOT BOARD</a>' +
       ((onHelp || onAdmin) ? '' : '<button class="side-item" onclick="opsMenuTour()" title="Show me the buttons on this page, one by one">▶ TOUR THIS PAGE</button>') +
       '<a class="side-item' + cur("help") + '" href="' + helpHref + '" title="How to use each part of the app">❓ HOW TO</a>' +
-      (admin || onAdmin ? '<a class="side-item' + cur("admin") + '" href="/admin/" title="Admin only: health checks and errors">🛠 SELF-CHECK</a>' : '') +
+      (admin || onAdmin ? '<a class="side-item' + cur("admin") + (dot.on ? ' has-dot' : '') + '" href="/admin/" id="sideSelfCheck" title="' + (dot.on ? dot.why : 'Admin only: health checks and errors') + '">🛠 SELF-CHECK</a>' : '') +
       (admin ? '<button class="side-item" onclick="opsMenuConfig()" title="Admin only: the roster sheet for each month">⚙ CONFIG</button>' : '') +
       '<button id="darkToggle" onclick="opsToggleDark()">🌙 DARK</button>' +
       '<div class="side-spacer"></div>' +
@@ -113,7 +113,31 @@
     paintDark(savedDark());
     showLogout();
   }
-  win.opsMenuRefresh = refresh;                // the roster page calls this after logging in / out
+  win.opsMenuRefresh = function () { refresh(); checkDot(); }; // the roster page calls this after logging in / out
+
+  /* ---- red dot for the admin: a failed Self-check, or an error needing a look that came in after the Self-check
+          page was last opened. The server answers from a health run at most 15 min old; asked once per 5 min. ---- */
+  var dot = { on: false, why: "" }, dotData = null;
+  function applyDot() {
+    var seen = 0;
+    try { seen = Number(win.localStorage.getItem("ops_admin_seen")) || 0; } catch (e) { /* ignore */ }
+    var d = dotData, why = [];
+    if (d && d.fails && d.fails.length) why.push("Failing: " + d.fails.join(", "));
+    if (d && d.highLast > seen) why.push("New errors to look at");
+    dot = { on: !!why.length && isAdminLogin(), why: why.join(". ") };
+    var b = doc.getElementById("menuBtn"); if (b && b.classList) b.classList.toggle("has-dot", dot.on);
+    var s = doc.getElementById("sideSelfCheck"); if (s && s.classList) { s.classList.toggle("has-dot", dot.on); s.title = dot.on ? dot.why : "Admin only: health checks and errors"; }
+  }
+  win.opsMenuDot = applyDot;
+  function checkDot() {
+    if (!isAdminLogin() || !win.fetch) { dotData = null; applyDot(); return; }
+    try { var c = JSON.parse(win.sessionStorage.getItem("ops_admin_status") || "null"); if (c && Date.now() - c.t < 5 * 60000) { dotData = c.d; applyDot(); return; } } catch (e) { /* ask again */ }
+    var tok = ""; try { tok = win.sessionStorage.getItem("ops_token") || ""; } catch (e) { /* ignore */ }
+    win.fetch("/api/admin/status", { headers: { "Authorization": "Bearer " + tok } })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { if (!d) return; dotData = d; try { win.sessionStorage.setItem("ops_admin_status", JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* ignore */ } applyDot(); })
+      .catch(function () { /* no dot */ });
+  }
 
   /* ---- build the button + drawer ---- */
   function build() {
@@ -135,6 +159,7 @@
     showLogout();
   }
   build();
+  checkDot();
 
   // tapping an item closes the menu (Esc too)
   doc.addEventListener("click", function (e) {
