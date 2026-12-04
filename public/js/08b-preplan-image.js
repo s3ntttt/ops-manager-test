@@ -17,9 +17,10 @@ function _loadHtml2Canvas(){
 // The message that goes with the picture in the WhatsApp group.
 function prePlanMessage(){
   const night=(document.getElementById('shift-sel')?.value||'DAY').toUpperCase()==='NIGHT';
-  return night
-    ? 'PREPLAN FOR TONIGHT\n\nNAME IN BLUE TO REPORT IN 1800 - 0600. TQ'
-    : 'PREPLAN FOR TOMORROW\n\nNAME IN BLUE TO REPORT IN 0600-1800. TQ';
+  const iso=document.getElementById('dp')?.value;
+  const start=shiftStartHour(night?'NIGHT':'DAY',iso), end=(start+12)%24;   // 0600-1800 up to 3 Dec 2026, 0700-1900 from 4 Dec
+  const hh=h=>String(h).padStart(2,'0')+'00';
+  return (night?'PREPLAN FOR TONIGHT':'PREPLAN FOR TOMORROW')+`\n\nNAME IN BLUE TO REPORT IN ${hh(start)} - ${hh(end)}. TQ`;
 }
 
 function _buildPrePlanNode(){

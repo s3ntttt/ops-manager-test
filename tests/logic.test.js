@@ -182,3 +182,12 @@ test('staff card shows the staff ID next to designation and aircraft type', () =
   const html = app.ctx.cardHTML(st, 'LO');
   assert.match(html, /title="Staff ID">12345</);
 });
+
+test('prePlanMessage: report times follow the shift start (no slip shift from 4 Dec 2026)', () => {
+  const msg = (date, shift) => { app.els.dp.value = date; app.els['shift-sel'].value = shift; return app.run('prePlanMessage()'); };
+  const oldDp = app.els.dp.value, oldSh = app.els['shift-sel'].value;
+  assert.match(msg('2026-12-03', 'DAY'), /0600 - 1800/);
+  assert.match(msg('2026-12-04', 'DAY'), /0700 - 1900/);
+  assert.match(msg('2026-12-04', 'NIGHT'), /1900 - 0700/);
+  app.els.dp.value = oldDp; app.els['shift-sel'].value = oldSh;
+});
