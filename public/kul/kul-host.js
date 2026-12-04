@@ -36,6 +36,7 @@
 
   /* ---- a small bar at the top of the page for login / save problems ---- */
   function banner(msg, bad) {
+    if (bad && window.opsReportError) window.opsReportError(msg, "banner");   // also to the admin's Self-check page
     try {
       var el = document.getElementById("kulHostBar");
       if (!el) {

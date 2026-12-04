@@ -32,6 +32,7 @@
   var NAME = live && claims.name ? String(claims.name) : "";
 
   function banner(msg, bad) {
+    if (bad && window.opsReportError) window.opsReportError(msg, "banner");   // also to the admin's Self-check page
     try {
       var el = document.getElementById("boardHostBar");
       if (!el) {

@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<script src="/shared/errlog.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Self-check: OPS Manager</title>
+<link rel="stylesheet" href="/admin/admin.css" />
+<link rel="stylesheet" href="/shared/side-menu.css" />
+</head>
+<body>
+<header>
+  <div class="ad-title"><span id="menuSlot"></span><h1>Self-check</h1></div>
+  <p class="ad-intro">Only for the admin. Health checks of the parts that usually break, and every error caught in people's browsers.</p>
+</header>
+<main>
+  <p id="adGate" class="ad-gate" hidden></p>
+  <section id="adBody" hidden>
+    <div class="ad-card">
+      <div class="ad-head"><h2>Health checks</h2><span id="adCheckedAt" class="ad-muted"></span><button id="adRun" class="ad-btn ad-primary" type="button">Run checks</button></div>
+      <div id="adChecks" class="ad-checks"><p class="ad-muted">Running…</p></div>
+    </div>
+    <div class="ad-card">
+      <div class="ad-head"><h2>Errors <span id="adErrCount" class="ad-muted"></span></h2>
+        <select id="adFilter" aria-label="Which errors"><option value="">All pages</option></select>
+        <button id="adRefresh" class="ad-btn" type="button">Refresh</button>
+        <button id="adClear" class="ad-btn ad-danger" type="button">Clear all</button></div>
+      <p id="adSource" class="ad-muted"></p>
+      <div id="adErrors" class="ad-errors"></div>
+    </div>
+  </section>
+</main>
+<script src="/shared/side-menu.js"></script>
+<script src="/admin/admin.js"></script>
+</body>
+</html>

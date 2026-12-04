@@ -8,7 +8,16 @@
   "use strict";
   var doc = document, win = window;
   var path = (win.location && win.location.pathname) || "/";
-  var onKul = /^\/kul(\/|$)/.test(path), onBoard = /^\/board(\/|$)/.test(path), onHelp = /^\/help(\/|$)/.test(path);
+  var onKul = /^\/kul(\/|$)/.test(path), onBoard = /^\/board(\/|$)/.test(path), onHelp = /^\/help(\/|$)/.test(path), onAdmin = /^\/admin(\/|$)/.test(path);
+  // SELF-CHECK is listed only for the admin (the login token says admin: true). The server checks it again for every request.
+  function isAdminLogin() {
+    try {
+      var t = win.sessionStorage.getItem("ops_token"), p = t && t.split(".")[1];
+      if (!p) return false;
+      var json = decodeURIComponent(escape(win.atob(p.replace(/-/g, "+").replace(/_/g, "/"))));
+      return JSON.parse(json).admin === true;
+    } catch (e) { return false; }
+  }
   var DARK_KEY = "opsDark";
 
   /* ---- dark / light (same saved choice on both pages) ---- */
@@ -58,8 +67,8 @@
   /* ---- build the button + drawer ---- */
   function build() {
     if (doc.getElementById("side-menu")) return;
-    var cur = function (page) { return (page === (onKul ? "kul" : onBoard ? "board" : onHelp ? "help" : "roster")) ? " side-cur" : ""; };
-    var helpHref = "/help/" + (onKul ? "#kul" : onBoard ? "#board" : onHelp ? "" : "#roster");
+    var cur = function (page) { return (page === (onKul ? "kul" : onBoard ? "board" : onHelp ? "help" : onAdmin ? "admin" : "roster")) ? " side-cur" : ""; };
+    var helpHref = "/help/" + (onKul ? "#kul" : onBoard ? "#board" : (onHelp || onAdmin) ? "" : "#roster");
     var slot = doc.getElementById("menuSlot");
     if (slot) {
       var btn = doc.createElement("button");
@@ -76,8 +85,9 @@
       '<a class="side-item' + cur("roster") + '" href="/">ROSTER</a>' +
       '<a class="side-item' + cur("kul") + '" href="/kul/" title="KUL daily movement and bay board (same login)">KUL BOARD</a>' +
       '<a class="side-item' + cur("board") + '" href="/board/" title="Put technician and certifier names on the movement board photo">PLOT BOARD</a>' +
-      (onHelp ? '' : '<button class="side-item" onclick="opsMenuTour()" title="Show me the buttons on this page, one by one">▶ TOUR THIS PAGE</button>') +
+      ((onHelp || onAdmin) ? '' : '<button class="side-item" onclick="opsMenuTour()" title="Show me the buttons on this page, one by one">▶ TOUR THIS PAGE</button>') +
       '<a class="side-item' + cur("help") + '" href="' + helpHref + '" title="How to use each part of the app">❓ HOW TO</a>' +
+      (isAdminLogin() || onAdmin ? '<a class="side-item' + cur("admin") + '" href="/admin/" title="Admin only: health checks and errors">🛠 SELF-CHECK</a>' : '') +
       '<button id="darkToggle" onclick="opsToggleDark()">🌙 DARK</button>' +
       '<button class="side-item" onclick="opsMenuConfig()">⚙ CONFIG</button>' +
       '<div class="side-spacer"></div>' +

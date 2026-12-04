@@ -274,7 +274,7 @@
     var p = (win.location && win.location.pathname) || "/";
     if (/^\/kul(\/|$)/.test(p)) return "kul";
     if (/^\/board(\/|$)/.test(p)) return "board";
-    if (/^\/help(\/|$)/.test(p)) return null;
+    if (/^\/(help|admin)(\/|$)/.test(p)) return null;
     var s = doc.getElementById("tab-summary");
     return s && s.classList.contains("active") ? "summary" : "roster";
   }

@@ -1,0 +1,33 @@
+/* Self-check page. Same palette as the Plot Board / How to; body.dark is set by the shared menu. */
+:root { --ad-bg:#f7f8fa; --ad-surf:#fff; --ad-b:#D1DCE8; --ad-txt:#0D1B2A; --ad-txt2:#2D4A6B; --ad-amber:#D97706; --ad-red:#DC2626; --ad-green:#15803D; }
+body.dark { --ad-bg:#0b1220; --ad-surf:#111a2b; --ad-b:#26364d; --ad-txt:#e6edf6; --ad-txt2:#9db3cf; }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--ad-bg); color:var(--ad-txt); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+header, main { max-width:1000px; margin:0 auto; padding:12px 16px 4px; }
+main { padding-bottom:40px; }
+.ad-title { display:flex; align-items:center; gap:12px; }
+.ad-title h1 { margin:0; font-size:20px; }
+.ad-intro, .ad-muted { color:var(--ad-txt2); font-size:13px; }
+.ad-gate { padding:14px; border:1px solid var(--ad-amber); border-radius:10px; background:var(--ad-surf); }
+.ad-card { background:var(--ad-surf); border:1px solid var(--ad-b); border-radius:10px; padding:12px; margin-bottom:14px; }
+.ad-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; }
+.ad-head h2 { margin:0; font-size:15px; flex:1 1 auto; }
+.ad-btn { padding:7px 12px; border-radius:8px; border:1px solid var(--ad-b); background:var(--ad-surf); color:var(--ad-txt); font:600 12px inherit; cursor:pointer; }
+.ad-primary { background:var(--ad-amber); border-color:var(--ad-amber); color:#fff; }
+.ad-danger { color:var(--ad-red); border-color:var(--ad-red); }
+select { padding:6px 8px; border-radius:8px; border:1px solid var(--ad-b); background:var(--ad-surf); color:var(--ad-txt); }
+.ad-check { display:grid; grid-template-columns:22px minmax(150px, 240px) 1fr; gap:8px; padding:7px 4px; border-top:1px solid var(--ad-b); align-items:start; }
+.ad-check:first-child { border-top:none; }
+.ad-dot { width:12px; height:12px; border-radius:50%; margin-top:4px; }
+.ad-ok .ad-dot { background:var(--ad-green); } .ad-warn .ad-dot { background:var(--ad-amber); } .ad-fail .ad-dot { background:var(--ad-red); } .ad-info .ad-dot { background:var(--ad-txt2); }
+.ad-fail .ad-name { color:var(--ad-red); }
+.ad-name { font-weight:700; } .ad-detail { color:var(--ad-txt2); word-break:break-word; }
+.ad-err { border-top:1px solid var(--ad-b); padding:8px 4px; }
+.ad-err:first-child { border-top:none; }
+.ad-err-top { display:flex; flex-wrap:wrap; gap:6px 10px; font-size:12px; color:var(--ad-txt2); }
+.ad-err-msg { font-family:ui-monospace,Consolas,monospace; font-size:12.5px; margin:3px 0; word-break:break-word; color:var(--ad-txt); }
+.ad-kind { font-weight:700; text-transform:uppercase; font-size:10px; padding:1px 6px; border-radius:4px; background:var(--ad-b); color:var(--ad-txt); }
+.ad-count { font-weight:700; color:var(--ad-red); }
+details.ad-more summary { cursor:pointer; font-size:12px; color:var(--ad-txt2); }
+details.ad-more pre { white-space:pre-wrap; font-size:11.5px; margin:4px 0 0; color:var(--ad-txt2); }
+@media (max-width:640px) { .ad-check { grid-template-columns:18px 1fr; } .ad-detail { grid-column:2; } }

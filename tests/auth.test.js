@@ -32,10 +32,12 @@ test('each person logs in with their own passcode (case-insensitive)', async () 
   const r = await post({ code: 'abc123' });
   assert.equal(r.status, 200);
   const d = await r.json();
-  assert.deepEqual(d.user, { name: 'WILSENT', mode: 'edit' });
+  assert.deepEqual(d.user, { name: 'WILSENT', mode: 'edit', admin: true }, 'WILSENT is the admin (ADMIN_USERS default)');
   assert.equal(jwt.verify(d.token, SECRET).name, 'WILSENT');
+  assert.equal(jwt.verify(d.token, SECRET).admin, true);
   const v = await (await post({ code: 'XYZ789' })).json();
-  assert.deepEqual(v.user, { name: 'AMIR', mode: 'view' });
+  assert.deepEqual(v.user, { name: 'AMIR', mode: 'view' }, 'nobody else is admin');
+  assert.equal(jwt.verify(v.token, SECRET).admin, undefined);
 });
 
 test('legacy ACCESS_CODE still works as a shared TEAM login', async () => {

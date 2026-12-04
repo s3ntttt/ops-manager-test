@@ -39,7 +39,8 @@ In the Firebase Console, open Realtime Database, then Rules. Replace everything 
       "boards": { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
       "index":  { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" }
     },
-    "boardPlot":   { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" }
+    "boardPlot":   { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
+    "opsAdmin":    { ".read": "auth.token.server == true", ".write": "auth.token.server == true" }
   }
 }
 ```
@@ -69,3 +70,11 @@ Paste the previous rules back (`{"rules": {".read": "auth != null", ".write": "a
 
 ## Optional
 Once everything works you can switch off Authentication, Sign-in method, Anonymous. The app no longer needs it.
+
+### Added 4 Dec 2026: the Self-check page (`/admin/`)
+The `opsAdmin` line in the rules above is new. Publish the full rules text again (it replaces everything).
+`opsAdmin/errors` holds the errors caught in people's browsers. Only the server may read or write it (`auth.token.server`,
+a claim only the server's own sign-in carries), so no login, not even an edit or admin one, can read it from a browser.
+The admin sees it through the server (`/api/admin/*`, checked against `ADMIN_USERS`, default WILSENT).
+Until this is published the errors are kept in the server's memory only, and the Self-check page says so.
+

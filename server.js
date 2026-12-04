@@ -13,6 +13,7 @@ const jwt        = require('jsonwebtoken');
 const path       = require('path');
 const crypto     = require('crypto');
 const { createFirebaseToken } = require('./lib/firebase-token');
+const admin = require('./lib/admin');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
@@ -90,7 +91,8 @@ function findUser(code) {
 }
 // Firebase sign-in token carrying the person's mode, so the database rules can allow writes for "edit" logins only.
 const fbTokenFor = user => createFirebaseToken('u_' + user.name, { mode: user.mode, name: user.name });
-const signFor = user => jwt.sign({ role: 'ops', name: user.name, mode: user.mode }, process.env.JWT_SECRET, { expiresIn: TOKEN_TTL });
+const signFor = user => jwt.sign({ role: 'ops', name: user.name, mode: user.mode, ...(admin.isAdmin(user.name) ? { admin: true } : {}) }, process.env.JWT_SECRET, { expiresIn: TOKEN_TTL });
+const publicUser = user => ({ name: user.name, mode: user.mode, ...(admin.isAdmin(user.name) ? { admin: true } : {}) });
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
 
@@ -115,7 +117,7 @@ app.post('/api/auth', authLimiter, (req, res) => {
     try {
       const old = jwt.verify(existingToken, process.env.JWT_SECRET);
       const user = { name: old.name || 'TEAM', mode: old.mode === 'view' ? 'view' : 'edit' };
-      return res.json({ token: signFor(user), firebaseConfig, firebaseToken: fbTokenFor(user), user });
+      return res.json({ token: signFor(user), firebaseConfig, firebaseToken: fbTokenFor(user), user: publicUser(user) });
     } catch {
       return res.status(401).json({ error: 'Session expired. Please log in again.' });
     }
@@ -132,7 +134,7 @@ app.post('/api/auth', authLimiter, (req, res) => {
 
   // Return the Firebase config so the browser can initialise the SDK
   // Safe: config is only handed out after the correct access code is provided
-  res.json({ token: signFor(user), firebaseConfig, firebaseToken: fbTokenFor(user), user: { name: user.name, mode: user.mode } });
+  res.json({ token: signFor(user), firebaseConfig, firebaseToken: fbTokenFor(user), user: publicUser(user) });
 });
 
 /**
@@ -166,6 +168,9 @@ app.get('/api/sheets', sheetsLimiter, requireAuth, async (req, res) => {
 app.get('/api/health', (req, res) => {
   res.json({ status: 'ok', time: new Date().toISOString() });
 });
+
+// Self-check for the admin (ADMIN_USERS): error reports from every page + health checks. See lib/admin.js.
+admin.mount(app, { requireAuth, users: USERS, watcherStatus: () => require('./lib/watcher').getStatus() });
 
 // Fallback, serve index.html for any unknown route (SPA behaviour)
 app.get('*', (req, res) => {
