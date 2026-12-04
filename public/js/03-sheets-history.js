@@ -10,7 +10,7 @@ function saveTowers(){
 let _fgsReady=false, _fgsUnset=false, _fgsSavedJson=null, _fgsRef=null;
 function fgsRowsClean(list){
   return (Array.isArray(list)?list:[]).filter(f=>f&&typeof f==='object')
-    .map(f=>({reg:String(f.reg||'').trim().toUpperCase(), remark:String(f.remark||'').trim()}))
+    .map(f=>({reg:cleanText(String(f.reg||'').trim().toUpperCase()), remark:cleanText(String(f.remark||'').trim())}))
     .filter(f=>f.reg||f.remark);
 }
 function fgsForGrid(list){ const c=fgsRowsClean(list); return c.length?c:[{reg:'',remark:''}]; }
@@ -84,7 +84,7 @@ async function loadSheetConfigs(){
   if(!fbReady) return;
   try{
     const snap=await fbDb.ref('settings/sheetConfigs').get();
-    if(snap.exists()){ S.sheetConfigs=snap.val()||{}; localStorage.setItem('ops_sheetConfigs',JSON.stringify(S.sheetConfigs)); }
+    if(snap.exists()){ S.sheetConfigs=cleanDeep(snap.val()||{}); localStorage.setItem('ops_sheetConfigs',JSON.stringify(S.sheetConfigs)); }
   }catch(e){ console.warn('loadSheetConfigs:',e); }
 }
 
@@ -141,7 +141,7 @@ async function loadTowers(){
   try {
     const snap=await fbDb.ref('settings/shifts/'+g+'/towers').get();
     if(snap.exists()){
-      const cloud=snap.val();
+      const cloud=cleanDeep(snap.val());
       if(Array.isArray(cloud)&&cloud.length){
         S.towers.permanent=cloud;
         localStorage.setItem('ops_towers_'+g,JSON.stringify(cloud));
@@ -191,7 +191,7 @@ async function loadExclusions(){
   if(!fbReady) return;
   try {
     const snap=await fbDb.ref('settings/exclusions').get();
-    if(snap.exists()){ const d=snap.val(); if(Array.isArray(d)) S.exclusions=d; }
+    if(snap.exists()){ const d=snap.val(); if(Array.isArray(d)) S.exclusions=d.map(cleanId); }
   } catch(e){ console.warn('Exclusions load error:',e); }
 }
 async function loadTrainees(){
@@ -200,7 +200,7 @@ async function loadTrainees(){
   try {
     const snap=await fbDb.ref('settings/shifts/'+g+'/trainees').get();
     if(snap.exists()){
-      const cloud=snap.val();
+      const cloud=cleanDeep(snap.val());
       if(Array.isArray(cloud)&&cloud.length){
         S.trainees.permanent=cloud;
         localStorage.setItem('ops_trainees_'+g,JSON.stringify(cloud));

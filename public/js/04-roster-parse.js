@@ -7,6 +7,8 @@ function buildStaff(rows, dateStr, shift, group){
   // Force ENG SPECIALIST TEAM members into IRR regardless of how the parser sectioned them
   const engIds = ENG_SPECIALISTS[group.toUpperCase()] || [];
   staff.forEach(s => { if(engIds.includes(s.id)) s.team = 'IRR'; });
+  // sheet text goes into the page as HTML: clean it here, once (see cleanText in 01-core-auth-sync.js)
+  staff.forEach(s => { Object.keys(s).forEach(k => { if(typeof s[k]==='string') s[k] = k==='id' ? cleanId(s[k]) : cleanText(s[k]); }); });
   return staff;
 }
 

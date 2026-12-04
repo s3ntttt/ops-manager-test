@@ -8,7 +8,7 @@ async function loadAdpExpiry(){
   if(!fbReady) return;
   try{
     const snap=await fbDb.ref('settings/adpExpiry').get();
-    if(snap.exists()) _adpExpiry=snap.val()||{};
+    if(snap.exists()) _adpExpiry=cleanDeep(snap.val()||{});
     else _adpExpiry={};
   }catch(e){ console.warn('adpExpiry load:',e); }
 }
@@ -20,7 +20,7 @@ async function loadWcAuth(){
   if(!fbReady) return;
   try{
     const snap=await fbDb.ref('settings/wcAuth').get();
-    _wcAuth=snap.exists()?snap.val()||{}:{};
+    _wcAuth=snap.exists()?cleanDeep(snap.val()||{}):{};
   }catch(e){ console.warn('wcAuth load:',e); }
 }
 function saveWcAuth(){

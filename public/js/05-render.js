@@ -175,7 +175,7 @@ async function loadNicknames(){
   try {
     const snap=await fbDb.ref('settings/nicknames').get();
     if(snap.exists()){
-      const cloud=snap.val()||{};
+      const cloud=cleanDeep(snap.val()||{});
       S.nicknames=Object.assign({}, S.nicknames, cloud);
       localStorage.setItem('ops_nicknames', JSON.stringify(S.nicknames));
       if(S.loaded) renderAll(); // only re-render if roster is already loaded
@@ -219,7 +219,7 @@ function editNickname(id, currentName, event){
   if(input.trim()===''){
     delete S.nicknames[id];
   } else {
-    S.nicknames[id]=input.trim().toUpperCase();
+    S.nicknames[id]=cleanText(input.trim().toUpperCase());
   }
   saveNicknames(id);
   renderAll();

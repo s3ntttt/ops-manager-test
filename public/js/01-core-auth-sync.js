@@ -23,6 +23,20 @@ let _adpWarnDays = 30; // ADP warning threshold in days (30 or 45), configurable
 
 // Who is logged in (set from the server's login/renewal response). mode "view" = can look, not change.
 let _user = { name: '', mode: 'edit' };
+
+// The roster page puts names, remarks and other text into the page as HTML. Text from the sheet or the database is
+// cleaned as it comes in, so a nickname or remark can never add code to the page (that code would run for everyone,
+// the admin included): < > " become the look-alikes ‹ › ”. Staff IDs, which go inside onclick="…", keep only
+// letters, digits, space and - _ . /
+const _HTML_SWAP={'<':'‹','>':'›','"':'”'};
+function cleanText(v){ return typeof v==='string' ? v.replace(/[<>"]/g,c=>_HTML_SWAP[c]) : v; }
+function cleanId(v){ return typeof v==='string' ? v.replace(/[^A-Za-z0-9 _.\/-]/g,'') : v; }
+function cleanDeep(v,depth=0){
+  if(typeof v==='string') return cleanText(v);
+  if(!v||typeof v!=='object'||depth>8) return v;
+  if(Array.isArray(v)) return v.map(x=>cleanDeep(x,depth+1));
+  const o={}; Object.keys(v).forEach(k=>{ o[cleanText(k)]=cleanDeep(v[k],depth+1); }); return o;
+}
 let _writesLocked = false;
 let _lastBlockedToast = 0;
 function isViewOnly(){ return _user.mode==='view'; }
@@ -459,10 +473,10 @@ async function loadLastDate(){
     const ss=document.getElementById('shift-sel');
     const sg=document.getElementById('shift-group-sel');
     let pref=null;
-    try{ const s1=await fbDb.ref('settings/userPrefs/'+userPrefKey()).get(); if(s1.exists()) pref=s1.val(); }catch(e){}
+    try{ const s1=await fbDb.ref('settings/userPrefs/'+userPrefKey()).get(); if(s1.exists()) pref=cleanDeep(s1.val()); }catch(e){}
     if(!pref || !pref.date){ try{ pref=JSON.parse(localStorage.getItem('ops_last_page_'+userPrefKey())||'null'); }catch(e){} }
     if(!pref || !pref.shiftGroup){                   // nothing saved for this person yet → group last used by anyone
-      try{ const snap=await fbDb.ref('settings/lastDate').get(); if(snap.exists()) pref={...(pref||{}), shiftGroup:(snap.val()||{}).shiftGroup||''}; }catch(e){}
+      try{ const snap=await fbDb.ref('settings/lastDate').get(); if(snap.exists()) pref={...(pref||{}), shiftGroup:cleanText((snap.val()||{}).shiftGroup||'')}; }catch(e){}
     }
     const start=pickStartPage(pref);
     if(dp) dp.value=start.date;
@@ -547,6 +561,7 @@ function flushPendingSave(){
 
 function sanitizeState(data){
   if(!data||typeof data!=='object') return data||{};
+  data=cleanDeep(data); // text saved by anyone is cleaned before it reaches the page (see cleanText)
 
   // Arrays that must always be arrays
   const mustBeArr = ['swaps','transfers','ssTechs'];

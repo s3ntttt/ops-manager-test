@@ -136,7 +136,7 @@ async function loadSnapList(){
   try{
     const snap=await fbDb.ref(`snapshots/${key}`).get();
     if(!snap.exists()){ el.innerHTML='<div style="color:var(--txt3);font-size:12px;padding:20px 0;text-align:center">No snapshots yet.</div>'; return; }
-    const sorted=Object.entries(snap.val()).sort((a,b)=>b[0]-a[0]);
+    const sorted=Object.entries(cleanDeep(snap.val())).filter(([ts])=>/^\d+$/.test(ts)).sort((a,b)=>b[0]-a[0]); // the key is a time; it goes into onclick
     el.innerHTML=sorted.map(([ts,d])=>{
       const dt=new Date(parseInt(ts));
       const tStr=dt.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
@@ -157,7 +157,7 @@ async function viewSnapshot(key,ts){
   try{
     const snap=await fbDb.ref(`snapshots/${key}/${ts}`).get();
     if(!snap.exists()) return;
-    const d=snap.val();
+    const d=cleanDeep(snap.val());
     const dt=new Date(parseInt(ts));
     const overList=Object.entries(d.overrides||{}).map(([id,v])=>`  ${id}: ${v}`).join('\n')||'  None';
     alert(`📸 Snapshot — ${dt.toLocaleString()}\n\nAvail: ${d.avail}/${d.total}\nOverrides:\n${overList}`);
@@ -308,7 +308,7 @@ async function loadActLogFromFb(){
   try{
     const snap=await fbDb.ref(`activityLog/${key}`).limitToLast(80).get();
     if(snap.exists()){
-      const entries=Object.values(snap.val()).sort((a,b)=>b.ts-a.ts);
+      const entries=Object.values(cleanDeep(snap.val())).sort((a,b)=>b.ts-a.ts);
       entries.forEach(e=>{ _actLog.push(e); });
       _actLog.sort((a,b)=>b.ts-a.ts);
       _renderActLog();
