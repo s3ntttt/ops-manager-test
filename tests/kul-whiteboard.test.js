@@ -53,3 +53,14 @@ test('SOC list in fleet order: 737-800, then 737-8, then A330 (by registration, 
   ], [{ reg: '9M-XAB', ac: 'M7G8', source: 'movement', arr: 'KUL', arrDate: D5, eta: '1000' }], D5)));
   assert.deepEqual(w.soc, ['LNV', 'LCM - SZB', 'LRJ', 'XAB', 'LRK', 'LFH', 'LFG']);
 });
+
+test('aircraft change shows on the arrival side (REG, IN, FROM, STA), the departure columns stay as they were', () => {
+  assert.match(js, /arr: \{ new: \[1, 2, 5, 7\], reg: \[0, 1, 2, 5\],/);
+  assert.match(js, /dep: \{ new: \[3, 4, 6, 8\], reg: \[0, 1, 2, 5\], time: \[6\], date: \[8\], route: \[3\] \}/);
+});
+
+test('"not back to KUL": entries changed since the compared plan are red, aircraft now back are named', () => {
+  assert.match(js, /wb\.awayRed = wb\.away\.filter\(t => !before\.includes\(t\)\);/);
+  assert.match(js, /wb\.backNow = before\.filter\(/);
+  assert.match(js, /if \(red && red\.includes\(t\)\) li\.className = "wb-red";/);
+});

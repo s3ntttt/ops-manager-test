@@ -1172,9 +1172,12 @@ function compareRevisionsDetailed(curLegs, prevLegs) {
 
 /* Red text: the cells of each board row that changed since the plan it is compared with. Column numbers are
    OUTPUT_COLUMNS: REG 0, ARR FLT 1, ARR FROM 2, DEP TO 3, DEP FLT 4, STA 5, STD 6, ARR DATE 7, DEP DATE 8. */
+// An aircraft change is shown on the ARRIVAL side, like the ops room whiteboard (Wilsent, 5 Dec 2026): the row is
+// held by its departure (TO, OUT, STD stay as they were), and REG, IN, FROM, STA turn red for the aircraft now
+// coming into it. A departure's own time or route change still shows on the departure side.
 const REV_CELLS = {
-  arr: { new: [1, 2, 5, 7], reg: [0, 1], time: [5], date: [7], route: [2] },
-  dep: { new: [3, 4, 6, 8], reg: [0, 4], time: [6], date: [8], route: [3] },
+  arr: { new: [1, 2, 5, 7], reg: [0, 1, 2, 5], time: [5], date: [7], route: [2] },
+  dep: { new: [3, 4, 6, 8], reg: [0, 1, 2, 5], time: [6], date: [8], route: [3] },
 };
 function markRevisionChanges(shownRows, det, sinceLabel) {
   let rowsMarked = 0;
@@ -1663,14 +1666,15 @@ function renderWhiteboard(wb) {
   if (!box) return;
   box.textContent = "";
   if (!wb) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "Build the board to see the lists."; box.appendChild(p); return; }
-  const col = (title, lines, empty, note) => {
+  const col = (title, lines, empty, note, red, after) => {
     const d = document.createElement("div"); d.className = "wb-col";
     const h = document.createElement("h3"); h.textContent = `${title} (${lines.length})`; d.appendChild(h);
     if (note) { const n = document.createElement("p"); n.className = "wb-note"; n.textContent = note; d.appendChild(n); }
     const ul = document.createElement("ul");
     if (!lines.length) { const li = document.createElement("li"); li.className = "wb-empty"; li.textContent = empty; ul.appendChild(li); }
-    for (const t of lines) { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); }
+    for (const t of lines) { const li = document.createElement("li"); li.textContent = t; if (red && red.includes(t)) li.className = "wb-red"; ul.appendChild(li); }
     d.appendChild(ul);
+    if (after) { const n = document.createElement("p"); n.className = "wb-note"; n.textContent = after; d.appendChild(n); }
     const b = document.createElement("button"); b.type = "button"; b.className = "btn-secondary"; b.textContent = "Copy";
     b.addEventListener("click", () => {
       const text = [`${title}`].concat(lines).join("\n");
@@ -1681,7 +1685,9 @@ function renderWhiteboard(wb) {
     return d;
   };
   box.appendChild(col(`SOC ${wb.date}`, wb.soc, "No SOC in the list (box 5).", "From the SOC list in box 5, in order 737-800, 737-8, A330. - STN = SOC away from KUL."));
-  box.appendChild(col("Not back to KUL (last flight)", wb.away, "Every aircraft ends the plan at KUL.", "Where each aircraft's last flight in the plan ends, in order 737-800, 737-8, A330."));
+  const since = wb.since ? ` Red: changed since ${wb.since}.` : "";
+  const back = wb.backNow && wb.backNow.length ? `Now back at KUL (were away${wb.since ? " in " + wb.since : ""}): ${wb.backNow.join(", ")}` : "";
+  box.appendChild(col("Not back to KUL (last flight)", wb.away, "Every aircraft ends the plan at KUL.", "Where each aircraft's last flight in the plan ends, in order 737-800, 737-8, A330." + since, wb.awayRed, back));
 }
 
 function renderSummary(summary) {
@@ -1831,7 +1837,7 @@ function runPipeline() {
   }
   warnings.push(...checkSequenceAnomalies(allLegs));
   const revText = newRevText.trim() && baseText.trim() ? baseText : ""; // keep the base plan's order only when both plans are loaded
-  let revNotes = null, baseRows = null, orderNotes = null, revDet = null, revSince = null;
+  let revNotes = null, baseRows = null, orderNotes = null, revDet = null, revSince = null, comparedLegs = null;
   if (revText.trim() && document.getElementById("keepBaseOrder").checked) {
     const pr = parseMovementPlan(revText, baseDate);
     baseRows = sortBoard(buildKulRows(pr.legs.concat(parseCharterSection(revText, baseDate))));
@@ -1840,6 +1846,7 @@ function runPipeline() {
     new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
   if (cmp) {                                                       // what changed since the plan built before this one
     const pc = parseMovementPlan(cmp.text, baseDate);
+    comparedLegs = pc.legs;
     revDet = compareRevisionsDetailed(allLegs, pc.legs.concat(parseCharterSection(cmp.text, baseDate)));
     revNotes = revDet.notes; revSince = cmp.label;
   }
@@ -1894,6 +1901,12 @@ function runPipeline() {
   const summary = computeSummary(rows);
   renderSummary(summary);
   const wb = whiteboardLists(socText.trim() ? parseSocList(socText) : [], allLegs, baseDate);
+  if (comparedLegs) { // red: where an aircraft now ends differently from the plan it is compared with
+    const before = whiteboardLists([], comparedLegs, baseDate).away, regOf = t => t.split(" - ")[0];
+    wb.awayRed = wb.away.filter(t => !before.includes(t));
+    wb.backNow = before.filter(t => !wb.away.some(n => regOf(n) === regOf(t))).map(regOf);
+    wb.since = revSince;
+  }
   renderWhiteboard(wb);
 
   const planDate = document.getElementById("baseDate").value;

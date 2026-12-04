@@ -456,7 +456,7 @@ test('revision: only the changed cells turn red; a removed flight\'s greyed row 
     { reg: '9M-LNZ', arrFlt: 'OD900', arrDate: D4, depFlt: 'OD901', depDate: D4 },        // unchanged
   ];
   assert.equal(f.mark(rows, det, 'Rev A'), 4);
-  assert.deepEqual(J(rows.map(r => r.revRed)), [[0, 1], [6], [3, 4, 6, 8], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], null], 'a retime reddens the time only');
+  assert.deepEqual(J(rows.map(r => r.revRed)), [[0, 1, 2, 5], [6], [3, 4, 6, 8], [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], null], 'a retime reddens the time only');
   // a retime past midnight changes the date too: then the date is red as well
   const late = f.det([leg('OD101', 'KUL', 'PEN', '1700', '1745', '9M-LNA')], [leg('OD101', 'KUL', 'PEN', '1500', '1545', '9M-LNA')]);
   const r3 = [{ reg: '9M-LNA', depFlt: 'OD101', depDate: { y: 2026, m: 12, d: 5 } }];

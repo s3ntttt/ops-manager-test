@@ -183,3 +183,5 @@ td.rev-chg { color:#DC2626 !important; font-weight:700; }
 .wb-col li { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; font-weight: 600; padding: 2px 0; break-inside: avoid; }
 .wb-col li.wb-empty { font-weight: 400; color: var(--muted, #666); }
 .wb-note { font-size: 11px; color: var(--muted, #666); margin: 0; }
+.wb-col li.wb-red { color: #DC2626; }
+@media print { .wb-col li.wb-red { color: #DC2626 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
