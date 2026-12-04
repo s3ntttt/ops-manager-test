@@ -883,7 +883,7 @@ async function socReadChart(img, ocrFn, assumedPxPerHour = 33.58) {
 }
 
 /* FGS: aircraft on the roster's FGS list (one list kept across dates, settings/fgs) get "FGS" in REMARK on every one of
-   their rows. Regs may be typed as "9M-LNA", "9M LNA", "9MLNA" or just "LNA" (a 3-letter reg is taken as 9M-). */
+   their rows, with that row's FGS remark when there is one: "FGS (GPU)". Regs may be typed as "9M-LNA", "9M LNA", "9MLNA" or just "LNA" (a 3-letter reg is taken as 9M-). */
 function normFgsReg(s) {
   const t = String(s || "").toUpperCase().replace(/\s+/g, "");
   let m;
@@ -892,14 +892,27 @@ function normFgsReg(s) {
   return t;
 }
 function mergeFgsIntoBoard(rows, fgsList) {
-  const regs = [...new Set((fgsList || []).map(f => normFgsReg(f && typeof f === "object" ? f.reg : f)).filter(Boolean))];
-  const want = new Set(regs), onBoard = new Set();
+  // reg → the REMARK text: "FGS", or "FGS (GPU)" when the FGS list has a remark for it (two rows for one reg: both remarks)
+  const note = new Map();
+  for (const f of fgsList || []) {
+    const reg = normFgsReg(f && typeof f === "object" ? f.reg : f);
+    if (!reg) continue;
+    const rem = String((f && typeof f === "object" && f.remark) || "").trim().toUpperCase();
+    const list = note.get(reg) || [];
+    if (rem && !list.includes(rem)) list.push(rem);
+    note.set(reg, list);
+  }
+  const regs = [...note.keys()], onBoard = new Set();
   let marked = 0;
   for (const r of rows) {
-    if (r.cancelled || !want.has(r.reg)) continue;
+    if (r.cancelled || !note.has(r.reg)) continue;
     onBoard.add(r.reg);
-    if (/(^|\/ )FGS( \/|$)/.test(r.remark || "")) continue;   // already there (e.g. from the movement plan)
-    r.remark = r.remark ? `${r.remark} / FGS` : "FGS";
+    const rems = note.get(r.reg), text = rems.length ? `FGS (${rems.join(", ")})` : "FGS";
+    const parts = (r.remark || "").split(" / ").filter(Boolean);
+    const at = parts.findIndex(p => p === "FGS" || p.startsWith("FGS ("));
+    if (at >= 0) { if (parts[at] === text || !rems.length) continue; parts[at] = text; }   // already there: add the list's remark to it
+    else parts.push(text);
+    r.remark = parts.join(" / ");
     marked++;
   }
   return { listed: regs.length, marked, aircraft: onBoard.size, notOnBoard: regs.filter(g => !onBoard.has(g)) };

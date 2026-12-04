@@ -26,7 +26,7 @@ A web app for the Batik Air KUL Shift C ground operations team. It reads the dai
 
 **Access.** Each person has their own passcode (the `USER_CODES` variable) that is either `edit` or `view`. The activity log shows who made each change. Sessions use a JWT that lasts 12 hours and renews while the app is open. API keys stay on the server and never reach the browser.
 
-**FGS list.** The FGS table in the SUMMARY tab is one list for every date, shift and group (Firebase `settings/fgs`): an aircraft stays until someone removes it, and RESET does not clear it. The KUL board writes FGS in REMARK on every row of those aircraft (regs can be typed as `9M-LNA`, `9MLNA` or `LNA`). The first time, the FGS rows of the shift being opened become the list.
+**FGS list.** The FGS table in the SUMMARY tab is one list for every date, shift and group (Firebase `settings/fgs`): an aircraft stays until someone removes it, and RESET does not clear it. The KUL board writes FGS in REMARK on every row of those aircraft, with the list's remark if there is one, e.g. `FGS (GPU)` (regs can be typed as `9M-LNA`, `9MLNA` or `LNA`). The first time, the FGS rows of the shift being opened become the list.
 
 Other features: day and night shifts with groups A to D, an ENG Specialist team with its own badges, cross-shift backup detection, role conflict warnings, SOC / PDSC / FGS / OPS inputs, hidden staff, a debug panel for roster problems, and a reset per date and shift.
 

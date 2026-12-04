@@ -352,12 +352,18 @@ test('FGS: regs typed any common way are matched', () => {
     assert.equal(f.normFgsReg(inp), out, inp);
 });
 
-test('FGS: every row of an FGS aircraft gets FGS in REMARK (after any SOC), once; cancelled rows and others untouched', () => {
+test('FGS: every row of an FGS aircraft gets FGS (and the list\'s remark, e.g. GPU) in REMARK after any SOC, once; cancelled rows and others untouched', () => {
   const f = fgsFns();
   const rows = [{ reg: '9M-LNA', remark: '' }, { reg: '9M-LNA', remark: 'SOC 0840-1000' }, { reg: '9M-LNB', remark: '' },
     { reg: '9M-LNA', remark: 'CANCELLED', cancelled: true }, { reg: 'PK-LUK', remark: 'FGS' }];
   const n = f.mergeFgsIntoBoard(rows, [{ reg: 'lna', remark: '' }, { reg: '9M-LRG', remark: '' }, { reg: 'PK-LUK' }, { reg: '' }]);
   assert.deepEqual(rows.map(r => r.remark), ['FGS', 'SOC 0840-1000 / FGS', '', 'CANCELLED', 'FGS']);
+  // the FGS list's remark goes on the board with it
+  const r2 = [{ reg: '9M-LNA', remark: '' }, { reg: '9M-LNA', remark: 'SOC 0840-1000' }, { reg: 'PK-LUK', remark: 'FGS' }, { reg: '9M-LRQ', remark: '' }];
+  f.mergeFgsIntoBoard(r2, [{ reg: '9M-LNA', remark: 'gpu' }, { reg: 'PK-LUK', remark: 'GPU' }, { reg: 'LRQ', remark: 'gpu' }, { reg: '9M-LRQ', remark: 'till 10 dec' }]);
+  assert.deepEqual(r2.map(r => r.remark), ['FGS (GPU)', 'SOC 0840-1000 / FGS (GPU)', 'FGS (GPU)', 'FGS (GPU, TILL 10 DEC)']);
+  f.mergeFgsIntoBoard(r2, [{ reg: '9M-LNA', remark: 'gpu' }]);
+  assert.equal(r2[1].remark, 'SOC 0840-1000 / FGS (GPU)', 'not twice');
   assert.deepEqual(JSON.parse(JSON.stringify(n)), { listed: 3, marked: 2, aircraft: 2, notOnBoard: ['9M-LRG'] });
   f.mergeFgsIntoBoard(rows, [{ reg: '9M-LNA' }]);
   assert.equal(rows[1].remark, 'SOC 0840-1000 / FGS', 'building again does not add it twice');
