@@ -31,6 +31,12 @@ test('not back to KUL: the last flight of each aircraft decides; charters (PK-) 
     leg('9M-LNZ', 'OD191', 'KUL', 'PER', D4, '1605', D4, '2150'),
   ], D5)));
   assert.deepEqual(w.away, ['LDP - PER', 'LCK - SZB', 'LNZ - PER']);
+  const f = JSON.parse(JSON.stringify(ctx.wb([], [
+    leg('9M-LFG', 'OD872', 'KUL', 'NRT', D5, '1610', D5, '2325'),
+    leg('9M-LRK', 'OD177', 'DPS', 'MEL', D5, '1345', D5, '1930'),
+    leg('9M-LDP', 'OD191', 'KUL', 'PER', D5, '1605', D5, '2150'),
+  ], D5)));
+  assert.deepEqual(f.away, ['LDP - PER', 'LRK - MEL', 'LFG - NRT'], 'fleet order: 737-800, 737-8, A330');
 });
 
 test('page: the lists are shown after the summary and kept with the saved board', () => {

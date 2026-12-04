@@ -1652,7 +1652,9 @@ function whiteboardLists(socRecords, legs, baseDate) {
     const p = last.get(l.reg);
     if (!p || legDtMs(l.arrDate, l.eta) >= legDtMs(p.arrDate, p.eta)) last.set(l.reg, l);
   }
-  const away = order.map(reg => last.get(reg)).filter(l => l.arr !== KUL).map(l => `${shortReg(l.reg)} - ${l.arr}`);
+  const away = order.map((reg, i) => ({ l: last.get(reg), i })).filter(x => x.l.arr !== KUL)
+    .map(x => ({ ...x, k: fleetRank(x.l.reg, acByReg) })).sort((a, b) => a.k - b.k || a.i - b.i)
+    .map(x => `${shortReg(x.l.reg)} - ${x.l.arr}`);
   const date = `${String(baseDate.d).padStart(2, "0")}/${String(baseDate.m).padStart(2, "0")}`;
   return { date, soc: socSorted, away };
 }
@@ -1679,7 +1681,7 @@ function renderWhiteboard(wb) {
     return d;
   };
   box.appendChild(col(`SOC ${wb.date}`, wb.soc, "No SOC in the list (box 5).", "From the SOC list in box 5, in order 737-800, 737-8, A330. - STN = SOC away from KUL."));
-  box.appendChild(col("Not back to KUL (last flight)", wb.away, "Every aircraft ends the plan at KUL.", "Where each aircraft's last flight in the plan ends."));
+  box.appendChild(col("Not back to KUL (last flight)", wb.away, "Every aircraft ends the plan at KUL.", "Where each aircraft's last flight in the plan ends, in order 737-800, 737-8, A330."));
 }
 
 function renderSummary(summary) {
