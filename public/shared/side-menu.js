@@ -61,14 +61,49 @@
     m.setAttribute("aria-hidden", open ? "false" : "true");
     if (b) b.setAttribute("aria-expanded", open ? "true" : "false");
   }
-  win.toggleMenu = function () { var m = doc.getElementById("side-menu"); setMenu(!(m && m.classList.contains("open"))); };
+  win.toggleMenu = function () {
+    var m = doc.getElementById("side-menu"), open = !(m && m.classList.contains("open"));
+    if (open) refresh();                       // the login may have changed since the page loaded (logged in / out)
+    setMenu(open);
+  };
   win.closeMenu = function () { setMenu(false); };
+
+  /* ---- the menu's items: drawn when the page loads, and again whenever it opens or the login changes,
+          so the admin items (SELF-CHECK, CONFIG) appear right after logging in, without a refresh ---- */
+  function menuHtml() {
+    var cur = function (page) { return (page === (onKul ? "kul" : onBoard ? "board" : onHelp ? "help" : onAdmin ? "admin" : "roster")) ? " side-cur" : ""; };
+    var helpHref = "/help/" + (onKul ? "#kul" : onBoard ? "#board" : (onHelp || onAdmin) ? "" : "#roster");
+    var admin = isAdminLogin();
+    return '<div class="side-hd"><span>MENU</span><button class="side-x" onclick="closeMenu()" aria-label="Close menu">✕</button></div>' +
+      '<a class="side-item' + cur("roster") + '" href="/">ROSTER</a>' +
+      '<a class="side-item' + cur("kul") + '" href="/kul/" title="KUL daily movement and bay board (same login)">KUL BOARD</a>' +
+      '<a class="side-item' + cur("board") + '" href="/board/" title="Put technician and certifier names on the movement board photo">PLOT BOARD</a>' +
+      ((onHelp || onAdmin) ? '' : '<button class="side-item" onclick="opsMenuTour()" title="Show me the buttons on this page, one by one">▶ TOUR THIS PAGE</button>') +
+      '<a class="side-item' + cur("help") + '" href="' + helpHref + '" title="How to use each part of the app">❓ HOW TO</a>' +
+      (admin || onAdmin ? '<a class="side-item' + cur("admin") + '" href="/admin/" title="Admin only: health checks and errors">🛠 SELF-CHECK</a>' : '') +
+      (admin ? '<button class="side-item" onclick="opsMenuConfig()" title="Admin only: the roster sheet for each month">⚙ CONFIG</button>' : '') +
+      '<button id="darkToggle" onclick="opsToggleDark()">🌙 DARK</button>' +
+      '<div class="side-spacer"></div>' +
+      '<button id="logout-btn" class="side-item" style="display:none" onclick="opsLogout()" title="Log out">⎋ LOG OUT</button>';
+  }
+  // LOG OUT is shown whenever this tab has a session (on the roster page the app's own login code also keeps it up to date)
+  function showLogout() {
+    var lo = doc.getElementById("logout-btn"), has = false;
+    try { has = !!win.sessionStorage.getItem("ops_token"); } catch (e) { /* ignore */ }
+    if (lo) lo.style.display = has ? "block" : "none";
+  }
+  function refresh() {
+    var nav = doc.getElementById("side-menu");
+    if (!nav) return;
+    nav.innerHTML = menuHtml();
+    paintDark(savedDark());
+    showLogout();
+  }
+  win.opsMenuRefresh = refresh;                // the roster page calls this after logging in / out
 
   /* ---- build the button + drawer ---- */
   function build() {
     if (doc.getElementById("side-menu")) return;
-    var cur = function (page) { return (page === (onKul ? "kul" : onBoard ? "board" : onHelp ? "help" : onAdmin ? "admin" : "roster")) ? " side-cur" : ""; };
-    var helpHref = "/help/" + (onKul ? "#kul" : onBoard ? "#board" : (onHelp || onAdmin) ? "" : "#roster");
     var slot = doc.getElementById("menuSlot");
     if (slot) {
       var btn = doc.createElement("button");
@@ -80,24 +115,10 @@
     }
     var bg = doc.createElement("div"); bg.id = "side-bg"; bg.className = "np"; bg.setAttribute("onclick", "closeMenu()");
     var nav = doc.createElement("nav"); nav.id = "side-menu"; nav.className = "np"; nav.setAttribute("aria-label", "Menu"); nav.setAttribute("aria-hidden", "true");
-    nav.innerHTML =
-      '<div class="side-hd"><span>MENU</span><button class="side-x" onclick="closeMenu()" aria-label="Close menu">✕</button></div>' +
-      '<a class="side-item' + cur("roster") + '" href="/">ROSTER</a>' +
-      '<a class="side-item' + cur("kul") + '" href="/kul/" title="KUL daily movement and bay board (same login)">KUL BOARD</a>' +
-      '<a class="side-item' + cur("board") + '" href="/board/" title="Put technician and certifier names on the movement board photo">PLOT BOARD</a>' +
-      ((onHelp || onAdmin) ? '' : '<button class="side-item" onclick="opsMenuTour()" title="Show me the buttons on this page, one by one">▶ TOUR THIS PAGE</button>') +
-      '<a class="side-item' + cur("help") + '" href="' + helpHref + '" title="How to use each part of the app">❓ HOW TO</a>' +
-      (isAdminLogin() || onAdmin ? '<a class="side-item' + cur("admin") + '" href="/admin/" title="Admin only: health checks and errors">🛠 SELF-CHECK</a>' : '') +
-      (isAdminLogin() ? '<button class="side-item" onclick="opsMenuConfig()" title="Admin only: the roster sheet for each month">⚙ CONFIG</button>' : '') +
-      '<button id="darkToggle" onclick="opsToggleDark()">🌙 DARK</button>' +
-      '<div class="side-spacer"></div>' +
-      '<button id="logout-btn" class="side-item" style="display:none" onclick="opsLogout()" title="Log out">⎋ LOG OUT</button>';
+    nav.innerHTML = menuHtml();
     doc.body.appendChild(bg); doc.body.appendChild(nav);
     paintDark(savedDark());
-    // LOG OUT is shown as soon as this tab has a session (on the roster page the app's own login code keeps it up to date afterwards)
-    var lo = doc.getElementById("logout-btn"), has = false;
-    try { has = !!win.sessionStorage.getItem("ops_token"); } catch (e) { /* ignore */ }
-    if (lo && has) lo.style.display = "block";
+    showLogout();
   }
   build();
 

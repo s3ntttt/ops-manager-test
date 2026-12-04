@@ -53,6 +53,7 @@ function applyUser(u){
   document.body.classList.toggle('viewonly', isViewOnly());
   const chip=document.getElementById('user-chip');
   if(chip && _user.name){ chip.style.display='inline-block'; chip.textContent='👤 '+_user.name+(isViewOnly()?' · VIEW ONLY':''); chip.classList.toggle('vo',isViewOnly()); }
+  if(typeof window!=='undefined' && typeof window.opsMenuRefresh==='function') window.opsMenuRefresh(); // admin items (SELF-CHECK, CONFIG) for the new login
   const lo=document.getElementById('logout-btn'); if(lo) lo.style.display=_user.name?'block':'none';
   if(isViewOnly()) lockFirebaseWrites();
   if(typeof applyViewOnlyDom==='function') applyViewOnlyDom();

@@ -169,3 +169,25 @@ test('CONFIG: only the admin can open it in the app (menu, #config link and the 
   assert.match(err, /\$\{isAdminUser\(\)\?'<button class="btn btn-ghost" onclick="openSettings\(\)">⚙ OPEN CONFIG<\/button>':'[^']*ask the admin/);
 });
 
+
+test('menu: logging in AFTER the page loaded shows the admin items as soon as the menu opens (no refresh); logging out hides them', () => {
+  const js = read('public/shared/side-menu.js');
+  const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64').replace(/=+$/, '');
+  const byId = {}, store = {};
+  const mk = () => { const cls = new Set(), el = { style: {}, attrs: {}, classList: { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c), toggle() {} }, setAttribute(k, v) { el.attrs[k] = v; }, appendChild(c) { return c; } };
+    let h = ''; Object.defineProperty(el, 'innerHTML', { get: () => h, set: v => { h = v; for (const m of String(v).matchAll(/id="([^"]+)"/g)) byId[m[1]] = byId[m[1]] || { style: {} }; } }); return el; };
+  const body = mk(); body.appendChild = c => { if (c.id) byId[c.id] = c; return c; };
+  const document = { body, documentElement: mk(), createElement: mk, getElementById: id => byId[id] || null, addEventListener() {} };
+  const win = { document, location: { pathname: '/' }, localStorage: { getItem: () => null, setItem() {} }, atob: s => Buffer.from(s, 'base64').toString('binary'),
+    sessionStorage: { getItem: k => (k in store ? store[k] : null) } };
+  vm.runInContext(js, vm.createContext({ window: win, document, escape, decodeURIComponent, JSON }));
+  const menu = () => byId['side-menu'].innerHTML;
+  assert.doesNotMatch(menu(), /SELF-CHECK/, 'login screen: no admin items');
+  store.ops_token = 'h.' + b64({ name: 'WILSENT', admin: true }) + '.s';     // logs in on the same page
+  win.toggleMenu();
+  assert.match(menu(), /🛠 SELF-CHECK/); assert.match(menu(), /⚙ CONFIG/);
+  win.closeMenu(); delete store.ops_token;                                     // logs out
+  win.opsMenuRefresh();
+  assert.doesNotMatch(menu(), /SELF-CHECK|CONFIG/);
+  assert.match(read('public/js/01-core-auth-sync.js'), /window\.opsMenuRefresh==='function'\) window\.opsMenuRefresh\(\);/, 'the roster page redraws it after login');
+});
