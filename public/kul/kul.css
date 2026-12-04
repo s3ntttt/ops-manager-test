@@ -174,3 +174,12 @@ td.rev-chg { color:#DC2626 !important; font-weight:700; }
 .soc-pick button { display: block; margin: 4px 0; text-align: left; font-size: 12px; }
 .soc-pick button.soc-pick-short { opacity: .75; border-style: dashed; }
 .soc-pick-none, .soc-pick-opt { font-size: 12px; color: #555; margin: 2px 0; }
+
+/* whiteboard lists: two columns like the ops room board */
+.wb { display: flex; flex-wrap: wrap; gap: 24px; }
+.wb-col { min-width: 220px; }
+.wb-col h3 { margin: 0 0 4px; font-size: 14px; }
+.wb-col ul { list-style: none; padding: 0; margin: 6px 0 8px; columns: 2; column-gap: 24px; }
+.wb-col li { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; font-weight: 600; padding: 2px 0; break-inside: avoid; }
+.wb-col li.wb-empty { font-weight: 400; color: var(--muted, #666); }
+.wb-note { font-size: 11px; color: var(--muted, #666); margin: 0; }

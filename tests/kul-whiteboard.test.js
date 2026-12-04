@@ -1,0 +1,41 @@
+// Whiteboard lists on the KUL board page (5 Dec 2026): "SOC dd/mm" and the aircraft whose last flight ends away from KUL.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'kul', 'kul-board.js'), 'utf8');
+const fn = n => { const i = js.indexOf('function ' + n + '('); assert.ok(i >= 0, n); return js.slice(i, js.indexOf('\n}\n', i) + 3); };
+const ctx = vm.createContext({});
+vm.runInContext(['const KUL = "KUL";', fn('legDtMs'), 'function shortReg(reg) { return /^9M-/.test(reg) ? reg.slice(3) : reg; }', fn('whiteboardLists')].join('\n') + '\nthis.wb = whiteboardLists;', ctx);
+const D4 = { y: 2026, m: 12, d: 4 }, D5 = { y: 2026, m: 12, d: 5 }, D6 = { y: 2026, m: 12, d: 6 };
+const leg = (reg, flight, dep, arr, depDate, etd, arrDate, eta, source = 'movement') => ({ reg, flight, dep, arr, depDate, etd, arrDate, eta, source });
+
+test('SOC list: short reg, "- STN" when away from KUL, each aircraft once, dated by the board', () => {
+  const w = JSON.parse(JSON.stringify(ctx.wb([
+    { reg: '9M-LNV', station: 'KUL' }, { reg: '9M-LNC', station: 'PEN' }, { reg: '9M-LCM', station: 'SZB' }, { reg: '9M-LNV', station: 'KUL' },
+  ], [], D5)));
+  assert.equal(w.date, '05/12');
+  assert.deepEqual(w.soc, ['LNV', 'LNC - PEN', 'LCM - SZB']);
+});
+
+test('not back to KUL: the last flight of each aircraft decides; charters (PK-) are left out', () => {
+  const w = JSON.parse(JSON.stringify(ctx.wb([], [
+    leg('9M-LDP', 'OD806', 'SIN', 'KUL', D5, '1320', D5, '1420'),
+    leg('9M-LDP', 'OD191', 'KUL', 'PER', D5, '1605', D5, '2150'),       // ends in PER
+    leg('9M-LFJ', 'OD701', 'KUL', 'JED', D5, '0825', D5, '1820'),
+    leg('9M-LFJ', 'OD702', 'JED', 'KUL', D5, '2020', D6, '0600'),       // back at KUL
+    leg('9M-LCK', 'OD1133', 'SBW', 'SZB', D5, '1150', D5, '1355'),      // never at KUL
+    leg('PK-TBA', 'ID7283', 'KUL', 'CGK', D5, '0605', D5, '0820', 'charter'),
+    leg('9M-LNZ', 'OD191', 'KUL', 'PER', D4, '1605', D4, '2150'),
+  ], D5)));
+  assert.deepEqual(w.away, ['LDP - PER', 'LCK - SZB', 'LNZ - PER']);
+});
+
+test('page: the lists are shown after the summary and kept with the saved board', () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'kul', 'index.html'), 'utf8');
+  assert.match(html, /<div id="whiteboardBox" class="wb">/);
+  assert.match(js, /snap\.wb = wb;/);
+  assert.match(js, /renderWhiteboard\(snap\.wb \|\| null\);/);
+});

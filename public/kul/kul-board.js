@@ -1617,6 +1617,55 @@ function renderReport(report, allOk) {
   }
 }
 
+/* ---------------- whiteboard lists (like the ops room whiteboard, 5 Dec 2026) ----------------
+   "SOC 05/12": every aircraft with an SOC in the SOC list, short reg, "- STN" when the SOC is away from KUL.
+   "Not back to KUL": every aircraft in the plan whose last flight ends away from KUL, with where it ends.
+   Charters (PK-) are left out of the second list: their registrations are often TBA. */
+function shortReg(reg) { return /^9M-/.test(reg) ? reg.slice(3) : reg; }
+function whiteboardLists(socRecords, legs, baseDate) {
+  const soc = [], seen = new Set();
+  for (const r of socRecords || []) {
+    if (seen.has(r.reg)) continue;
+    seen.add(r.reg);
+    soc.push(shortReg(r.reg) + (r.station && r.station !== KUL ? " - " + r.station : ""));
+  }
+  const last = new Map(), order = [];
+  for (const l of legs || []) {
+    if (l.source !== "movement" || /^PK-/.test(l.reg)) continue;
+    if (!last.has(l.reg)) order.push(l.reg);
+    const p = last.get(l.reg);
+    if (!p || legDtMs(l.arrDate, l.eta) >= legDtMs(p.arrDate, p.eta)) last.set(l.reg, l);
+  }
+  const away = order.map(reg => last.get(reg)).filter(l => l.arr !== KUL).map(l => `${shortReg(l.reg)} - ${l.arr}`);
+  const date = `${String(baseDate.d).padStart(2, "0")}/${String(baseDate.m).padStart(2, "0")}`;
+  return { date, soc, away };
+}
+function renderWhiteboard(wb) {
+  const box = document.getElementById("whiteboardBox");
+  if (!box) return;
+  box.textContent = "";
+  if (!wb) { const p = document.createElement("p"); p.className = "empty"; p.textContent = "Build the board to see the lists."; box.appendChild(p); return; }
+  const col = (title, lines, empty, note) => {
+    const d = document.createElement("div"); d.className = "wb-col";
+    const h = document.createElement("h3"); h.textContent = `${title} (${lines.length})`; d.appendChild(h);
+    if (note) { const n = document.createElement("p"); n.className = "wb-note"; n.textContent = note; d.appendChild(n); }
+    const ul = document.createElement("ul");
+    if (!lines.length) { const li = document.createElement("li"); li.className = "wb-empty"; li.textContent = empty; ul.appendChild(li); }
+    for (const t of lines) { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); }
+    d.appendChild(ul);
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn-secondary"; b.textContent = "Copy";
+    b.addEventListener("click", () => {
+      const text = [`${title}`].concat(lines).join("\n");
+      const done = () => { b.textContent = "Copied"; setTimeout(() => { b.textContent = "Copy"; }, 1500); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => { b.textContent = "Copy failed"; }); else b.textContent = "Copy failed";
+    });
+    d.appendChild(b);
+    return d;
+  };
+  box.appendChild(col(`SOC ${wb.date}`, wb.soc, "No SOC in the list (box 5).", "From the SOC list in box 5. - STN = SOC away from KUL."));
+  box.appendChild(col("Not back to KUL (last flight)", wb.away, "Every aircraft ends the plan at KUL.", "Where each aircraft's last flight in the plan ends."));
+}
+
 function renderSummary(summary) {
   const box = document.getElementById("summaryBox");
   const s = summary;
@@ -1826,9 +1875,12 @@ function runPipeline() {
 
   const summary = computeSummary(rows);
   renderSummary(summary);
+  const wb = whiteboardLists(socText.trim() ? parseSocList(socText) : [], allLegs, baseDate);
+  renderWhiteboard(wb);
 
   const planDate = document.getElementById("baseDate").value;
   const snap = makeSnapshot(shown, rowClasses, rowTitles, arrivalBlueFlags, summary, report, allOk, statusRecords, planDate, rows.length);
+  snap.wb = wb; // the whiteboard lists, so view logins see them on the saved board
   adoptSnapshot(snap);
   saveDay();
   const statusNow = document.getElementById("status");
@@ -2089,6 +2141,7 @@ function showSnapshot(snap, note) {
   renderTable("statusBox", ["REG", "STATUS"], snap.status, "No status records yet.");
   renderReport(snap.report, snap.allOk);
   renderSummary(snap.summary);
+  renderWhiteboard(snap.wb || null);
   adoptSnapshot(snap);
   const when = snap.savedAt ? new Date(snap.savedAt).toLocaleString() : "";
   document.getElementById("status").textContent = `${note || "Saved board"} for ${snap.planDate}: ${snap.rowCount} row(s)${when ? ", saved " + when : ""}${snap.savedBy ? " by " + snap.savedBy : ""}.`;
