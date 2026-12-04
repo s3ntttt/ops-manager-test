@@ -64,3 +64,14 @@ test('phone Summary OPS rules match the inline layout strings in 05c-summary.js 
   assert.ok(!/html\.mode-phone table\[data-grid\]\{min-width:\s*5/.test(css), 'data-grid tables must not have a big min-width on phones');
   assert.ok(!/min-width:\s*5\d\d px/.test(block));
 });
+
+test('phones: no zoom-in when tapping a text box (iPhone zooms on text under 16px and stays zoomed, e.g. after logging in)', () => {
+  const fs = require('node:fs'), path = require('node:path');
+  const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+  const css = read('public/shared/side-menu.css');
+  assert.match(css, /@media \(pointer: coarse\) \{\s*input:not\(\[type=checkbox\]\)[^{]*select, textarea \{ font-size: 16px !important; \}/);
+  for (const p of ['public/index.html', 'public/kul/index.html', 'public/board/index.html', 'public/help/index.html', 'public/admin/index.html'])
+    assert.match(read(p), /href="\/shared\/side-menu\.css"/, p + ' loads the rule');
+  const login = read('public/index.html').match(/<input id="access-input"[^>]*>/)[0];
+  assert.match(login, /font-size:16px/, 'the passcode box itself is 16px');
+});

@@ -19,3 +19,11 @@
 .side-spacer{flex:1}
 #side-menu #logout-btn{border-top:1px solid var(--b,#D1DCE8);border-bottom:none;color:var(--red,#DC2626)}
 @media print{#side-menu,#side-bg,.menu-btn{display:none!important}}
+
+/* iPhone/iPad zoom in when you tap a text box whose text is smaller than 16px, and stay zoomed after (e.g. after
+   logging in). On touch screens every typing field is 16px, on every page that loads this file. !important beats the
+   small sizes written straight onto some fields. */
+@media (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=button]):not([type=submit]),
+  select, textarea { font-size: 16px !important; }
+}
