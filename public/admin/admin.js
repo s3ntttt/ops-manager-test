@@ -121,4 +121,58 @@
   });
   runChecks(); loadErrors();
   setInterval(loadErrors, 60000);
+
+  /* ---------- phone notifications: this device subscribes to web push through the service worker ---------- */
+  function post(path, body) {
+    return fetch(path, { method: "POST", headers: { "Authorization": "Bearer " + token(), "Content-Type": "application/json" }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ("HTTP " + r.status)); return j; }); });
+  }
+  function b64ToBytes(b64) {
+    var s = (b64 + "===".slice((b64.length + 3) % 4)).replace(/-/g, "+").replace(/_/g, "/"), raw = atob(s), out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  function pushSay(t) { $("adPushState").textContent = t; }
+  function pushButtons(on) { $("adPushOn").hidden = on; $("adPushTest").hidden = !on; $("adPushOff").hidden = !on; }
+  function pushSupport() {
+    var ios = /iPhone|iPad/.test(navigator.userAgent), standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      return ios && !standalone ? "On iPhone: Share → Add to Home Screen, open OPS Manager from that icon, then come back here (iOS 16.4 or newer)."
+                                : "This browser can't receive notifications.";
+    }
+    return "";
+  }
+  function pushReg() { return navigator.serviceWorker.register("/sw.js").then(function () { return navigator.serviceWorker.ready; }); }
+  function pushInit() {
+    var why = pushSupport();
+    if (why) { pushSay(why); $("adPushOn").hidden = true; return; }
+    pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+      pushButtons(!!sub);
+      if (sub) pushSay("On for this device. A notification comes when an error that needs a look comes in (the same message at most once an hour).");
+    }).catch(function () { /* leave the button */ });
+  }
+  $("adPushOn").addEventListener("click", function () {
+    pushSay("Asking for permission…");
+    Notification.requestPermission().then(function (perm) {
+      if (perm !== "granted") throw new Error("Notifications are blocked for this site. Allow them in the phone's settings, then try again.");
+      return Promise.all([pushReg(), api("GET", "/api/admin/push")]);
+    }).then(function (r) {
+      return r[0].pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(r[1].publicKey) });
+    }).then(function (sub) { return post("/api/admin/push/subscribe", { subscription: sub.toJSON() }); })
+      .then(function (i) { pushButtons(true); pushSay("On. " + i.devices + " device(s) get notifications. Tap \"Send a test\" to check."); })
+      .catch(function (e) { pushSay("Not turned on: " + (e.message || e)); });
+  });
+  $("adPushTest").addEventListener("click", function () {
+    post("/api/admin/push/test").then(function (r) { pushSay("Test sent to " + r.sent + " device(s)" + (r.removed ? ", " + r.removed + " old one(s) removed" : "") + ". It should arrive in a few seconds."); })
+      .catch(function (e) { pushSay("Test failed: " + e.message); });
+  });
+  $("adPushOff").addEventListener("click", function () {
+    pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
+      if (!sub) return null;
+      var ep = sub.endpoint;
+      return sub.unsubscribe().then(function () { return post("/api/admin/push/unsubscribe", { endpoint: ep }); });
+    }).then(function () { pushButtons(false); pushSay("Off for this device."); })
+      .catch(function (e) { pushSay("Could not turn off: " + e.message); });
+  });
+  pushInit();
 })();

@@ -28,3 +28,20 @@ self.addEventListener('fetch', e => {
       .catch(() => caches.match(req).then(hit => hit || (req.mode === 'navigate' ? caches.match('/') : undefined)))
   );
 });
+
+// Phone notifications (admin only, set up on the Self-check page): show what the server sent, open Self-check on tap.
+self.addEventListener('push', e => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (err) { d = { title: 'OPS Manager', body: e.data ? e.data.text() : '' }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'OPS Manager', {
+    body: d.body || '', icon: '/icons/icon-192.png', badge: '/icons/icon-192.png', tag: 'ops-admin', renotify: true, data: { url: d.url || '/admin/' },
+  }));
+});
+self.addEventListener('notificationclick', e => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/admin/';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
+    for (const c of list) if (new URL(c.url).pathname === url && 'focus' in c) return c.focus();
+    return self.clients.openWindow(url);
+  }));
+});
