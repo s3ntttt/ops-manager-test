@@ -509,3 +509,24 @@ test('revision: with "keep the base plan\'s order" ticked, the order always come
   assert.match(part, /if \(revText\.trim\(\) && document\.getElementById\("keepBaseOrder"\)\.checked\) \{\s*const pr = parseMovementPlan\(revText, baseDate\);\s*baseRows = sortBoard\(buildKulRows\(pr\.legs\.concat\(parseCharterSection\(revText, baseDate\)\)\)\);/);
   assert.doesNotMatch(part, /baseRows = [^;]*cmp/, 'the comparison plan never sets the order');
 });
+
+test('SOC follows the aircraft registration, not the flight: after a swap it stays on the same aircraft and the report says so', () => {
+  const js = read('public/kul/kul-board.js');
+  const fn = n => { const i = js.indexOf('function ' + n + '('); return js.slice(i, js.indexOf('\n}\n', i) + 3); };
+  const ctx = vm.createContext({});
+  vm.runInContext(['const KUL = "KUL";', fn('toUTCDate'), fn('socDayMin'), fn('socHm'), fn('parseSocList'), fn('mergeSocIntoBoard')].join('\n') + '\nthis.m = mergeSocIntoBoard; this.p = parseSocList;', ctx);
+  const D = { y: 2026, m: 12, d: 4 };
+  // charted on 9M-LNA after OD100; the revision moved OD100 onto 9M-LNB
+  const rows = [{ reg: '9M-LNB', arrFlt: 'OD100', sta: '1000', arrDate: D, depFlt: 'OD101', std: '1500', depDate: D, remark: '' },
+    { reg: '9M-LNA', arrFlt: 'OD300', sta: '1045', arrDate: D, depFlt: 'OD301', std: '1600', depDate: D, remark: '' }];
+  const n = ctx.m(rows, ctx.p('9M-LNA (KUL) SOC 1100-1300 after OD100'), D);
+  assert.equal(rows[0].remark, '', 'not on the new aircraft of the flight');
+  assert.equal(rows[1].remark, 'SOC 1100-1300', 'on the same aircraft');
+  assert.deepEqual(JSON.parse(JSON.stringify(n.fltMissing)), ['9M-LNA after OD100'], 'flagged in the report');
+  // no arrival of that aircraft fits: not written anywhere, flagged
+  const rows2 = [{ reg: '9M-LNB', arrFlt: 'OD100', sta: '1000', arrDate: D, depFlt: 'OD101', std: '1500', depDate: D, remark: '' },
+    { reg: '9M-LNA', arrFlt: 'OD300', sta: '1800', arrDate: D, depFlt: 'OD301', std: '1900', depDate: D, remark: '' }];
+  const n2 = ctx.m(rows2, ctx.p('9M-LNA (KUL) SOC 1100-1300 after OD100'), D);
+  assert.ok(rows2.every(r => r.remark === ''));
+  assert.equal(n2.notWritten.length, 1);
+});
