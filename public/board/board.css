@@ -82,9 +82,25 @@ main { padding:10px 16px 40px; }
   .bd-armed { margin-bottom:6px; }
   .bd-hint { display:none; }
 }
-/* bin: shown while a name is dragged; drop on it to delete */
-.bd-bin { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(28px + env(safe-area-inset-bottom)); z-index:500; padding:16px 26px; border-radius:32px;
-  background:#fff; border:2px dashed #DC2626; color:#DC2626; font-weight:700; font-size:15px; box-shadow:0 6px 20px rgba(0,0,0,.3); pointer-events:none; transition:transform .1s; }
-.bd-bin.hot { background:#DC2626; color:#fff; border-style:solid; transform:translateX(-50%) scale(1.12); }
-@media (max-width:800px) { .bd-stage-wrap > .bd-side { margin:0 -6px 6px; } }
+/* bin: a small round button in the bottom-right corner, shown while a name is dragged; drop on it to delete */
+.bd-bin { position:fixed; right:14px; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:500; width:52px; height:52px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center; font-size:24px; line-height:1; background:rgba(255,255,255,.92); border:2px dashed #DC2626;
+  box-shadow:0 3px 10px rgba(0,0,0,.3); pointer-events:none; transition:transform .1s; }
+.bd-bin[hidden] { display:none; }
+.bd-bin.hot { background:#DC2626; border-style:solid; transform:scale(1.25); }
+@media (max-width:800px) {
+  .bd-stage-wrap > .bd-side { margin:0 -6px 6px; padding:6px 8px; }
+  /* compact names strip (Wilsent, 5 Dec 2026): smaller ticks, note and chips, and the chips in two rows that scroll
+     sideways together, so there is half as far to swipe. Still a sideways swipe scrolls, a downward drag picks a name. */
+  .bd-toprow { margin-bottom:4px; }
+  .bd-arr { padding:4px 8px; font-size:13px; }
+  .bd-toprow .bd-btn { padding:5px 10px; font-size:12px; }
+  .bd-toggles { gap:10px; margin-bottom:4px; font-size:12px; }
+  .bd-armed { font-size:12px; padding:4px 8px; margin-bottom:4px; }
+  .bd-chips { gap:4px; padding-bottom:2px; }
+  .bd-group { display:grid; grid-template-rows:auto auto; grid-auto-flow:column; grid-auto-columns:max-content; align-items:center; margin:0 8px 0 0; gap:4px; }
+  .bd-group-h { grid-row:1 / span 2; font-size:10px; }
+  .bd-chip { padding:5px 9px; font-size:13px; margin:0; }
+  .bd-chip small { font-size:9px; }
+}
 @media print { .bd-bar, .bd-side, .bd-tools, header, .bd-note, .bd-bin { display:none !important; } }

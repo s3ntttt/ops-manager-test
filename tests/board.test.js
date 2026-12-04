@@ -178,7 +178,7 @@ test('plot board: a bin to drag a name onto (shown only while dragging, edit onl
   const fs2 = require('node:fs'), p2 = require('node:path');
   const js = fs2.readFileSync(p2.join(__dirname, '..', 'public', 'board', 'board.js'), 'utf8');
   const html = fs2.readFileSync(p2.join(__dirname, '..', 'public', 'board', 'index.html'), 'utf8');
-  assert.match(html, /<div id="bin" class="bd-bin" hidden>🗑 Drop here to delete<\/div>/);
+  assert.match(html, /<div id="bin" class="bd-bin" hidden title="Drop here to delete" aria-label="Drop here to delete">🗑<\/div>/);
   assert.match(js, /function binShow\(on\) \{ var b = \$\("bin"\); if \(!b\) return; b\.hidden = !\(on && isEdit\(\)\);/);
   // the three drags: a new name (not placed when dropped on the bin), a name moved by its own drag, a selected name moved by trackpad drag
   assert.match(js, /var binned = overBin\(ev\.clientX, ev\.clientY\); binShow\(false\); if \(binned\) return;/);
