@@ -150,9 +150,19 @@ test('board phone use: undo, pinch/pan zoom, name floats above the finger, bigge
   assert.equal((js.match(/\bsnap\(\);/g) || []).length >= 4, true);           // add, delete, arrival toggle, clear all
   assert.match(js, /GHOST_DY = 64/);
   assert.match(js, /var go = touch \? \(Math\.abs\(my\) > 10 && Math\.abs\(my\) > Math\.abs\(mx\)\)/);   // sideways swipe scrolls the strip
-  assert.match(js, /pin0\.s \* d \/ pin0\.d/);                                // pinch
+  assert.match(js, /pin0\.s \* d \/ pin0\.d/);                                // pinch (two-finger zoom)
   assert.match(js, /l\.x = Math\.max\(0, Math\.min\(100, Math\.round\(\(lx \+ \(ev\.clientX - sx\)/);       // label moves by the finger's movement, not under it
   assert.match(css, /\.bd-label::after \{ content:""; position:absolute; inset:-22px -18px; \}/);
-  assert.match(css, /@media \(max-width:800px\)[\s\S]*\.bd-side \{ position:fixed; left:0; right:0; bottom:0;/);
+  assert.match(css, /@media \(max-width:800px\)[\s\S]*\.bd-side \{ position:sticky;/);
   assert.match(css, /touch-action:pan-x/);                                    // strip scrolls sideways, vertical drag starts a placement
+});
+
+test('board phone use 2: names strip sticks to the TOP, a selected name moves with a drag anywhere on the photo, two fingers zoom and pan', () => {
+  const js = read('public/board/board.js'), css = read('public/board/board.css');
+  assert.match(css, /\.bd-side \{ position:sticky; top:0;/);
+  assert.doesNotMatch(css, /\.bd-side \{ position:fixed/);                 // nothing at the bottom edge (home swipe)
+  assert.match(css, /\.bd-view\.zoomed, \.bd-view\.has-sel \{ touch-action:none; \}/);
+  assert.match(js, /pan0\.drag = \{ l: sl,/);
+  assert.match(js, /drag anywhere on the photo to move it/);
+  assert.match(js, /z\.x = \(two\[0\]\.x \+ two\[1\]\.x\) \/ 2 - r\.left - pin0\.u \* ns/);
 });
