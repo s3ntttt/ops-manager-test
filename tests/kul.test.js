@@ -325,3 +325,14 @@ test('roster: changing a nickname writes only that one (never the whole list, wh
   assert.match(js, /saveNicknames\(id\);\s*renderAll\(\);/);
 });
 
+
+test('nicknames stay saved for good: nothing in the app rewrites or deletes the whole nickname list', () => {
+  const files = ['server.js', 'public/kul/kul-host.js', 'public/kul/kul-board.js', 'public/shared/side-menu.js', 'public/shared/tour.js']
+    .concat(fs.readdirSync(path.join(ROOT, 'public/js')).map(f => 'public/js/' + f))
+    .concat(fs.readdirSync(path.join(ROOT, 'lib')).filter(f => f.endsWith('.js')).map(f => 'lib/' + f));
+  for (const f of files) {
+    const src = read(f);
+    assert.doesNotMatch(src, /ref\(\s*['"]settings\/nicknames['"]\s*\)\s*\.\s*(set|update|remove)\(/, f + ' writes the whole nickname list');
+    assert.doesNotMatch(src, /ref\(\s*['"]settings['"]\s*\)\s*\.\s*(set|remove)\(/, f + ' overwrites all of settings');
+  }
+});
