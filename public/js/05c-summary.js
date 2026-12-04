@@ -213,6 +213,23 @@ function _renderSummaryInner(el){
   const irTechAvail = sumAvail(irTech);
   const woTechAvail = sumAvail(woTech);
 
+  // Same lists as the middle panel below, for the Plot Board page (/board/): everyone not already holding a role.
+  try{
+    const bn=list=>list.filter(s=>!assigned.has(displayName(s))).map(s=>({ n:s.isManualBk?(s.shortName||s.fullName):displayName(s), t:s.isManualBk?(s.acType||''):(s.acType||s.fleet||'') }));
+    if(typeof opsBoardPublish==='function') opsBoardPublish({
+      v:1, date:document.getElementById('dp').value, shift, group:document.getElementById('shift-group-sel')?.value||'C', at:Date.now(),
+      groups:[
+        {id:'LO',  label:'TECH (L/O)', kind:'tech', names:bn(loTech)},
+        {id:'IRR', label:'IRR',        kind:'tech', names:bn(irTech)},
+        {id:'WO',  label:'WO',         kind:'tech', names:bn(woTech)},
+        {id:'CIM', label:'CIM',        kind:'tech', names:bn(cimTech)},
+        {id:'LAT', label:'LAT',        kind:'cert', names:bn([...loLat,...cimLat])},
+        {id:'B1',  label:'LAE B1',     kind:'cert', names:bn([...irB1,...woB1,...cimB1])},
+        {id:'B2',  label:'LAE B2',     kind:'cert', names:bn([...irB2,...woB2,...cimB2])}
+      ]
+    });
+  }catch(e){ console.warn('board list not published', e); }
+
   // ── MIDDLE PANEL: TECH side | CERTIFIER side ──
   const midPanel = `<div>
     <div style="font-size:9px;color:var(--txt);letter-spacing:2px;font-weight:700;margin-bottom:6px;padding-bottom:4px;border-bottom:2px solid var(--b)">TECHNICIANS</div>

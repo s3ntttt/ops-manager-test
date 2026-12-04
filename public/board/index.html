@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Plot Board: name the movement board</title>
+<link rel="stylesheet" href="/board/board.css" />
+<link rel="stylesheet" href="/shared/side-menu.css" />
+</head>
+<body>
+<header>
+  <div class="bd-title"><span id="menuSlot"></span><h1>Plot Board</h1></div>
+  <p class="bd-intro">Upload the photo of the movement board, drag a technician or certifier onto the aircraft row, then download or share the picture.</p>
+</header>
+
+<main>
+  <section class="bd-bar">
+    <label class="bd-btn bd-primary" for="photoInput">1 &middot; Upload board photo</label>
+    <input type="file" id="photoInput" accept="image/*" hidden />
+    <span id="listInfo" class="bd-info"></span>
+    <button id="refreshBtn" class="bd-btn" type="button" title="Read the roster page's lists again">Refresh names</button>
+  </section>
+
+  <div class="bd-grid">
+    <aside class="bd-side">
+      <div class="bd-h">Departments</div>
+      <div id="deptToggles" class="bd-toggles"></div>
+      <div id="armedNote" class="bd-armed" hidden></div>
+      <div id="chips" class="bd-chips"></div>
+    </aside>
+
+    <section class="bd-stage-wrap">
+      <div class="bd-tools">
+        <label>Name size <input type="range" id="sizeRange" min="1" max="4" step="0.1" value="1.7" /></label>
+        <button id="delBtn" class="bd-btn" type="button" disabled>Delete selected</button>
+        <button id="clearBtn" class="bd-btn" type="button">Clear all names</button>
+        <span class="bd-grow"></span>
+        <button id="dlBtn" class="bd-btn bd-primary" type="button">Download</button>
+        <button id="shareBtn" class="bd-btn bd-primary" type="button">Share</button>
+      </div>
+      <div id="saveNote" class="bd-note"></div>
+      <div id="stage" class="bd-stage" hidden>
+        <img id="photo" alt="Movement board photo" draggable="false" />
+        <div id="labels"></div>
+      </div>
+      <div id="empty" class="bd-empty">No photo yet. Upload the board photo to start.</div>
+    </section>
+  </div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+<script src="/shared/side-menu.js"></script>
+<script src="/board/board-host.js"></script>
+<script src="/board/board.js"></script>
+</body>
+</html>

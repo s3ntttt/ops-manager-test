@@ -38,7 +38,8 @@ In the Firebase Console, open Realtime Database, then Rules. Replace everything 
       "inputs": { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
       "boards": { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
       "index":  { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" }
-    }
+    },
+    "boardPlot":   { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" }
   }
 }
 ```
@@ -49,6 +50,13 @@ Until it is published, the KUL page can sign in but its saves and reads are refu
 the built board, `index/<date>` a tiny list of saved dates. Read: any login; write: edit logins only.
 Test after publishing: log in with a view passcode, open the KUL page, open the browser console and run
 `firebase.database().ref('kulBoard/boards/2000-01-01').set({x:1})`. It must fail with `PERMISSION_DENIED`.
+
+### Added 5 Dec 2026: the Plot Board (`/board/`)
+The `boardPlot` line in the rules above is new. Publish the full rules text again (it replaces everything). Until it is published, the Plot Board
+can show names but cannot save or load their positions. `boardPlot/<date>_<shift>_<group>` holds the name positions only; the board photo
+stays on the device that uploaded it. Read: any login; write: edit logins only.
+Test after publishing: log in with a view passcode, open the Plot Board, open the browser console and run
+`firebase.database().ref('boardPlot/2000-01-01_DAY_C').set({x:1})`. It must fail with `PERMISSION_DENIED`.
 
 ## 4. Check it worked
 - Log in with an edit passcode, change something and refresh. The change should still be there.

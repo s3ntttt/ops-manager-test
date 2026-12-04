@@ -78,6 +78,17 @@ test('menu: identical items on the roster page and the KUL page; only the highli
   assert.ok(a.byId.menuBtn && b.byId.menuBtn, 'button in the slot');
 });
 
+test('menu: PLOT BOARD item on every page, highlighted only on /board/', () => {
+  const a = runMenu({ pathname: '/' }), k = runMenu({ pathname: '/kul/' }), p = runMenu({ pathname: '/board/' });
+  const strip = h => h.replace(/ side-cur/g, '');
+  assert.equal(strip(a.byId['side-menu'].innerHTML), strip(p.byId['side-menu'].innerHTML));
+  assert.match(p.byId['side-menu'].innerHTML, /side-item side-cur" href="\/board\/"/);
+  assert.doesNotMatch(p.byId['side-menu'].innerHTML, /side-cur" href="\/(kul\/)?"/);
+  assert.doesNotMatch(a.byId['side-menu'].innerHTML, /side-cur" href="\/board\/"/);
+  assert.doesNotMatch(k.byId['side-menu'].innerHTML, /side-cur" href="\/board\/"/);
+  assert.match(a.byId['side-menu'].innerHTML, />PLOT BOARD</);
+});
+
 test('menu: open / close, Esc and tapping an item close it', () => {
   const p = runMenu();
   const m = p.byId['side-menu'], bg = p.byId['side-bg'], btn = p.byId.menuBtn;

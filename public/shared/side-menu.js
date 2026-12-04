@@ -1,12 +1,13 @@
-/* Shared side menu: ONE menu for the OPS Manager (/) and the KUL board (/kul/). Edit it here and both pages change.
+/* Shared side menu: ONE menu for the OPS Manager (/), the KUL board (/kul/) and the Plot Board (/board/). Edit it here and both pages change.
    A page only needs:  <link rel="stylesheet" href="/shared/side-menu.css">, an empty <span id="menuSlot"></span> where the
    3-line button goes, and this script at the end of <body>.
-   Items: ROSTER, KUL BOARD, DARK/LIGHT, CONFIG, LOG OUT.  The OPS Manager page has the real CONFIG window and log-out; on the
+   Items: ROSTER, KUL BOARD, PLOT BOARD, DARK/LIGHT, CONFIG, LOG OUT.  The OPS Manager page has the real CONFIG window and log-out; on the
    KUL page CONFIG opens the OPS Manager at its CONFIG window and LOG OUT clears the session and goes back to the login. */
 (function () {
   "use strict";
   var doc = document, win = window;
-  var onKul = /^\/kul(\/|$)/.test((win.location && win.location.pathname) || "/");
+  var path = (win.location && win.location.pathname) || "/";
+  var onKul = /^\/kul(\/|$)/.test(path), onBoard = /^\/board(\/|$)/.test(path);
   var DARK_KEY = "opsDark";
 
   /* ---- dark / light (same saved choice on both pages) ---- */
@@ -50,7 +51,7 @@
   /* ---- build the button + drawer ---- */
   function build() {
     if (doc.getElementById("side-menu")) return;
-    var cur = function (isKulItem) { return (isKulItem === onKul) ? " side-cur" : ""; };
+    var cur = function (page) { return (page === (onKul ? "kul" : onBoard ? "board" : "roster")) ? " side-cur" : ""; };
     var slot = doc.getElementById("menuSlot");
     if (slot) {
       var btn = doc.createElement("button");
@@ -64,8 +65,9 @@
     var nav = doc.createElement("nav"); nav.id = "side-menu"; nav.className = "np"; nav.setAttribute("aria-label", "Menu"); nav.setAttribute("aria-hidden", "true");
     nav.innerHTML =
       '<div class="side-hd"><span>MENU</span><button class="side-x" onclick="closeMenu()" aria-label="Close menu">✕</button></div>' +
-      '<a class="side-item' + cur(false) + '" href="/">ROSTER</a>' +
-      '<a class="side-item' + cur(true) + '" href="/kul/" title="KUL daily movement and bay board (same login)">KUL BOARD</a>' +
+      '<a class="side-item' + cur("roster") + '" href="/">ROSTER</a>' +
+      '<a class="side-item' + cur("kul") + '" href="/kul/" title="KUL daily movement and bay board (same login)">KUL BOARD</a>' +
+      '<a class="side-item' + cur("board") + '" href="/board/" title="Put technician and certifier names on the movement board photo">PLOT BOARD</a>' +
       '<button id="darkToggle" onclick="opsToggleDark()">🌙 DARK</button>' +
       '<button class="side-item" onclick="opsMenuConfig()">⚙ CONFIG</button>' +
       '<div class="side-spacer"></div>' +

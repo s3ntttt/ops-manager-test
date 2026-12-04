@@ -14,7 +14,9 @@ A web app for the Batik Air KUL Shift C ground operations team. It reads the dai
 
 **KUL board.** `/kul/` builds the daily KUL movement and bay board from the movement plan, EOB list, SOC screenshot and bay text, and saves it per day. Edit logins build and save. View logins can only look at it, print it and download it.
 
-**Side menu.** The 3-line button at the top left opens a menu with Roster, KUL Board, Dark/Light, Config and Log out. The roster page and the KUL board share the same menu.
+**Plot Board.** `/board/` is for the handover: upload a photo of the office movement board, drag technicians and certifiers from the day's available list onto the aircraft rows, then download or share the picture to WhatsApp. The name list is the same as the Summary tab (each department can be shown or hidden) and is read from the roster page, so open the roster for the date and shift first. Name positions are saved per date, shift and group for edit logins. The photo stays on the device that uploaded it. On a phone, tap a name and then tap the photo.
+
+**Side menu.** The 3-line button at the top left opens a menu with Roster, KUL Board, Plot Board, Dark/Light, Config and Log out. All three pages share the same menu.
 
 **Cloud sync.** Allocations are saved to Firebase Realtime Database, so a change on one device shows on the others. Each date, shift and group has its own saved state, and localStorage keeps a copy for when the connection drops.
 
@@ -41,6 +43,7 @@ server.js              Express backend (auth, token renewal, Google Sheets proxy
 public/index.html      Roster page markup
 public/css/style.css   Styles
 public/shared/         Side menu used by both pages (side-menu.js, side-menu.css)
+public/board/          Plot Board page (board.js, board-host.js, board.css)
 public/kul/            KUL board page (own HTML, CSS and scripts; kul-host.js connects it to the login and Firebase)
 public/js/             Roster page scripts, loaded in filename order
   00-device            phone / tablet / desktop layout switch, install button
@@ -52,6 +55,7 @@ public/js/             Roster page scripts, loaded in filename order
   05b-adp-wcauth       ADP expiry, WC-authorised techs
   05c-summary          the SUMMARY tab
   05d-headcount        headcount maths (fractions, shift times, category)
+  05e-board-publish    hands the Summary name lists to the Plot Board page
   06-actions-modals    backups, SOC/PDSC/FGS, tabs, UI helpers, exclusions, acting GL
   06b-briefing-alloc   briefing text, paste-allocation window
   06c-roles-export     roles window, print and export
