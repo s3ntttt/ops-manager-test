@@ -166,3 +166,10 @@ test('board phone use 2: names strip sticks to the TOP, a selected name moves wi
   assert.match(js, /drag anywhere on the photo to move it/);
   assert.match(js, /z\.x = \(two\[0\]\.x \+ two\[1\]\.x\) \/ 2 - r\.left - pin0\.u \* ns/);
 });
+
+test('board on a phone: the wide names strip cannot stretch the page (grid column minmax(0,1fr), min-width:0)', () => {
+  const css = read('public/board/board.css');
+  assert.match(css, /@media \(max-width:800px\)[\s\S]*\.bd-grid \{ grid-template-columns:minmax\(0,1fr\); \}/);
+  assert.match(css, /\.bd-side, \.bd-stage-wrap, \.bd-chips, \.bd-toggles \{ min-width:0; max-width:100%; \}/);
+  assert.match(read('public/board/index.html'), /<meta name="viewport" content="width=device-width, initial-scale=1" \/>/);
+});

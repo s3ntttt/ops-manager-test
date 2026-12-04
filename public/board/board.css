@@ -60,7 +60,10 @@ main { padding:10px 16px 40px; }
 .bd-label.view { cursor:default; }
 .bd-empty { padding:40px 10px; text-align:center; color:var(--bd-txt2); border:2px dashed var(--bd-b); border-radius:10px; }
 @media (max-width:800px) {
-  .bd-grid { grid-template-columns:1fr; }
+  /* the names strip is a wide scrolling row: without minmax(0,1fr) and min-width:0 it stretches the whole page and the phone zooms out to "desktop" size */
+  html, body { overflow-x:hidden; max-width:100%; }
+  .bd-grid { grid-template-columns:minmax(0,1fr); }
+  .bd-side, .bd-stage-wrap, .bd-chips, .bd-toggles { min-width:0; max-width:100%; }
   main { padding:8px 8px 24px; }
   .bd-stage-wrap { padding:6px; }
   /* the names strip sticks to the TOP of the screen (the bottom edge is where a phone's home swipe is) */
