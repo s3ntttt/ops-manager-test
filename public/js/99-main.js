@@ -2,6 +2,7 @@
 // INIT
 // ═══════════════════════════════════
 (function init(){
+  cleanOldLocalCopies();
   try { const c=JSON.parse(localStorage.getItem('ops_cfg')||'{}'); if(c.key) Object.assign(S.cfg,c); } catch(_){}
   try { const n=JSON.parse(localStorage.getItem('ops_nicknames')||'{}'); S.nicknames=n; } catch(_){}
   try { const _g=currentGroup(); const t=JSON.parse(localStorage.getItem('ops_towers_'+_g)||'null'); if(t) S.towers.permanent=t; } catch(_){}

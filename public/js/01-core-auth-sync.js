@@ -220,6 +220,24 @@ function fbKey(){
   return `shifts/${date}_${group}_${shift}`;
 }
 
+// Each edited shift also leaves a copy in this browser ('ops_ls_shifts/<date>_<group>_<shift>'), so the page can show it
+// at once on the next visit while Firebase loads. Nothing ever removed them, and the browser only gives the site about
+// 5 MB, shared with the view-mode choice and the Plot Board names. At startup, copies for dates more than keepDays
+// before today (local clock) are deleted. Firebase still holds those shifts; only the instant first paint is lost.
+function cleanOldLocalCopies(store=localStorage, now=new Date(), keepDays=14){
+  const c=new Date(now.getFullYear(), now.getMonth(), now.getDate()-keepDays);
+  const cutoff=c.getFullYear()+'-'+String(c.getMonth()+1).padStart(2,'0')+'-'+String(c.getDate()).padStart(2,'0');
+  const old=[];
+  try{
+    for(let i=0;i<store.length;i++){
+      const k=store.key(i); const m=/^ops_ls_shifts\/(\d{4}-\d{2}-\d{2})_/.exec(k||'');
+      if(m && m[1]<cutoff) old.push(k);
+    }
+    old.forEach(k=>store.removeItem(k));
+  }catch(e){}
+  return old.length;
+}
+
 // FGS is left out: it is a single list kept across dates (settings/fgs, see 03-sheets-history.js).
 const SAVE_FIELDS=['overrides','swaps','transfers','backups','ssTechs',
   'soc','pdsc','ops','roles','actingGL','exclusions'];
