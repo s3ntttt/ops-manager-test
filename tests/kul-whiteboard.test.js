@@ -65,3 +65,11 @@ test('"not back to KUL": entries changed since the compared plan are red, aircra
   assert.match(js, /wb\.backNow = before\.filter\(/);
   assert.match(js, /if \(red && red\.includes\(t\)\) li\.className = "wb-red";/);
 });
+
+test('KUL board opens on the roster page\'s date (same tab): the roster writes it, the board reads it first', () => {
+  const roster = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', '04-roster-parse.js'), 'utf8');
+  assert.match(roster, /async function loadRoster\(\)\{[\s\S]{0,300}sessionStorage\.setItem\('ops_date', d\)/);
+  assert.match(js, /rosterDate = sessionStorage\.getItem\("ops_date"\)/);
+  assert.match(js, /if \(\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(rosterDate\) && !el\.value\) \{\s*el\.value = rosterDate;/);
+  assert.match(js, /if \(v\) sessionStorage\.setItem\("ops_date", v\);/, 'a date picked on the board is kept too');
+});

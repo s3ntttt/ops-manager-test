@@ -44,6 +44,8 @@ function snapshotToStaff(snap){ return Object.keys(snap||{}).map(id=>({ id, shor
 let _rosterGen=0; // increment on each call; stale calls abort on completion
 async function loadRoster(){
   const gen=++_rosterGen; // capture this call's generation
+  // the KUL board opens on the roster's date (same tab, so sessionStorage): change the date here, the board follows
+  try{ const d=document.getElementById('dp').value; if(d) sessionStorage.setItem('ops_date', d); }catch(_){}
   const dateStr = fmtDate(document.getElementById('dp').value);
   const shift   = document.getElementById('shift-sel').value;
   setSt(`Fetching ${dateStr}...`);

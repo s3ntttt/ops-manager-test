@@ -2243,6 +2243,7 @@ function applyMode() {
 }
 
 document.getElementById("baseDate").addEventListener("change", async () => {
+  try { const v = document.getElementById("baseDate").value; if (v) sessionStorage.setItem("ops_date", v); } catch (e) { /* ignore */ }
   await restoreDay();
   await showSavedBoard(document.getElementById("baseDate").value, !isViewMode());
 });
@@ -2496,13 +2497,22 @@ document.getElementById("xlsxBtn").addEventListener("click", downloadXlsx);
 document.getElementById("csvBtn").addEventListener("click", downloadCsv);
 document.getElementById("printBtn").addEventListener("click", () => window.print());
 
-/* ---- start-up: mode, saved dates, and (view logins) open the newest saved board ---- */
+/* ---- start-up: mode, saved dates; open the roster page's date, else (view logins / edit with nothing) the newest saved board ---- */
 (async function startUp() {
   try { applyMode(); } catch (e) { return; }
   await refreshSavedDates();
   let dates = [];
   try { dates = (await HOST.listBoardDates()) || []; } catch (e) { /* ignore */ }
   const el = document.getElementById("baseDate");
+  // the roster page's date (Wilsent, 5 Dec 2026): open on the same day as the roster, saved board or not
+  let rosterDate = "";
+  try { rosterDate = sessionStorage.getItem("ops_date") || ""; } catch (e) { /* ignore */ }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rosterDate) && !el.value) {
+    el.value = rosterDate;
+    if (isViewMode()) { if (!(await showSavedBoard(rosterDate, false))) document.getElementById("status").textContent = `No saved board for ${rosterDate} (the roster's date). Pick another date above.`; }
+    else el.dispatchEvent(new Event("change"));
+    return;
+  }
   if (isViewMode()) {
     if (dates.length) { el.value = dates[0]; await showSavedBoard(dates[0], false); }
     else document.getElementById("status").textContent = "No saved board yet.";
