@@ -4,7 +4,7 @@ function saveTowers(){
   localStorage.setItem('ops_towers_'+g, JSON.stringify(S.towers.permanent));
   if(fbReady) fbDb.ref('settings/shifts/'+g+'/towers').set(S.towers.permanent).catch(e=>console.warn('Towers save error:',e));
 }
-// ── FGS list: ONE list for every date, shift and group (an aircraft stays FGS until someone removes it). Stored in
+// ── FGS list: one list for every date, shift and group (an aircraft stays FGS until someone removes it). Stored in
 // settings/fgs; the KUL board reads it too and writes "FGS" in the REMARK of those aircraft. Saved whenever the
 // shift saves (scheduleSave → fbSave → saveFgsIfChanged), never before the cloud copy has been read.
 let _fgsReady=false, _fgsUnset=false, _fgsSavedJson=null, _fgsRef=null;

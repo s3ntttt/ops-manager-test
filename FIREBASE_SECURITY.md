@@ -52,7 +52,7 @@ the built board, `index/<date>` a tiny list of saved dates. Read: any login; wri
 Test after publishing: log in with a view passcode, open the KUL page, open the browser console and run
 `firebase.database().ref('kulBoard/boards/2000-01-01').set({x:1})`. It must fail with `PERMISSION_DENIED`.
 
-### Added 5 Dec 2026: the Plot Board (`/board/`)
+### Added 4 Dec 2026: the Plot Board (`/board/`)
 The `boardPlot` line in the rules above is new. Publish the full rules text again (it replaces everything). Until it is published, the Plot Board
 can show names but cannot save or load their positions. `boardPlot/<date>_<shift>_<group>` holds the name positions only; the board photo
 stays on the device that uploaded it. Read: any login; write: edit logins only.

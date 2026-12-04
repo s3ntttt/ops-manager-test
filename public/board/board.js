@@ -86,7 +86,7 @@
   }
 
   /* ---------- labels on the photo ---------- */
-  // with a name selected, a finger drag ANYWHERE on the photo moves it (like a trackpad), so the finger never has to be on the name
+  // with a name selected, dragging a finger anywhere on the photo moves the name (like a trackpad), so the finger does not cover it
   function moveHint() {
     var a = $("armedNote"); if (st.armed) return;
     var l = isEdit() && st.sel ? byId(st.sel) : null;

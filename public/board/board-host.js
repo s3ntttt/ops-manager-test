@@ -1,4 +1,4 @@
-/* Plot Board <-> OPS Manager glue. Loaded BEFORE board.js; it defines window.BOARD_HOST.
+/* Connects the Plot Board to the OPS Manager login and database. Load it before board.js: it defines window.BOARD_HOST.
    Contract (what board.js expects):
      mode            "edit" | "view"    from the login's `mode` (the same claim the OPS Manager uses)
      userName        string             shown in the save note

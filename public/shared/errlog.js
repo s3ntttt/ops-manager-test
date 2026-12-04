@@ -1,7 +1,7 @@
 /* Error catcher for every page: sends script errors, failed loads, console errors and red error notices to the server
    (POST /api/errors), where only the admin sees them on the Self-check page (/admin/). Load it FIRST in <head>.
-   Quiet by design: the same error is sent at most once a minute, at most 25 per page visit, and nothing is sent
-   without a login (errors wait in this tab until there is one). It never shows anything to the user. */
+   It sends the same error at most once a minute and at most 25 per page visit. Without a login it sends nothing:
+   errors wait in this tab until someone logs in. The user never sees any of this. */
 (function () {
   "use strict";
   var win = window, doc = document;

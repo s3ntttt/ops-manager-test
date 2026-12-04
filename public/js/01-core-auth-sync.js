@@ -206,7 +206,7 @@ function fbKey(){
   return `shifts/${date}_${group}_${shift}`;
 }
 
-// FGS is not here: it is ONE list kept across dates (settings/fgs, see 03-sheets-history.js).
+// FGS is left out: it is a single list kept across dates (settings/fgs, see 03-sheets-history.js).
 const SAVE_FIELDS=['overrides','swaps','transfers','backups','ssTechs',
   'soc','pdsc','ops','roles','actingGL','exclusions'];
 

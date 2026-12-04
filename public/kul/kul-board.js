@@ -1005,8 +1005,8 @@ const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oc
 function compareRevisions(curLegs, prevLegs) { return compareRevisionsDetailed(curLegs, prevLegs).notes; }
 
 /* Same comparison, plus what changed per flight for the red text on the board:
-   marks: "arr|OD101|2026-12-04" → { fields: Set("new"|"reg"|"time"|"route"), why: [...] }   (keys of the CURRENT plan)
-   removed: Set of keys of the PREVIOUS plan that are gone. */
+   marks: "arr|OD101|2026-12-04" → { fields: Set("new"|"reg"|"time"|"route"|"date"), why: [...] }   (keys of the current plan)
+   removed: keys of the previous plan that are gone; removedInfo: the same keys → { side, flt, reg, time }. */
 function compareRevisionsDetailed(curLegs, prevLegs) {
   const index = (legs) => {
     const d = new Map();
@@ -1784,7 +1784,7 @@ function defaultKulHost() {
   };
 }
 const HOST = (typeof window !== "undefined" && window.KUL_HOST) || defaultKulHost();
-/* Revisions: compare the plan being built with the plan built BEFORE it for this date (Rev 0 → Rev A → Rev B…),
+/* Revisions: compare the plan being built with the one built just before it for this date (Rev 0 → Rev A → Rev B…),
    so only the latest changes are red. Building the same plan again (e.g. after adding bays) keeps the same red.
    Remembered with the day's inputs (key _rev), so another edit login carries on from the same point. */
 let REV_STATE = null;   // { iso, lastText, lastLabel, cmpText, cmpLabel }

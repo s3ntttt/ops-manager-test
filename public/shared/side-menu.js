@@ -1,4 +1,5 @@
-/* Shared side menu: ONE menu for the OPS Manager (/), the KUL board (/kul/), the Plot Board (/board/) and How to (/help/). Edit it here and every page changes.
+/* Shared side menu, the same on every page: the OPS Manager (/), the KUL board (/kul/), the Plot Board (/board/), How to (/help/)
+   and Self-check (/admin/). Edit it here and every page changes.
    A page only needs:  <link rel="stylesheet" href="/shared/side-menu.css">, an empty <span id="menuSlot"></span> where the
    3-line button goes, and this script at the end of <body>.
    Items: ROSTER, KUL BOARD, PLOT BOARD, TOUR THIS PAGE, HOW TO, (admin only: SELF-CHECK, CONFIG), DARK/LIGHT, LOG OUT. HOW TO opens the topic for the page you are on;
