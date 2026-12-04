@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'kul', 'kul-board.js'), 'utf8');
 const fn = n => { const i = js.indexOf('function ' + n + '('); assert.ok(i >= 0, n); return js.slice(i, js.indexOf('\n}\n', i) + 3); };
 const ctx = vm.createContext({});
-vm.runInContext(['const KUL = "KUL";', fn('legDtMs'), 'function shortReg(reg) { return /^9M-/.test(reg) ? reg.slice(3) : reg; }', fn('whiteboardLists')].join('\n') + '\nthis.wb = whiteboardLists;', ctx);
+vm.runInContext(['const KUL = "KUL";', fn('legDtMs'), 'function shortReg(reg) { return /^9M-/.test(reg) ? reg.slice(3) : reg; }', fn('fleetRank'), fn('whiteboardLists')].join('\n') + '\nthis.wb = whiteboardLists;', ctx);
 const D4 = { y: 2026, m: 12, d: 4 }, D5 = { y: 2026, m: 12, d: 5 }, D6 = { y: 2026, m: 12, d: 6 };
 const leg = (reg, flight, dep, arr, depDate, etd, arrDate, eta, source = 'movement') => ({ reg, flight, dep, arr, depDate, etd, arrDate, eta, source });
 
@@ -38,4 +38,12 @@ test('page: the lists are shown after the summary and kept with the saved board'
   assert.match(html, /<div id="whiteboardBox" class="wb">/);
   assert.match(js, /snap\.wb = wb;/);
   assert.match(js, /renderWhiteboard\(snap\.wb \|\| null\);/);
+});
+
+test('SOC list in fleet order: 737-800, then 737-8, then A330 (by registration, else the plan\'s type code)', () => {
+  const w = JSON.parse(JSON.stringify(ctx.wb([
+    { reg: '9M-LFH', station: 'KUL' }, { reg: '9M-LRJ', station: 'KUL' }, { reg: '9M-LNV', station: 'KUL' },
+    { reg: '9M-XAB', station: 'KUL' }, { reg: '9M-LRK', station: 'KUL' }, { reg: '9M-LCM', station: 'SZB' }, { reg: '9M-LFG', station: 'KUL' },
+  ], [{ reg: '9M-XAB', ac: 'M7G8', source: 'movement', arr: 'KUL', arrDate: D5, eta: '1000' }], D5)));
+  assert.deepEqual(w.soc, ['LNV', 'LCM - SZB', 'LRJ', 'XAB', 'LRK', 'LFH', 'LFG']);
 });

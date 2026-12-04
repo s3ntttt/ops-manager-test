@@ -75,7 +75,7 @@ function legFromMatch(g, rawLine, baseDate, source) {
   let arrDate = depDate;
   if (parseInt(eta, 10) < parseInt(etd, 10)) arrDate = addDays(depDate, 1);
   return {
-    reg: g.reg, flight: g.flight, dep: g.dep, arr: g.arr,
+    reg: g.reg, flight: g.flight, dep: g.dep, arr: g.arr, ac: g.ac || "",
     etd, eta, depDate, arrDate,
     remarks: (g.remarks || "").trim(), source, rawLine,
   };
@@ -1622,13 +1622,29 @@ function renderReport(report, allOk) {
    "Not back to KUL": every aircraft in the plan whose last flight ends away from KUL, with where it ends.
    Charters (PK-) are left out of the second list: their registrations are often TBA. */
 function shortReg(reg) { return /^9M-/.test(reg) ? reg.slice(3) : reg; }
+// Fleet order for the SOC list (Wilsent, 5 Dec 2026): 737-800, then 737-8, then A330, then anything else.
+// By registration first (9M-LC/LD/LN = 737-800, 9M-LR = 737-8, 9M-LF = A330), else the plan's type code
+// (M738, M7M8/M7G8/M7H8, M330), else last.
+function fleetRank(reg, acByReg) {
+  if (/^9M-L[CDN]/.test(reg)) return 0;
+  if (/^9M-LR/.test(reg)) return 1;
+  if (/^9M-LF/.test(reg)) return 2;
+  const ac = (acByReg && acByReg.get(reg)) || "";
+  if (/^M738$|738/.test(ac)) return 0;
+  if (/^M7.8$|7M8|38M/.test(ac)) return 1;
+  if (/330/.test(ac)) return 2;
+  return 3;
+}
 function whiteboardLists(socRecords, legs, baseDate) {
   const soc = [], seen = new Set();
   for (const r of socRecords || []) {
     if (seen.has(r.reg)) continue;
     seen.add(r.reg);
-    soc.push(shortReg(r.reg) + (r.station && r.station !== KUL ? " - " + r.station : ""));
+    soc.push({ reg: r.reg, text: shortReg(r.reg) + (r.station && r.station !== KUL ? " - " + r.station : "") });
   }
+  const acByReg = new Map();
+  for (const l of legs || []) if (l.ac && !acByReg.has(l.reg)) acByReg.set(l.reg, l.ac);
+  const socSorted = soc.map((x, i) => ({ ...x, i, k: fleetRank(x.reg, acByReg) })).sort((a, b) => a.k - b.k || a.i - b.i).map(x => x.text);
   const last = new Map(), order = [];
   for (const l of legs || []) {
     if (l.source !== "movement" || /^PK-/.test(l.reg)) continue;
@@ -1638,7 +1654,7 @@ function whiteboardLists(socRecords, legs, baseDate) {
   }
   const away = order.map(reg => last.get(reg)).filter(l => l.arr !== KUL).map(l => `${shortReg(l.reg)} - ${l.arr}`);
   const date = `${String(baseDate.d).padStart(2, "0")}/${String(baseDate.m).padStart(2, "0")}`;
-  return { date, soc, away };
+  return { date, soc: socSorted, away };
 }
 function renderWhiteboard(wb) {
   const box = document.getElementById("whiteboardBox");
@@ -1662,7 +1678,7 @@ function renderWhiteboard(wb) {
     d.appendChild(b);
     return d;
   };
-  box.appendChild(col(`SOC ${wb.date}`, wb.soc, "No SOC in the list (box 5).", "From the SOC list in box 5. - STN = SOC away from KUL."));
+  box.appendChild(col(`SOC ${wb.date}`, wb.soc, "No SOC in the list (box 5).", "From the SOC list in box 5, in order 737-800, 737-8, A330. - STN = SOC away from KUL."));
   box.appendChild(col("Not back to KUL (last flight)", wb.away, "Every aircraft ends the plan at KUL.", "Where each aircraft's last flight in the plan ends."));
 }
 
