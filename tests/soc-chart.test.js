@@ -12,7 +12,8 @@ function loadReader() {
   const a = js.indexOf('function socGeometry'), b = js.indexOf('/* FGS:');
   assert.ok(a > 0 && b > a);
   const ctx = vm.createContext({ Math, String, Map, Set, Uint8Array, Float32Array, Uint8ClampedArray, Array, Number });
-  vm.runInContext('const KUL = "KUL";\n' + js.slice(a, b) + '\nthis.read = socReadChart; this.geo = socGeometry; this.bar = socBarRead;', ctx);
+  const st = js.slice(js.indexOf('function socStation('), js.indexOf('\n}\n', js.indexOf('function socStation(')) + 3);
+  vm.runInContext('const KUL = "KUL";\n' + st + js.slice(a, b) + '\nthis.read = socReadChart; this.geo = socGeometry; this.bar = socBarRead;', ctx);
   return ctx;
 }
 
@@ -100,7 +101,8 @@ test('a list line "AFTER SBW" is accepted by the SOC list and matched by time (n
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'kul', 'kul-board.js'), 'utf8');
   const i = js.indexOf('function parseSocList(');
   const ctx = vm.createContext({});
-  vm.runInContext('const KUL = "KUL";\n' + js.slice(i, js.indexOf('\n}\n', i) + 3) + '\nthis.p = parseSocList;', ctx);
+  const st = js.slice(js.indexOf('function socStation('), js.indexOf('\n}\n', js.indexOf('function socStation(')) + 3);
+  vm.runInContext('const KUL = "KUL";\n' + st + js.slice(i, js.indexOf('\n}\n', i) + 3) + '\nthis.p = parseSocList;', ctx);
   const [s] = ctx.p('9M-LCK SOC 0105-0350 D1 AFTER SBW');
   assert.equal(s.reg, '9M-LCK'); assert.equal(s.day, 1); assert.equal(s.after, null); assert.equal(s.start, 65);
 });
@@ -108,4 +110,11 @@ test('a list line "AFTER SBW" is accepted by the SOC list and matched by time (n
 test('the status line counts every outstation SOC found, not only new lines', () => {
   const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'kul', 'kul-board.js'), 'utf8');
   assert.match(js, /const away = lines\.filter\(/);
+});
+
+test('the chart reader puts a misread station right: (5ZB) is SZB', async () => {
+  const c = loadReader();
+  const r = await c.read(chart({ boxes: [{ x: 400, w: 90 }] }), ocrBy({ 90: 'MTCE (5ZB) SOC DUE 05' }));
+  assert.equal(r.socs[0].station, 'SZB');
+  assert.match(r.socs[0].text, /^9M-LNA \(SZB\) SOC/);
 });

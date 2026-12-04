@@ -579,6 +579,15 @@ function orderLikeBase(rows, baseRows) {
 
 /* ---------------- SOC list (mirror parse_soc_list / merge_soc_into_board) ---------------- */
 
+// Station read in "(PEN)": a misread digit is put back to its letter (5ZB -> SZB, K0L -> KOL), and a near-KUL read
+// (KUI, KOL) is KUL. Anything else 3 long is an outstation. On 5 Dec 2026 "(5ZB)" fell through as KUL and an SZB SOC
+// was offered a place on the KUL board.
+function socStation(s) {
+  if (!s) return null;
+  const t = s.toUpperCase().replace(/5/g, "S").replace(/0/g, "O").replace(/1/g, "I").replace(/8/g, "B");
+  return /^(K[UVO][LI]|K.L|KU.|.UL)$/.test(t) ? KUL : t;
+}
+
 function parseSocList(text) {
   const out = [];
   for (const raw of text.split(/\r?\n/)) {
@@ -586,7 +595,7 @@ function parseSocList(text) {
     if (!line || !/\bSOC\b/.test(line)) continue;
     const rm = line.match(/\b(9M|PK)-?([A-Z]{3})\b/);
     if (!rm) continue;
-    const sm = line.match(/\(([A-Z]{3})\)/);
+    const sm = line.match(/\(([A-Z0-9]{3})\)/);
     const tm = line.match(/\b(\d{2}):?(\d{2})\s*[-\u2013\u2014]\s*(\d{2}):?(\d{2})\b/);
     let start = null, end = null;
     if (tm) {
@@ -598,7 +607,7 @@ function parseSocList(text) {
     }
     const dm = tm ? line.slice(tm.index + tm[0].length).match(/\bD([0-2])\b/) : null;
     const am = line.match(/\bAFTER\s+([A-Z]{2}\d{2,4})\b/);
-    out.push({ reg: rm[1] + "-" + rm[2], station: sm ? sm[1] : KUL, start, end, day: dm ? parseInt(dm[1], 10) : null, after: am ? am[1] : null, raw: raw.trim() });
+    out.push({ reg: rm[1] + "-" + rm[2], station: sm ? socStation(sm[1]) : KUL, start, end, day: dm ? parseInt(dm[1], 10) : null, after: am ? am[1] : null, raw: raw.trim() });
   }
   return out;
 }
@@ -963,8 +972,7 @@ async function socReadChart(img, ocrFn, assumedPxPerHour = 33.58) {
     // Every pink box on the MCC chart is an SOC (Wilsent, 5 Dec 2026), so the box colour decides and the text is read
     // only for the station. The text reader often misreads the word SOC itself (03C, S44, SHE...).
     const sm = txt.match(/\(([A-Z0-9]{3})\)/);
-    let station = sm ? sm[1] : null;
-    if (station && station !== KUL && /^(K[UV0O][L1I]|K.L|KU.|.UL)$/.test(station)) station = KUL; // KUI, KOL... = KUL
+    const station = socStation(sm ? sm[1] : null); // 5ZB -> SZB, KUI -> KUL
     const start = socXToMinutes(bx.x, geo, assumedPxPerHour), end = socXToMinutes(bx.x + bx.w, geo, assumedPxPerHour);
     const edge = bx.x + bx.w >= img.width - 2 ? " (box touches the right edge of the picture: end time may be cut)" : "";
     if (!reg) { warn.push(`SOC found but the aircraft name could not be read (${where}, ${hm(start)}-${hm(end)}). Add it by hand.`); continue; }

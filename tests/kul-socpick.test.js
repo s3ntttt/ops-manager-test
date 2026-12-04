@@ -12,7 +12,7 @@ function load() {
   const ctx = vm.createContext({});
   // socDayMin .. mergeSocIntoBoard sit together (with SOC_GROUND_MIN between them)
   const a = js.indexOf('function socDayMin('), b = js.indexOf('\n}\n', js.indexOf('function mergeSocIntoBoard(')) + 3;
-  vm.runInContext(['const KUL = "KUL";', fn('parseSocList'), js.slice(a, b)].join('\n') + '\nthis.m = mergeSocIntoBoard; this.p = parseSocList;', ctx);
+  vm.runInContext(['const KUL = "KUL";', fn('socStation'), fn('parseSocList'), js.slice(a, b)].join('\n') + '\nthis.m = mergeSocIntoBoard; this.p = parseSocList;', ctx);
   return ctx;
 }
 const plain = v => JSON.parse(JSON.stringify(v));
@@ -91,4 +91,12 @@ test('page: picking a place replaces that SOC\'s line in the list and builds aga
   assert.match(r, /runPipeline\(\);/);
   assert.match(r, /const edit = !isViewMode\(\);/);
   assert.match(js, /renderEobNickBox\(eobNotes\);\s*renderSocPickBox\(socNotes\);/);
+});
+
+test('a misread station is put right: (5ZB) is SZB and stays off the KUL board; (KUI) is KUL', () => {
+  const c = load();
+  const rows = [row({ reg: '9M-LNC', arrFlt: 'OD679', depFlt: 'OD801', sta: '0445', std: '0815', arrDate: D5, depDate: D5 })];
+  const n = c.m(rows, c.p('9M-LNC (5ZB) SOC 0625-0925 D1\n9M-LNC (KUI) SOC 0500-0740 D0'), D5);
+  assert.equal(n.otherStation, 1); assert.equal(n.kulTotal, 1); assert.equal(n.pick.length, 0);
+  assert.deepEqual(plain(c.p('9M-LNC (5ZB) SOC 0625-0925 D1').map(x => x.station)), ['SZB']);
 });
