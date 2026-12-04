@@ -17,6 +17,12 @@ function deviceModeFor(width, touch, pref){
 function _viewPref(){ try{ return localStorage.getItem(VIEW_KEY) || 'auto'; }catch(_){ return 'auto'; } }
 function _isTouch(){ try{ return !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches) || ('ontouchstart' in window); }catch(_){ return false; } }
 
+// iPhone/iPad (iPadOS says "Macintosh" but has touch)
+function _isIOS(){
+  if(typeof navigator === 'undefined') return false;
+  return /iPhone|iPad|iPod/.test(navigator.userAgent||'') || (navigator.platform==='MacIntel' && navigator.maxTouchPoints>1);
+}
+
 function applyDeviceMode(){
   if(typeof document === 'undefined' || !document.documentElement || !document.documentElement.classList) return;
   const pref  = _viewPref();
@@ -30,7 +36,7 @@ function applyDeviceMode(){
   const vp = document.querySelector('meta[name=viewport]');
   if(vp) vp.setAttribute('content', (pref === 'desktop' && touch && w < 900)
     ? 'width=1100, initial-scale=' + (Math.round((w/1100)*100)/100) + ', viewport-fit=cover'
-    : 'width=device-width, initial-scale=1.0, viewport-fit=cover');
+    : 'width=device-width, initial-scale=1.0, viewport-fit=cover' + (_isIOS() ? ', maximum-scale=1' : ''));   // iOS: no zoom-in when a box is tapped
   const btn = document.getElementById('viewModeBtn');
   if(btn){
     // Button only makes sense on touch devices / small screens

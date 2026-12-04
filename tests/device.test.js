@@ -65,13 +65,30 @@ test('phone Summary OPS rules match the inline layout strings in 05c-summary.js 
   assert.ok(!/min-width:\s*5\d\d px/.test(block));
 });
 
-test('phones: no zoom-in when tapping a text box (iPhone zooms on text under 16px and stays zoomed, e.g. after logging in)', () => {
-  const fs = require('node:fs'), path = require('node:path');
+test('phones: no zoom-in when tapping a text box, with normal-size text (iPhone/iPad only: maximum-scale=1)', () => {
+  const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
   const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
-  const css = read('public/shared/side-menu.css');
-  assert.match(css, /@media \(pointer: coarse\) \{\s*input:not\(\[type=checkbox\]\)[^{]*select, textarea \{ font-size: 16px !important; \}/);
-  for (const p of ['public/index.html', 'public/kul/index.html', 'public/board/index.html', 'public/help/index.html', 'public/admin/index.html'])
-    assert.match(read(p), /href="\/shared\/side-menu\.css"/, p + ' loads the rule');
-  const login = read('public/index.html').match(/<input id="access-input"[^>]*>/)[0];
-  assert.match(login, /font-size:16px/, 'the passcode box itself is 16px');
+  assert.doesNotMatch(read('public/shared/side-menu.css'), /font-size: 16px !important/, 'no forced 16px text any more');
+  const css = read('public/css/style.css');
+  assert.match(css, /html\.mode-phone \.tbl input\{font-size:12px/);
+  // the shared menu script adds maximum-scale=1 on iOS only, never in the forced desktop layout
+  const run = (ua, content, platform = '', touch = 0) => {
+    const meta = { c: content, getAttribute: () => meta.c, setAttribute: (k, v) => { meta.c = v; } };
+    const byId = {}, mk = () => { const el = { style: {}, classList: { add() {}, remove() {}, contains: () => false, toggle() {} }, setAttribute() {}, appendChild: c => c }; let h = ''; Object.defineProperty(el, 'innerHTML', { get: () => h, set: v => { h = v; } }); return el; };
+    const body = mk(); body.appendChild = c => { if (c.id) byId[c.id] = c; return c; };
+    const document = { body, documentElement: mk(), createElement: mk, getElementById: id => byId[id] || null, addEventListener() {}, querySelector: () => meta };
+    const win = { document, navigator: { userAgent: ua, platform, maxTouchPoints: touch }, location: { pathname: '/kul/' },
+      localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null } };
+    vm.runInContext(read('public/shared/side-menu.js'), vm.createContext({ window: win, document, JSON }));
+    return meta.c;
+  };
+  const base = 'width=device-width, initial-scale=1';
+  assert.equal(run('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', base), base + ', maximum-scale=1');
+  assert.equal(run('Mozilla/5.0 (Macintosh)', base, 'MacIntel', 5), base + ', maximum-scale=1', 'iPad');
+  assert.equal(run('Mozilla/5.0 (Linux; Android 14)', base), base, 'Android keeps pinch-zoom');
+  assert.equal(run('Mozilla/5.0 (Windows NT 10.0)', base), base, 'PC unchanged');
+  assert.equal(run('Mozilla/5.0 (iPhone)', 'width=1100, initial-scale=0.35'), 'width=1100, initial-scale=0.35', 'forced desktop view untouched');
+  assert.match(read('public/js/00-device.js'), /'width=device-width, initial-scale=1\.0, viewport-fit=cover' \+ \(_isIOS\(\) \? ', maximum-scale=1' : ''\)/, 'roster page too');
+  assert.match(read('public/index.html').match(/<input id="access-input"[^>]*>/)[0], /font-size:16px/);
 });
+

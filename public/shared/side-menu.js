@@ -20,6 +20,19 @@
   }
   var DARK_KEY = "opsDark";
 
+  /* ---- iPhone/iPad: Safari zooms in when a text box with small text is tapped, and stays zoomed (e.g. after logging in).
+          maximum-scale=1 stops that auto-zoom; iOS still lets you pinch-zoom. Only on iOS: Android does not auto-zoom,
+          and there maximum-scale would block pinch-zoom. The roster page's 00-device.js does the same when it sets
+          the viewport (it rewrites it for DESKTOP VIEW). ---- */
+  var isIOS = /iPhone|iPad|iPod/.test((win.navigator && win.navigator.userAgent) || "") ||
+    (win.navigator && win.navigator.platform === "MacIntel" && win.navigator.maxTouchPoints > 1);
+  (function () {
+    var vp = doc.querySelector && doc.querySelector("meta[name=viewport]");
+    if (!isIOS || !vp) return;
+    var c = vp.getAttribute("content") || "";
+    if (!/maximum-scale/.test(c) && !/width=1100/.test(c)) vp.setAttribute("content", c + ", maximum-scale=1");
+  })();
+
   /* ---- dark / light (same saved choice on both pages) ---- */
   function savedDark() { try { return win.localStorage.getItem(DARK_KEY) === "1"; } catch (e) { return false; } }
   function paintDark(dark) {
