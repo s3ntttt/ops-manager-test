@@ -1,7 +1,8 @@
 /* Shared side menu: ONE menu for the OPS Manager (/), the KUL board (/kul/), the Plot Board (/board/) and How to (/help/). Edit it here and every page changes.
    A page only needs:  <link rel="stylesheet" href="/shared/side-menu.css">, an empty <span id="menuSlot"></span> where the
    3-line button goes, and this script at the end of <body>.
-   Items: ROSTER, KUL BOARD, PLOT BOARD, HOW TO, DARK/LIGHT, CONFIG, LOG OUT. HOW TO opens the topic for the page you are on.  The OPS Manager page has the real CONFIG window and log-out; on the
+   Items: ROSTER, KUL BOARD, PLOT BOARD, TOUR THIS PAGE, HOW TO, DARK/LIGHT, CONFIG, LOG OUT. HOW TO opens the topic for the page you are on;
+   TOUR THIS PAGE starts the guided tour from shared/tour.js (not shown on the How to page, which has no tour).  The OPS Manager page has the real CONFIG window and log-out; on the
    KUL page CONFIG opens the OPS Manager at its CONFIG window and LOG OUT clears the session and goes back to the login. */
 (function () {
   "use strict";
@@ -37,6 +38,12 @@
     win.location.href = "/";
   };
 
+  /* ---- guided tour of this page (shared/tour.js); without it, go to the written How to ---- */
+  win.opsMenuTour = function () {
+    var t = win.opsTour && win.opsTour.pageTour && win.opsTour.pageTour();
+    if (t) { win.closeMenu(); win.opsTour.start(t); } else win.location.href = "/help/";
+  };
+
   /* ---- open / close ---- */
   function setMenu(open) {
     var m = doc.getElementById("side-menu"), bg = doc.getElementById("side-bg"), b = doc.getElementById("menuBtn");
@@ -69,6 +76,7 @@
       '<a class="side-item' + cur("roster") + '" href="/">ROSTER</a>' +
       '<a class="side-item' + cur("kul") + '" href="/kul/" title="KUL daily movement and bay board (same login)">KUL BOARD</a>' +
       '<a class="side-item' + cur("board") + '" href="/board/" title="Put technician and certifier names on the movement board photo">PLOT BOARD</a>' +
+      (onHelp ? '' : '<button class="side-item" onclick="opsMenuTour()" title="Show me the buttons on this page, one by one">▶ TOUR THIS PAGE</button>') +
       '<a class="side-item' + cur("help") + '" href="' + helpHref + '" title="How to use each part of the app">❓ HOW TO</a>' +
       '<button id="darkToggle" onclick="opsToggleDark()">🌙 DARK</button>' +
       '<button class="side-item" onclick="opsMenuConfig()">⚙ CONFIG</button>' +

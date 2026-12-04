@@ -10,7 +10,14 @@
 <body>
 <header>
   <div class="hp-title"><span id="menuSlot"></span><h1>How to</h1></div>
-  <p class="hp-intro">Tap a topic to see what it is for and how to use it. <span class="tag edit">EDIT</span> means it needs an edit login. View logins can look but not change.</p>
+  <div class="hp-tours">
+    <span class="hp-tours-h">Guided tours: the real page, button by button</span>
+    <a class="hp-tour" href="/?tour=roster">▶ Roster page</a>
+    <a class="hp-tour" href="/?tour=summary">▶ Summary tab</a>
+    <a class="hp-tour" href="/kul/?tour=kul">▶ KUL Board</a>
+    <a class="hp-tour" href="/board/?tour=board">▶ Plot Board</a>
+  </div>
+  <p class="hp-intro">Or tap a topic below to read it. <span class="tag edit">EDIT</span> means it needs an edit login. View logins can look but not change.</p>
   <input type="search" id="hpSearch" class="hp-search" placeholder="Search, e.g. backup, snapshot, KUL" aria-label="Search the how-to topics" />
   <p id="hpNone" class="hp-none" hidden>Nothing matches. Try another word.</p>
 </header>
@@ -31,6 +38,7 @@
     <li>A login lasts 12 hours and renews while the app is open. If it runs out, log in again.</li>
     <li>Every change is saved with your name in the activity log.</li>
   </ul>
+  <a class="hp-show" href="/?tour=roster">▶ Show me on the page</a>
 </details>
 
 <details id="roster">
@@ -45,6 +53,7 @@
     <li><b>📋</b> next to LOAD ROSTER opens <b>SAVED ROSTERS</b>, earlier copies of the roster you can look back at.</li>
     <li>From 4 Dec 2026 shifts are 0700-1900 (DAY) and 1900-0700 (NIGHT). Dates up to 3 Dec use the old 0600/1800 times.</li>
   </ul>
+  <a class="hp-show" href="/?tour=roster">▶ Show me on the page</a>
 </details>
 
 <h2 class="hp-group">Roster page</h2>
@@ -61,6 +70,7 @@
     <li>Hidden people are listed under <b>⋯ MORE → 🚫 HIDDEN</b>.</li>
     <li>Changes save by themselves and show on everyone's screen.</li>
   </ul>
+  <a class="hp-show" href="/?tour=roster">▶ Show me on the page</a>
 </details>
 
 <details id="headcount">
@@ -86,6 +96,7 @@
     <li>Tap <b>+ ADD</b>.</li>
   </ol>
   <ul class="hp-notes"><li>A backup with a time counts as a part of 1 in the headcount.</li></ul>
+  <a class="hp-show" href="/?tour=roster">▶ Show me on the page</a>
 </details>
 
 <details id="swap">
@@ -98,14 +109,16 @@
     <li>Moved people show with a "moved" mark in their new department.</li>
     <li>To undo, open the same window again, or tap the name in the hidden/transferred banner.</li>
   </ul>
+  <a class="hp-show" href="/?tour=roster">▶ Show me on the page</a>
 </details>
 
 <details id="towers">
   <summary>Towers and trainees</summary>
   <ol>
-    <li><span class="tag edit">EDIT</span> Tap <b>✎ TOWER STAFF</b> to set who mans each tower. You can add permanent towers and backup tower staff.</li>
-    <li><span class="tag edit">EDIT</span> Tap <b>✎ TRAINEES</b> to add trainees for the shift.</li>
+    <li><span class="tag edit">EDIT</span> In the <b>TOWERS</b> section, tap <b>✎ EDIT</b>. The <b>✎ TOWER STAFF</b> window opens: set who mans each tower, add permanent towers and backup tower staff.</li>
+    <li><span class="tag edit">EDIT</span> In the <b>TRAINEES</b> section, tap <b>✎ EDIT</b> to open <b>✎ TRAINEES</b> and add trainees for the shift.</li>
   </ol>
+  <a class="hp-show" href="/?tour=roster">▶ Show me on the page</a>
 </details>
 
 <details id="summary">
@@ -118,6 +131,7 @@
     <li><b>📤 GENERATE TEXT</b>: builds the WhatsApp briefing. Tap <b>📋 COPY</b> and paste it in WhatsApp.</li>
   </ol>
   <ul class="hp-notes"><li>The app warns you if one person is given two roles.</li></ul>
+  <a class="hp-show" href="/?tour=summary">▶ Show me on the page</a>
 </details>
 
 <details id="preplan">
@@ -128,6 +142,7 @@
     <li><b>On a phone:</b> tap <b>📤 SHARE</b> and pick the WhatsApp group. The message goes with the picture.</li>
     <li><b>On a PC:</b> tap <b>⬇ DOWNLOAD</b>, then in WhatsApp attach it as a <b>Document</b> (a normal photo gets blurred). Tap <b>📝 COPY TEXT</b> and paste it as the caption.</li>
   </ol>
+  <a class="hp-show" href="/?tour=summary">▶ Show me on the page</a>
 </details>
 
 <details id="soc">
@@ -139,6 +154,7 @@
     <li><b>Drag</b> a row to change the order.</li>
     <li>Changes save by themselves and show in the activity log.</li>
   </ul>
+  <a class="hp-show" href="/?tour=summary">▶ Show me on the page</a>
 </details>
 
 <details id="more">
@@ -152,6 +168,7 @@
     <li><b>📋 LOG</b>: who changed what, when. <code>[ROSTER]</code> lines are changes made in the sheet itself.</li>
     <li><b>🔖 ADP</b>: ADP expiry dates per technician, with a warning before they expire.</li>
   </ul>
+  <a class="hp-show" href="/?tour=roster">▶ Show me on the page</a>
 </details>
 
 <h2 class="hp-group">Other pages</h2>
@@ -174,6 +191,7 @@
     <li>View logins see the last saved board and can print and download it.</li>
     <li>Always check the extracted text boxes before building. A PDF can come out with odd spacing.</li>
   </ul>
+  <a class="hp-show" href="/kul/?tour=kul">▶ Show me on the page</a>
 </details>
 
 <details id="board">
@@ -192,6 +210,7 @@
     <li>Phone: two fingers to zoom and move the photo. <b>Fit</b> goes back to the whole photo.</li>
     <li>Name positions are saved for everyone. The <b>photo stays on your device only</b>, so others need to upload their own.</li>
   </ul>
+  <a class="hp-show" href="/board/?tour=board">▶ Show me on the page</a>
 </details>
 
 <h2 class="hp-group">Phone and settings</h2>
