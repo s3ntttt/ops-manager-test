@@ -4,6 +4,47 @@ function saveTowers(){
   localStorage.setItem('ops_towers_'+g, JSON.stringify(S.towers.permanent));
   if(fbReady) fbDb.ref('settings/shifts/'+g+'/towers').set(S.towers.permanent).catch(e=>console.warn('Towers save error:',e));
 }
+// ── FGS list: ONE list for every date, shift and group (an aircraft stays FGS until someone removes it). Stored in
+// settings/fgs; the KUL board reads it too and writes "FGS" in the REMARK of those aircraft. Saved whenever the
+// shift saves (scheduleSave → fbSave → saveFgsIfChanged), never before the cloud copy has been read.
+let _fgsReady=false, _fgsUnset=false, _fgsSavedJson=null, _fgsRef=null;
+function fgsRowsClean(list){
+  return (Array.isArray(list)?list:[]).filter(f=>f&&typeof f==='object')
+    .map(f=>({reg:String(f.reg||'').trim().toUpperCase(), remark:String(f.remark||'').trim()}))
+    .filter(f=>f.reg||f.remark);
+}
+function fgsForGrid(list){ const c=fgsRowsClean(list); return c.length?c:[{reg:'',remark:''}]; }
+function saveFgsIfChanged(){
+  if(!fbReady||!_fgsReady||isViewOnly()) return;
+  const clean=fgsRowsClean(S.fgs), j=JSON.stringify(clean);
+  if(j===_fgsSavedJson) return;
+  _fgsSavedJson=j; _fgsUnset=false;
+  try{ localStorage.setItem('ops_fgs', j); }catch(e){}
+  fbDb.ref('settings/fgs').set(clean.length?clean:null).catch(e=>{ _fgsSavedJson=null; console.warn('FGS save error:',e); showToast('FGS list not saved: '+(e.code||e.message),'err'); });
+}
+// Reads the list once and then follows changes made on other devices.
+function loadFgsList(){
+  if(!fbReady||_fgsRef) return;
+  _fgsRef=fbDb.ref('settings/fgs');
+  _fgsRef.on('value', snap=>{
+    const clean=fgsRowsClean(snap.val()), j=JSON.stringify(clean);
+    const first=!_fgsReady;
+    _fgsReady=true;
+    if(first && !snap.exists()){ _fgsUnset=true; _fgsSavedJson='[]'; return; }   // nothing saved yet: the first shift's FGS rows become the list
+    if(j===_fgsSavedJson) return;                                               // our own save coming back
+    const localEdits=!first && JSON.stringify(fgsRowsClean(S.fgs))!==_fgsSavedJson;
+    _fgsSavedJson=j; _fgsUnset=false;
+    if(localEdits) return;                                                      // our unsaved edit is about to be saved over it
+    try{ localStorage.setItem('ops_fgs', j); }catch(e){}
+    S.fgs=fgsForGrid(clean);
+    if(S.loaded){ const f=(typeof captureFocusSnapshot==='function')?captureFocusSnapshot():null; _applyingRemote=true; renderSummary(); _applyingRemote=false; if(f) restoreFocusSnapshot(f); }
+  }, e=>console.warn('FGS load error:',e));
+}
+// Before this change FGS was saved per date/shift. The first time, take the rows of the shift being opened.
+function adoptLegacyFgs(d){
+  if(!_fgsUnset||!d||!fgsRowsClean(d.fgs).some(f=>f.reg)) return;
+  S.fgs=fgsForGrid(d.fgs); _fgsUnset=false; saveFgsIfChanged();
+}
 function saveTrainees(){
   const g=currentGroup();
   localStorage.setItem('ops_trainees_'+g, JSON.stringify(S.trainees.permanent));

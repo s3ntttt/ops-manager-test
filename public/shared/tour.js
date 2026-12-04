@@ -56,7 +56,7 @@
         { sel: 'button[onclick="openBriefingModal()"]', prep: ["tab:summary"], title: "📤 GENERATE TEXT", text: "Builds the WhatsApp briefing. Tap 📋 COPY and paste it in WhatsApp.", missing: NOT_LOADED },
         { sel: 'button[onclick="openPrePlanSnapshot()"]', prep: ["tab:summary"], title: "📸 PRE-PLAN SNAPSHOT", text: "A picture of the allocation, technicians and certifiers. Phone: 📤 SHARE to the WhatsApp group. PC: ⬇ DOWNLOAD, attach in WhatsApp as a Document (a photo gets blurred), and 📝 COPY TEXT for the caption.", missing: NOT_LOADED },
         { sel: 'table[data-grid="soc"]', prep: ["tab:summary"], title: "SOC table", text: "Type in it like Excel: Enter goes down, Tab goes right. Select rows to copy, cut or paste (from Excel too). Drag a row to change the order.", edit: true, missing: NOT_LOADED },
-        { sel: 'table[data-grid="pdsc"]', prep: ["tab:summary"], title: "PDSC and FGS tables", text: "Work the same way as the SOC table. Everything saves by itself and shows in the LOG.", edit: true, missing: NOT_LOADED },
+        { sel: 'table[data-grid="pdsc"]', prep: ["tab:summary"], title: "PDSC and FGS tables", text: "Work the same way as the SOC table. Everything saves by itself and shows in the LOG. The FGS list stays from day to day until you remove an aircraft, and the KUL Board writes FGS on those aircraft's rows.", edit: true, missing: NOT_LOADED },
         { title: "Done", text: "That's the Summary tab. ❓ HOW TO in the menu has all of this in writing, with a search box." }
       ]
     },

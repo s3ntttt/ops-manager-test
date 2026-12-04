@@ -882,6 +882,29 @@ async function socReadChart(img, ocrFn, assumedPxPerHour = 33.58) {
   return { socs, warn };
 }
 
+/* FGS: aircraft on the roster's FGS list (one list kept across dates, settings/fgs) get "FGS" in REMARK on every one of
+   their rows. Regs may be typed as "9M-LNA", "9M LNA", "9MLNA" or just "LNA" (a 3-letter reg is taken as 9M-). */
+function normFgsReg(s) {
+  const t = String(s || "").toUpperCase().replace(/\s+/g, "");
+  let m;
+  if ((m = t.match(/^([A-Z]{3})$/))) return "9M-" + m[1];
+  if ((m = t.match(/^(9M|PK)[-–—]?([A-Z0-9]{2,4})$/))) return m[1] + "-" + m[2];
+  return t;
+}
+function mergeFgsIntoBoard(rows, fgsList) {
+  const regs = [...new Set((fgsList || []).map(f => normFgsReg(f && typeof f === "object" ? f.reg : f)).filter(Boolean))];
+  const want = new Set(regs), onBoard = new Set();
+  let marked = 0;
+  for (const r of rows) {
+    if (r.cancelled || !want.has(r.reg)) continue;
+    onBoard.add(r.reg);
+    if (/(^|\/ )FGS( \/|$)/.test(r.remark || "")) continue;   // already there (e.g. from the movement plan)
+    r.remark = r.remark ? `${r.remark} / FGS` : "FGS";
+    marked++;
+  }
+  return { listed: regs.length, marked, aircraft: onBoard.size, notOnBoard: regs.filter(g => !onBoard.has(g)) };
+}
+
 function mergeEobIntoBoard(rows, eobRecords, nicknames, rosterNames) {
   const nicks = nickIndex(nicknames);
   const roster = rosterNames ? nickIndex(rosterNames) : null;     // staff ID → the short name the roster shows
@@ -1097,7 +1120,7 @@ function symmetricDiffCount(setA, setB) {
 }
 
 // Report items: { group: "check" | "todo" | "info", ok (checks only), text, detail: [lines shown when opened] }
-function runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, unmatchedBayRecords, renderedCells, contiguityWarnings, bayDataProvided, negativeFlights = [], eobNotes = null, revNotes = null, socNotes = null, orderNotes = null, displayRows = null, dateNote = null) {
+function runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, unmatchedBayRecords, renderedCells, contiguityWarnings, bayDataProvided, negativeFlights = [], eobNotes = null, revNotes = null, socNotes = null, orderNotes = null, displayRows = null, dateNote = null, fgsNotes = undefined) {
   const report = [];
   let allOk = true;
   const check = (ok, label, detail) => { allOk = allOk && ok; report.push({ group: "check", ok, text: label, detail: detail || [] }); };
@@ -1188,6 +1211,9 @@ function runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, un
     for (const [key, label] of Object.entries(labels)) if (revNotes[key].length) det.push(`${label} (${revNotes[key].length}): ${revNotes[key].join("; ")}`);
     info(total ? `Revision: ${total} change(s) vs the base` : "Revision: no changes vs the base", det);
   }
+  if (fgsNotes) info(`FGS: ${fgsNotes.aircraft} of ${fgsNotes.listed} aircraft on the roster's FGS list are on this board (${fgsNotes.marked} row(s) marked FGS)`,
+    fgsNotes.notOnBoard.length ? ["Not on this board: " + fgsNotes.notOnBoard.join(", ")] : []);
+  else if (fgsNotes === null) info("FGS: the roster's FGS list could not be read (log in on the OPS Manager), so no FGS from it");
   if (socNotes) info(`SOC: ${socNotes.attached} of ${socNotes.kulTotal} written in REMARK` + (socNotes.otherStation ? ` (${socNotes.otherStation} at other stations ignored)` : ""));
   if (eobNotes) info(`EOB: ${eobNotes.assigned} of ${eobNotes.kulDepartures} KUL departures named`);
   if (eobNotes && eobNotes.nicknames) {
@@ -1471,6 +1497,7 @@ function runPipeline() {
 
   const socText = document.getElementById("socText").value;
   const socNotes = socText.trim() ? mergeSocIntoBoard(rows, parseSocList(socText), baseDate) : null;
+  const fgsNotes = FGS_LIST ? mergeFgsIntoBoard(rows, FGS_LIST) : null;
 
   computeRowFlags(rows, warnings, socNotes, eobNotes);
   const shown = displayRows || rows; // with a base revision, flights that were dropped stay as greyed CANCELLED rows
@@ -1484,7 +1511,7 @@ function runPipeline() {
   const renderedCells = renderTable("boardBox", OUTPUT_COLUMNS, shown.map(rowToCells), "No board built yet.", rowClasses, arrivalBlueFlags, rowTitles);
   renderTable("statusBox", ["REG", "STATUS"], statusRecords.map(r => [r.reg, r.status]), bayDataProvided ? "No status records yet." : "No bay allotment text provided yet.");
 
-  const { allOk, report } = runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, unmatchedBayRecords, renderedCells, warnings, bayDataProvided, findNegativeTurnarounds(allLegs), eobNotes, revNotes, socNotes, orderNotes, shown, dateNote);
+  const { allOk, report } = runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, unmatchedBayRecords, renderedCells, warnings, bayDataProvided, findNegativeTurnarounds(allLegs), eobNotes, revNotes, socNotes, orderNotes, shown, dateNote, fgsNotes);
   renderReport(report, allOk);
   renderEobNickBox(eobNotes);
 
@@ -1641,6 +1668,7 @@ ARR ID501 DEP ID502 -C27`;
      loadNicknames()                             optional: the roster's { staffId: nickname } map, for the EOB column
      loadRosterNames(iso)                        optional: { staffId: short name } of everyone on the roster around that date
      saveNickname(id, nick)                      optional: add a nickname to the roster's list (edit logins)
+     loadFgsList()                               optional: the roster's FGS list [{ reg, remark }] (same for every date)
    All methods may return a Promise. */
 function defaultKulHost() {
   const P_IN = "kulBoard.day.", P_BD = "kulBoard.board.";
@@ -1655,6 +1683,7 @@ function defaultKulHost() {
     forgetInputs: async iso => { try { localStorage.removeItem(P_IN + iso); } catch (e) { /* ignore */ } },
     loadNicknames: async () => get("ops_nicknames"),
     loadRosterNames: async () => null,                             // no database: only nicknames
+    loadFgsList: async () => get("ops_fgs"),
     saveNickname: async (id, nick) => { const m = get("ops_nicknames") || {}; m[id] = nick; localStorage.setItem("ops_nicknames", JSON.stringify(m)); },
   };
 }
@@ -1938,7 +1967,18 @@ function renderEobNickBox(eobNotes) {
   const bar = el("div", "eob-nick-bar"); bar.appendChild(btn); bar.appendChild(msg); box.appendChild(bar);
 }
 
+/* the roster's FGS list (the same for every date): read before every build */
+let FGS_LIST = null;
+async function loadFgsList() {
+  FGS_LIST = null;
+  if (typeof HOST.loadFgsList === "function") {
+    try { const v = await within5s(HOST.loadFgsList()); if (Array.isArray(v)) { FGS_LIST = v; return; } } catch (e) { /* fall back below */ }
+  }
+  try { const raw = localStorage.getItem("ops_fgs"); if (raw) FGS_LIST = JSON.parse(raw) || null; } catch (e) { /* ignore */ }
+}
+
 document.getElementById("buildBtn").addEventListener("click", async () => {
+  await loadFgsList();
   if (document.getElementById("eobText").value.trim()) await loadRosterNicknames();
   try { runPipeline(); }
   catch (err) { document.getElementById("status").textContent = "Error: " + err.message; console.error(err); }

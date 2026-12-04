@@ -46,7 +46,7 @@ function loadHost({ token, fetchImpl, withFirebase } = {}) {
       return { startAt(a) { q.start = a; return { endAt(b) { q.end = b; return { once: () => { calls.queries.push(q); return Promise.resolve({ val: () => ({
         '2026-12-04_C_NIGHT': { at: 1, staff: { M10001: { n: 'AHMAD', w: 1 }, M10002: { n: 'SITI', w: 0 } } },
         '2026-12-05_D_DAY': { at: 2, staff: { M10002: { n: 'SITI OTHER' }, M10005: { n: 'KAMAL' } } } }) }); } }; } }; } }; },
-    once: () => { calls.reads.push(p); return Promise.resolve({ val: () => (p === 'settings/nicknames' ? { M10001: 'AMIR' } : p === 'kulBoard/index' ? { '2026-12-03': 1, '2026-12-04': 2 } : p === 'kulBoard/boards/2026-12-04' ? { v: 1 } : null) }); },
+    once: () => { calls.reads.push(p); return Promise.resolve({ val: () => (p === 'settings/fgs' ? { 0: { reg: '9M-LNA', remark: '' }, 2: { reg: 'lrg', remark: 'x' } } : p === 'settings/nicknames' ? { M10001: 'AMIR' } : p === 'kulBoard/index' ? { '2026-12-03': 1, '2026-12-04': 2 } : p === 'kulBoard/boards/2026-12-04' ? { v: 1 } : null) }); },
   });
   const firebase = withFirebase ? {
     apps: [],
@@ -268,7 +268,7 @@ test('EOB: without nicknames (not logged in) the board is exactly as before and 
 
 test('EOB: Build loads the nicknames first (only when there is an EOB list) and passes them to the merge', () => {
   const js = read('public/kul/kul-board.js');
-  assert.match(js, /addEventListener\("click", async \(\) => \{\s*if \(document\.getElementById\("eobText"\)\.value\.trim\(\)\) await loadRosterNicknames\(\);\s*try \{ runPipeline\(\); \}/);
+  assert.match(js, /addEventListener\("click", async \(\) => \{\s*await loadFgsList\(\);\s*if \(document\.getElementById\("eobText"\)\.value\.trim\(\)\) await loadRosterNicknames\(\);\s*try \{ runPipeline\(\); \}/);
   assert.match(js, /mergeEobIntoBoard\(rows, parseEobList\(eobText\), ROSTER_NICKS, ROSTER_NAMES\)/);
   assert.match(js, /HOST\.loadRosterNames\(iso\)/, 'roster names for the plan date');
   assert.match(js, /localStorage\.getItem\("ops_nicknames"\)/, 'falls back to the copy the roster page keeps in this browser');
@@ -336,3 +336,47 @@ test('nicknames stay saved for good: nothing in the app rewrites or deletes the 
     assert.doesNotMatch(src, /ref\(\s*['"]settings['"]\s*\)\s*\.\s*(set|remove)\(/, f + ' overwrites all of settings');
   }
 });
+
+// ── FGS from the roster's FGS list ──
+function fgsFns() {
+  const js = read('public/kul/kul-board.js');
+  const i = js.indexOf('function normFgsReg('), j = js.indexOf('function mergeEobIntoBoard(');
+  const ctx = vm.createContext({});
+  vm.runInContext(js.slice(i, j) + '\nthis.normFgsReg = normFgsReg; this.mergeFgsIntoBoard = mergeFgsIntoBoard;', ctx);
+  return ctx;
+}
+
+test('FGS: regs typed any common way are matched', () => {
+  const f = fgsFns();
+  for (const [inp, out] of [['9M-LNA', '9M-LNA'], ['9m lna', '9M-LNA'], ['9MLNA', '9M-LNA'], ['lna', '9M-LNA'], ['PK-LUK', 'PK-LUK'], ['pk luk', 'PK-LUK'], ['', '']])
+    assert.equal(f.normFgsReg(inp), out, inp);
+});
+
+test('FGS: every row of an FGS aircraft gets FGS in REMARK (after any SOC), once; cancelled rows and others untouched', () => {
+  const f = fgsFns();
+  const rows = [{ reg: '9M-LNA', remark: '' }, { reg: '9M-LNA', remark: 'SOC 0840-1000' }, { reg: '9M-LNB', remark: '' },
+    { reg: '9M-LNA', remark: 'CANCELLED', cancelled: true }, { reg: 'PK-LUK', remark: 'FGS' }];
+  const n = f.mergeFgsIntoBoard(rows, [{ reg: 'lna', remark: '' }, { reg: '9M-LRG', remark: '' }, { reg: 'PK-LUK' }, { reg: '' }]);
+  assert.deepEqual(rows.map(r => r.remark), ['FGS', 'SOC 0840-1000 / FGS', '', 'CANCELLED', 'FGS']);
+  assert.deepEqual(JSON.parse(JSON.stringify(n)), { listed: 3, marked: 2, aircraft: 2, notOnBoard: ['9M-LRG'] });
+  f.mergeFgsIntoBoard(rows, [{ reg: '9M-LNA' }]);
+  assert.equal(rows[1].remark, 'SOC 0840-1000 / FGS', 'building again does not add it twice');
+});
+
+test('FGS: Build reads the list every time, the report says how many were marked, and old callers still work', () => {
+  const js = read('public/kul/kul-board.js');
+  assert.match(js, /const fgsNotes = FGS_LIST \? mergeFgsIntoBoard\(rows, FGS_LIST\) : null;/);
+  assert.match(js, /orderNotes, shown, dateNote, fgsNotes\);/);
+  assert.match(js, /aircraft on the roster's FGS list are on this board/);
+  assert.match(js, /if \(fgsNotes === null\) info\("FGS: the roster's FGS list could not be read/);
+  assert.ok(js.indexOf('mergeSocIntoBoard(rows') < js.indexOf('mergeFgsIntoBoard(rows, FGS_LIST)'), 'FGS goes after the SOC in REMARK');
+});
+
+test('kul-host: loadFgsList reads settings/fgs (read only) and always returns a list', async () => {
+  const e = loadHost({ token: tokenOf({ name: 'AMIR', mode: 'view', exp: inFuture() }), withFirebase: true,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ token: 't', firebaseConfig: { projectId: 'p' }, firebaseToken: 'fbt', user: { name: 'AMIR', mode: 'view' } }) }) });
+  assert.deepEqual(JSON.parse(JSON.stringify(await e.host.loadFgsList())), [{ reg: '9M-LNA', remark: '' }, { reg: 'lrg', remark: 'x' }]);
+  assert.deepEqual(e.calls.reads, ['settings/fgs']);
+  assert.deepEqual(e.calls.sets, []);
+});
+

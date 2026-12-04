@@ -62,7 +62,7 @@ async function loadRoster(){
     S.overrides={}; S.swaps=[]; S.transfers=[];
     S.backups={lo:[],irreg:[],wo:[],cim:[],moc:[]};
     S.ssTechs=[]; S.soc=[{flight:'',name:'',time:'',remark:''}];
-    S.pdsc=[{reg:'',certifier:''}]; S.fgs=[{reg:'',remark:''}];
+    S.pdsc=[{reg:'',certifier:''}]; // (S.fgs is the shared FGS list: kept across dates)
     S.ops={ARR:'',DEP:'',TOW:''};
     S.actingGL={lo:'',irreg:'',wo:'',cim:''}; // acting GLs are per-day, must not carry over to the next date
     S.roles={

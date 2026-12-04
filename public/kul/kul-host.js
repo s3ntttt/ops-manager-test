@@ -128,6 +128,14 @@
     });
   };
 
+  // the roster's FGS list (settings/fgs, the same for every date): [{ reg, remark }]. An empty list is [], not null.
+  host.loadFgsList = function () {
+    return connect().then(function (db) { return db.ref("settings/fgs").once("value"); }).then(function (s) {
+      var v = s.val();
+      return Array.isArray(v) ? v.filter(Boolean) : (v && typeof v === "object" ? Object.keys(v).map(function (k) { return v[k]; }) : []);
+    });
+  };
+
   // add one nickname to the roster's list (only that one entry is written, so nothing else in the list is touched)
   host.saveNickname = function (id, nick) {
     id = String(id || "").toUpperCase(); nick = String(nick || "").trim().toUpperCase();

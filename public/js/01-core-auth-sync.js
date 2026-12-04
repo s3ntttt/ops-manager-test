@@ -173,6 +173,7 @@ function fbSignIn(customToken){
         await loadLastDate(); // sets correct shift group FIRST
         await loadTowers();   // now loads the correct shift's towers
         await loadTrainees(); // now loads the correct shift's trainees
+        loadFgsList();        // the FGS list is the same for every date and shift
         const newDate=document.getElementById('dp')?.value;
         const newShift=document.getElementById('shift-sel')?.value;
         const newGroup=document.getElementById('shift-group-sel')?.value;
@@ -202,8 +203,9 @@ function fbKey(){
   return `shifts/${date}_${group}_${shift}`;
 }
 
+// FGS is not here: it is ONE list kept across dates (settings/fgs, see 03-sheets-history.js).
 const SAVE_FIELDS=['overrides','swaps','transfers','backups','ssTechs',
-  'soc','pdsc','fgs','ops','roles','actingGL','exclusions'];
+  'soc','pdsc','ops','roles','actingGL','exclusions'];
 
 // Force save when tab goes to background or closes, works on mobile too
 window.addEventListener('beforeunload', ()=>{ if(fbReady&&S.loaded){ fbSave(); } });
@@ -243,6 +245,7 @@ function saveLastDate(){
 
 function fbSave(){
   if(!fbReady||!S.loaded||isViewOnly()){ return; }
+  saveFgsIfChanged(); // the shared FGS list (its own place, not this shift's record)
   const key=S._fbKey||fbKey(); // use stored key so mid-switch saves don't write to wrong date
   if(!key){ return; }
   // Never write until we've actually read this date's cloud state, otherwise a failed/slow
@@ -275,6 +278,7 @@ async function fbLoad(){
       const raw=snap.val();
       const d=sanitizeState(raw);
       SAVE_FIELDS.forEach(f=>{ if(d[f]!=null) try{ S[f]=JSON.parse(JSON.stringify(d[f])); }catch(e){} });
+      adoptLegacyFgs(raw);
       if(el) el.textContent='☁ Synced '+new Date(d._savedAt||Date.now()).toLocaleTimeString(); showToast('Synced from cloud','ok',1800);
     } else {
       if(el) el.textContent='☁ No saved data';
@@ -390,8 +394,8 @@ async function clearDateData(){
   const key = fbKey();
   if(!key){ alert('No date/shift selected.'); return; }
   const label = key.replace('shifts/','');
-  if(!confirm(`RESET all saved data for ${label}?\n\nThis clears:\n• SS techs\n• Roles (WC, MOJO, RUNNERS, TOWERS)\n• Swaps & transfers\n• Backups\n• SOC / PDSC / FGS / OPS\n\nThe roster staff list stays. This cannot be undone.`)) return;
-  logEvent('RESET','All saved data for this date/shift was reset (SOC / PDSC / FGS had '+S.soc.length+' / '+S.pdsc.length+' / '+S.fgs.length+' rows)');
+  if(!confirm(`RESET all saved data for ${label}?\n\nThis clears:\n• SS techs\n• Roles (WC, MOJO, RUNNERS, TOWERS)\n• Swaps & transfers\n• Backups\n• SOC / PDSC / OPS\n(The FGS list is kept: it is the same for every date.)\n\nThe roster staff list stays. This cannot be undone.`)) return;
+  logEvent('RESET','All saved data for this date/shift was reset (SOC / PDSC had '+S.soc.length+' / '+S.pdsc.length+' rows; FGS list kept)');
   // 1. Wipe Firebase
   if(fbReady){
     try{ await fbDb.ref(key).remove(); }catch(e){ console.warn('FB delete error:',e); }
@@ -406,7 +410,6 @@ async function clearDateData(){
   S.ssTechs    = [];
   S.soc        = [{ flight:'', name:'', time:'', remark:'' }];
   S.pdsc       = [{ reg:'', certifier:'' }];
-  S.fgs        = [{ reg:'', remark:'' }];
   S.ops        = { ARR:'', DEP:'', TOW:'' };
   S.actingGL   = { lo:'', irreg:'', wo:'', cim:'' };
   S.roles      = {
