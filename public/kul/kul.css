@@ -150,3 +150,15 @@
   /* dark mode on this page = colour inversion of the whole page (this page only has light colours); hues are kept */
   html.kul-dark { filter: invert(1) hue-rotate(180deg); background: #f7f8fa; }
   @media print { html.kul-dark { filter: none; } }
+
+/* EOB names not found on the roster (kul-board.js renderEobNickBox) */
+.eob-nick { margin:0 0 14px; padding:12px; border:2px solid #D97706; border-radius:8px; background:#FFFBEB; }
+.eob-nick h3 { margin:0 0 4px; font-size:14px; color:#92400E; }
+.eob-nick-help { margin:0 0 8px; font-size:13px; color:#78350F; }
+.eob-nick-table { border-collapse:collapse; width:100%; font-size:13px; margin-bottom:8px; }
+.eob-nick-table th, .eob-nick-table td { text-align:left; padding:4px 6px; border-bottom:1px solid #FDE68A; }
+.eob-nick-table .mono { font-family:ui-monospace,Consolas,monospace; }
+.eob-nick-table input { width:100%; min-width:110px; padding:5px 6px; font-size:13px; text-transform:uppercase; }
+.eob-nick-bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+.eob-nick-msg { font-size:13px; color:#92400E; }
+@media print { .eob-nick { display:none !important; } }

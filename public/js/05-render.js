@@ -160,11 +160,12 @@ function renderDept(elId, teamKey, dk){
   el.innerHTML=h;
 }
 
-function saveNicknames(){
+function saveNicknames(id){
   localStorage.setItem('ops_nicknames', JSON.stringify(S.nicknames));
-  // Also save to Firebase permanently (not date-specific)
-  if(fbReady){
-    fbDb.ref('settings/nicknames').set(S.nicknames)
+  // Also save to Firebase permanently (not date-specific). Only the one that changed is written: writing the whole list
+  // would wipe nicknames added meanwhile somewhere else (the KUL board adds them for EOB staff not on the roster).
+  if(fbReady && id){
+    fbDb.ref('settings/nicknames/'+id).set(S.nicknames[id]||null)
       .catch(e=>console.warn('Nickname save error:',e));
   }
 }
@@ -220,7 +221,7 @@ function editNickname(id, currentName, event){
   } else {
     S.nicknames[id]=input.trim().toUpperCase();
   }
-  saveNicknames();
+  saveNicknames(id);
   renderAll();
 }
 

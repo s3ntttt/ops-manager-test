@@ -111,6 +111,31 @@
     return connect().then(function (db) { return db.ref("settings/nicknames").once("value"); }).then(function (s) { return s.val() || {}; });
   };
 
+  // who is on the roster around a date: the server's watcher keeps a copy of each day's roster in settings/rosterSnap/
+  // <date>_<group>_<shift> = { staff: { staffId: { n: short name, ... } } }. Reads the day before, the day and the day after.
+  function isoShift(iso, days) { var d = new Date(iso + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + days); return d.toISOString().slice(0, 10); }
+  host.loadRosterNames = function (iso) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(iso || ""))) return Promise.resolve(null);
+    return connect().then(function (db) {
+      return db.ref("settings/rosterSnap").orderByKey().startAt(isoShift(iso, -1)).endAt(isoShift(iso, 1) + "\uf8ff").once("value");
+    }).then(function (s) {
+      var v = s.val() || {}, out = {};
+      Object.keys(v).forEach(function (k) {
+        var staff = (v[k] && v[k].staff) || {};
+        Object.keys(staff).forEach(function (id) { if (staff[id] && staff[id].n && !out[id]) out[id] = String(staff[id].n); });
+      });
+      return out;
+    });
+  };
+
+  // add one nickname to the roster's list (only that one entry is written, so nothing else in the list is touched)
+  host.saveNickname = function (id, nick) {
+    id = String(id || "").toUpperCase(); nick = String(nick || "").trim().toUpperCase();
+    if (host.mode !== "edit") return Promise.reject(new Error("view-only login"));
+    if (!/^[A-Z0-9_]{2,20}$/.test(id) || !nick) return Promise.reject(new Error("bad staff ID or empty nickname"));
+    return connect().then(function (db) { return db.ref("settings/nicknames/" + id).set(nick); });
+  };
+
   window.KUL_HOST = host;
   if (token && live) connect().catch(function () { /* shown on first use */ });   // starts the login check early so `mode` is confirmed
 })();

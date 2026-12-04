@@ -37,11 +37,15 @@ const tokenOf = claims => 'h.' + b64u(claims) + '.s';
 const inFuture = () => Math.floor(Date.now() / 1000) + 3600;
 
 function loadHost({ token, fetchImpl, withFirebase } = {}) {
-  const calls = { sets: [], removes: [], signIn: [], init: 0, reads: [] };
+  const calls = { sets: [], removes: [], signIn: [], init: 0, reads: [], queries: [] };
   const store = token === undefined ? {} : { ops_token: token };
   const mkRef = p => ({
     set: v => { calls.sets.push([p, v]); return Promise.resolve(); },
     remove: () => { calls.removes.push(p); return Promise.resolve(); },
+    orderByKey() { const q = { p, start: null, end: null };
+      return { startAt(a) { q.start = a; return { endAt(b) { q.end = b; return { once: () => { calls.queries.push(q); return Promise.resolve({ val: () => ({
+        '2026-12-04_C_NIGHT': { at: 1, staff: { M10001: { n: 'AHMAD', w: 1 }, M10002: { n: 'SITI', w: 0 } } },
+        '2026-12-05_D_DAY': { at: 2, staff: { M10002: { n: 'SITI OTHER' }, M10005: { n: 'KAMAL' } } } }) }); } }; } }; } }; },
     once: () => { calls.reads.push(p); return Promise.resolve({ val: () => (p === 'settings/nicknames' ? { M10001: 'AMIR' } : p === 'kulBoard/index' ? { '2026-12-03': 1, '2026-12-04': 2 } : p === 'kulBoard/boards/2026-12-04' ? { v: 1 } : null) }); },
   });
   const firebase = withFirebase ? {
@@ -191,7 +195,7 @@ function eobFns() {
   const fn = name => { const i = js.indexOf('function ' + name + '('); assert.ok(i >= 0, name); return js.slice(i, js.indexOf('\n}\n', i) + 3); };
   const src = 'const KUL = "KUL";\n' + fn('dateISO') + cut('const EOB_LINE_RE', '/* ---------------- plan date') + fn('mergeEobIntoBoard');
   const ctx = vm.createContext({});
-  vm.runInContext(src + '\nthis.parseEobList = parseEobList; this.mergeEobIntoBoard = mergeEobIntoBoard; this.nickIndex = nickIndex;', ctx);
+  vm.runInContext(src + '\nthis.parseEobList = parseEobList; this.mergeEobIntoBoard = mergeEobIntoBoard; this.nickIndex = nickIndex; this.kulShortName = kulShortName;', ctx);
   return ctx;
 }
 const EOB_TEXT = [
@@ -208,11 +212,34 @@ test('EOB: the staff ID at the start of each line is kept, TBA has none', () => 
   assert.deepEqual(Array.from(recs, r => r.name), ['AHMAD BIN ALI', 'SITI BINTI OMAR', 'ZUL BIN ABU', 'TBA']);
 });
 
-test('EOB: a roster nickname replaces the PDF name by staff ID; no nickname keeps the PDF name', () => {
+test('EOB: a roster nickname replaces the PDF name by staff ID; no nickname and not on the roster keeps the PDF name and is flagged', () => {
   const f = eobFns(), rows = boardRows();
   const notes = f.mergeEobIntoBoard(rows, f.parseEobList(EOB_TEXT), { M10001: 'AHMAD', M10002_BK: 'SITI BK', M99999: 'NOBODY' });
   assert.deepEqual(rows.map(r => r.eob), ['AHMAD', 'SITI BK', 'ZUL BIN ABU', 'TBA']);
-  assert.deepEqual({ ...notes.nicknames }, { loaded: true, available: 3, matched: 2, people: 3 });
+  assert.deepEqual({ ...notes.nicknames }, { loaded: true, available: 3, matched: 2, fromRoster: 0, people: 3, rosterLoaded: false });
+  assert.deepEqual(JSON.parse(JSON.stringify(notes.unknown)), [{ id: 'M10003', name: 'ZUL BIN ABU', suggest: 'ZUL', flights: ['OD3003'] }]);
+  assert.deepEqual(JSON.parse(JSON.stringify(rows.map(r => r.eobUnknown || null))), [null, null, ['ZUL BIN ABU (M10003)'], null], 'only that row is flagged; TBA never is');
+});
+
+test('EOB: no nickname but on the roster → the roster\'s short name; a nickname still wins; only people on neither are flagged', () => {
+  const f = eobFns(), rows = boardRows();
+  const notes = f.mergeEobIntoBoard(rows, f.parseEobList(EOB_TEXT), { M10001: 'AMAT' }, { M10001: 'AHMAD', M10002: 'SITI' });
+  assert.deepEqual(rows.map(r => r.eob), ['AMAT', 'SITI', 'ZUL BIN ABU', 'TBA']);
+  assert.equal(notes.nicknames.fromRoster, 1);
+  assert.equal(notes.nicknames.rosterLoaded, true);
+  assert.deepEqual(Array.from(notes.unknown, u => u.id), ['M10003']);
+  // the same person on two flights is listed once, with both flights
+  const two = EOB_TEXT + '\n05 DEC 2026 LNE OD5005 KUL-JHB 1400-1500 M10003 ZUL BIN ABU CRS';
+  const rows2 = boardRows().concat([{ depFlt: 'OD5005', std: '1400', depDate: { y: 2026, m: 12, d: 5 } }]);
+  const n2 = f.mergeEobIntoBoard(rows2, f.parseEobList(two), {}, {});
+  const zul = Array.from(n2.unknown).find(u => u.id === 'M10003');
+  assert.deepEqual(Array.from(zul.flights), ['OD3003', 'OD5005']);
+});
+
+test('EOB: the suggested nickname follows the roster\'s own short-name rule', () => {
+  const f = eobFns(), app = loadApp();
+  for (const n of ['MOHD AMIR SYAMIM BIN ALI', 'SITI NURUL AINA BINTI OMAR', 'ZUL BIN ABU', 'RAJ A/L KUMAR', 'MUHAMMAD', 'TENGKU FARIS @ ALI'])
+    assert.equal(f.kulShortName(n), app.ctx.shortify(n), n);
 });
 
 test('EOB: the person\'s own nickname wins over one set on their backup card; blank nicknames are ignored', () => {
@@ -230,15 +257,20 @@ test('EOB: without nicknames (not logged in) the board is exactly as before and 
   const notes = f.mergeEobIntoBoard(rows, f.parseEobList(EOB_TEXT), null);
   assert.deepEqual(rows.map(r => r.eob), ['AHMAD BIN ALI', 'SITI BINTI OMAR', 'ZUL BIN ABU', 'TBA']);
   assert.deepEqual({ ...notes.nicknames }, { loaded: false });
+  assert.equal(notes.unknown.length, 0, 'without the nickname list nobody is flagged: we cannot tell');
+  assert.ok(rows.every(r => !r.eobUnknown));
   const js = read('public/kul/kul-board.js');
   assert.match(js, /roster nicknames could not be loaded/);
-  assert.match(js, /shown by their roster nickname \(matched by staff ID\)/);
+  assert.match(js, /by nickname, \$\{nn\.fromRoster\} by their roster name/);
+  assert.match(js, /EOB name\(s\) not found on the roster/);
+  assert.match(js, /"EOB name not found on the roster: "/, 'the board row gets the flag too');
 });
 
 test('EOB: Build loads the nicknames first (only when there is an EOB list) and passes them to the merge', () => {
   const js = read('public/kul/kul-board.js');
   assert.match(js, /addEventListener\("click", async \(\) => \{\s*if \(document\.getElementById\("eobText"\)\.value\.trim\(\)\) await loadRosterNicknames\(\);\s*try \{ runPipeline\(\); \}/);
-  assert.match(js, /mergeEobIntoBoard\(rows, parseEobList\(eobText\), ROSTER_NICKS\)/);
+  assert.match(js, /mergeEobIntoBoard\(rows, parseEobList\(eobText\), ROSTER_NICKS, ROSTER_NAMES\)/);
+  assert.match(js, /HOST\.loadRosterNames\(iso\)/, 'roster names for the plan date');
   assert.match(js, /localStorage\.getItem\("ops_nicknames"\)/, 'falls back to the copy the roster page keeps in this browser');
 });
 
@@ -248,5 +280,48 @@ test('kul-host: loadNicknames reads settings/nicknames with the same login (read
   assert.deepEqual({ ...(await e.host.loadNicknames()) }, { M10001: 'AMIR' });
   assert.deepEqual(e.calls.reads, ['settings/nicknames']);
   assert.deepEqual(e.calls.sets, []);
+});
+
+test('kul-host: loadRosterNames reads the watcher\'s roster copies for the day before to the day after', async () => {
+  const e = loadHost({ token: tokenOf({ name: 'AMIR', mode: 'view', exp: inFuture() }), withFirebase: true,
+    fetchImpl: async () => ({ ok: true, status: 200, json: async () => ({ token: 't', firebaseConfig: { projectId: 'p' }, firebaseToken: 'fbt', user: { name: 'AMIR', mode: 'view' } }) }) });
+  const names = await e.host.loadRosterNames('2026-12-05');
+  assert.deepEqual({ ...names }, { M10001: 'AHMAD', M10002: 'SITI', M10005: 'KAMAL' }, 'first copy found wins');
+  assert.deepEqual(e.calls.queries.map(q => ({ ...q })), [{ p: 'settings/rosterSnap', start: '2026-12-04', end: '2026-12-06' }]);
+  assert.equal(await e.host.loadRosterNames('bad'), null);
+  assert.deepEqual(e.calls.sets, []);
+});
+
+test('kul-host: saveNickname writes only that one nickname, edit logins only', async () => {
+  const ok = { ok: true, status: 200 };
+  const edit = loadHost({ token: tokenOf({ name: 'AMIR', mode: 'edit', exp: inFuture() }), withFirebase: true,
+    fetchImpl: async () => ({ ...ok, json: async () => ({ token: 't', firebaseConfig: { projectId: 'p' }, firebaseToken: 'fbt', user: { name: 'AMIR', mode: 'edit' } }) }) });
+  await edit.host.saveNickname('m10003', ' zul ');
+  assert.deepEqual(edit.calls.sets, [['settings/nicknames/M10003', 'ZUL']]);
+  await assert.rejects(edit.host.saveNickname('M1/../x', 'A'), /bad staff ID/);
+  await assert.rejects(edit.host.saveNickname('M10003', '  '), /empty nickname/);
+  const view = loadHost({ token: tokenOf({ name: 'B', mode: 'view', exp: inFuture() }), withFirebase: true,
+    fetchImpl: async () => ({ ...ok, json: async () => ({ token: 't', firebaseConfig: { projectId: 'p' }, firebaseToken: 'fbt', user: { name: 'B', mode: 'view' } }) }) });
+  await assert.rejects(view.host.saveNickname('M10003', 'ZUL'), /view-only/);
+  assert.deepEqual(view.calls.sets, []);
+});
+
+test('EOB names box: on the KUL page above the report, built with textContent only, hidden for a saved board', () => {
+  const h = read('public/kul/index.html'), js = read('public/kul/kul-board.js');
+  assert.ok(h.indexOf('id="eobNickBox"') > 0 && h.indexOf('id="eobNickBox"') < h.indexOf('id="reportBox"'));
+  const fn = js.slice(js.indexOf('function renderEobNickBox('), js.indexOf('\n}\n', js.indexOf('function renderEobNickBox(')));
+  assert.doesNotMatch(fn, /innerHTML/, 'names from the PDF never go into innerHTML');
+  assert.match(fn, /isViewMode\(\)/, 'view logins get the list but no inputs');
+  assert.match(fn, /HOST\.saveNickname\(id, nick\)/);
+  assert.match(fn, /runPipeline\(\)/, 'builds again after saving');
+  assert.match(js, /function showSnapshot\(snap, note\) \{\s*renderEobNickBox\(null\);/);
+  assert.match(js, /renderReport\(report, allOk\);\s*renderEobNickBox\(eobNotes\);/);
+});
+
+test('roster: changing a nickname writes only that one (never the whole list, which would wipe ones added on the KUL page)', () => {
+  const js = read('public/js/05-render.js');
+  assert.doesNotMatch(js, /ref\('settings\/nicknames'\)\.set\(/);
+  assert.match(js, /fbDb\.ref\('settings\/nicknames\/'\+id\)\.set\(S\.nicknames\[id\]\|\|null\)/);
+  assert.match(js, /saveNicknames\(id\);\s*renderAll\(\);/);
 });
 

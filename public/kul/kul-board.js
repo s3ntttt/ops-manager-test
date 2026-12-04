@@ -431,9 +431,11 @@ const EOB_LINE_RE = /^(?<day>\d{1,2})[ -](?<mon>[A-Za-z]{3})[ -](?<year>\d{4})\s
 const EOB_STAFF_RE = /^(?<id>[A-Z]\d{4,6})\s+(?<name>.+?)\s+(?:LAE|CRS|B1|B2)\b/;
 const MONTHS_EOB = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, JUN: 6, JUL: 7, AUG: 8, SEP: 9, OCT: 10, NOV: 11, DEC: 12 };
 
-/* Roster nicknames: the roster page keeps them in Firebase settings/nicknames, keyed by Staff ID (a backup card's key
-   ends in _BK). On the board, an EOB name is replaced by that person's nickname, matched by the staff ID at the start
-   of the EOB line. Someone with no nickname keeps the name from the PDF. */
+/* EOB names follow the roster, matched by the staff ID at the start of each EOB line:
+     1. a nickname set on the roster (Firebase settings/nicknames, keyed by Staff ID; a backup card's key ends in _BK)
+     2. else the short name the roster shows for that ID (the watcher's copy of the day's roster, settings/rosterSnap)
+     3. else NOT FOUND: the PDF name stays, the row is flagged, and edit logins get a box to type a nickname for them.
+        That nickname is saved to settings/nicknames, so the roster shows it too and the next build finds them. */
 function normStaffId(id) { return String(id || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
 function nickIndex(nicks) {
   const idx = new Map();
@@ -444,6 +446,22 @@ function nickIndex(nicks) {
     if (!bk || !idx.has(id)) idx.set(id, nick);          // the person's own nickname wins over one set on a backup card
   }
   return idx;
+}
+
+/* The roster's own rule for a short name (public/js/04-roster-parse.js shortify): drop MOHD/MUHAMMAD/NUR…, stop at
+   BIN/BINTI/A/L…  "MOHD AMIR SYAMIM BIN ALI" → "AMIR SYAMIM". Used as the suggestion in the "add a nickname" box.
+   tests/kul.test.js checks it gives the same answer as the roster's copy. */
+function kulShortName(name) {
+  const pre = new Set(["MOHD", "MUHAMMAD", "MUHAMAD", "MOHAMAD", "NUR", "WAN", "TENGKU", "SITI", "NURUL", "MOHD."]);
+  const con = new Set(["BIN", "BINTI", "A/L", "A/P", "@"]);
+  const words = String(name || "").split(/\s+/);
+  const given = [];
+  for (let i = 0; i < words.length; i++) {
+    if (con.has(words[i])) break;
+    if (!pre.has(words[i])) given.push(words[i]);
+  }
+  if (!given.length) return words[0] || name;
+  return given.join(" ");
 }
 
 function parseEobList(text) {
@@ -864,9 +882,10 @@ async function socReadChart(img, ocrFn, assumedPxPerHour = 33.58) {
   return { socs, warn };
 }
 
-function mergeEobIntoBoard(rows, eobRecords, nicknames) {
+function mergeEobIntoBoard(rows, eobRecords, nicknames, rosterNames) {
   const nicks = nickIndex(nicknames);
-  const nicknamed = new Set(), withId = new Set();
+  const roster = rosterNames ? nickIndex(rosterNames) : null;     // staff ID → the short name the roster shows
+  const nicknamed = new Set(), fromRoster = new Set(), withId = new Set(), unknown = new Map();
   // The EOB belongs to the DEPARTURE FLIGHT, not the aircraft: match on flight number + date only.
   // If the same flight number is on the list twice for one date, the departure time picks the right one.
   const kulDeps = eobRecords.filter(r => r.dep === KUL);
@@ -895,10 +914,16 @@ function mergeEobIntoBoard(rows, eobRecords, nicknames) {
     const names = [];
     for (const rec of recs) {
       used.add(rec);
-      const nick = rec.staffId ? nicks.get(rec.staffId) : null;
-      if (rec.staffId) withId.add(rec.staffId);
-      if (nick) nicknamed.add(rec.staffId);
-      const shown = nick || rec.name;
+      const id = rec.staffId, nick = id ? nicks.get(id) : null, rname = id && !nick && roster ? roster.get(id) : null;
+      if (id) withId.add(id);
+      if (nick) nicknamed.add(id); else if (rname) fromRoster.add(id);
+      else if (id && nicknames) {                                    // not on the roster and no nickname: flag it
+        const u = unknown.get(id) || { id, name: rec.name, suggest: kulShortName(rec.name), flights: [] };
+        if (!u.flights.includes(row.depFlt)) u.flights.push(row.depFlt);
+        unknown.set(id, u);
+        (row.eobUnknown = row.eobUnknown || []).push(`${rec.name} (${id})`);
+      }
+      const shown = nick || rname || rec.name;
       if (!names.includes(shown)) names.push(shown);
     }
     row.eob = names.join(" / ");
@@ -908,7 +933,8 @@ function mergeEobIntoBoard(rows, eobRecords, nicknames) {
     assigned: rows.filter(r => r.eob).length,
     kulDepartures: rows.filter(r => r.depFlt).length,
     missing, unused, ambiguous, timeMismatch: [...timeMismatch].sort(),
-    nicknames: nicknames ? { loaded: true, available: nicks.size, matched: nicknamed.size, people: withId.size } : { loaded: false },
+    nicknames: nicknames ? { loaded: true, available: nicks.size, matched: nicknamed.size, fromRoster: fromRoster.size, people: withId.size, rosterLoaded: !!roster } : { loaded: false },
+    unknown: [...unknown.values()],
   };
 }
 
@@ -1167,7 +1193,12 @@ function runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, un
   if (eobNotes && eobNotes.nicknames) {
     const nn = eobNotes.nicknames;
     if (!nn.loaded) info("EOB names are as in the PDF: the roster nicknames could not be loaded (log in on the OPS Manager, then build again)");
-    else info(`EOB: ${nn.matched} of ${nn.people} people shown by their roster nickname (matched by staff ID); the rest keep the PDF name`);
+    else {
+      info(`EOB: ${nn.people} people (matched by staff ID): ${nn.matched} by nickname, ${nn.fromRoster} by their roster name, ${eobNotes.unknown.length} not found`);
+      if (!nn.rosterLoaded) info("EOB: the roster for this date could not be read, so only nicknames were used");
+      if (eobNotes.unknown.length) todo(`${eobNotes.unknown.length} EOB name(s) not found on the roster: shown as in the PDF. Add a nickname in the box above this report (edit login)`,
+        eobNotes.unknown.map(u => `${u.name} (${u.id}) on ${u.flights.join(", ")}`));
+    }
   }
 
   return { allOk, report };
@@ -1375,6 +1406,7 @@ function computeRowFlags(rows, planWarnings, socNotes, eobNotes) {
     const reg = s.split(" ")[0];
     rows.filter(r => r.reg === reg && /SOC/.test(r.remark || "")).forEach(r => add(r, "SOC time differs from the board"));
   }
+  if (eobNotes) for (const r of rows) for (const who of r.eobUnknown || []) add(r, "EOB name not found on the roster: " + who + ". Add a nickname in the box above the Validation Report");
   if (eobNotes) for (const s of eobNotes.timeMismatch) {
     const f = s.split(":")[0];
     rows.filter(r => r.depFlt === f).forEach(r => add(r, "EOB time differs from the board: " + s));
@@ -1424,7 +1456,7 @@ function runPipeline() {
   if (baseRows) { const o = orderLikeBase(rows, baseRows); rows = o.rows; orderNotes = o.notes; displayRows = o.display; }
 
   const eobText = document.getElementById("eobText").value;
-  const eobNotes = eobText.trim() ? mergeEobIntoBoard(rows, parseEobList(eobText), ROSTER_NICKS) : null;
+  const eobNotes = eobText.trim() ? mergeEobIntoBoard(rows, parseEobList(eobText), ROSTER_NICKS, ROSTER_NAMES) : null;
 
   const prevMovementText = document.getElementById("prevMovementText").value;
   let carryOverNote = "";
@@ -1454,6 +1486,7 @@ function runPipeline() {
 
   const { allOk, report } = runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, unmatchedBayRecords, renderedCells, warnings, bayDataProvided, findNegativeTurnarounds(allLegs), eobNotes, revNotes, socNotes, orderNotes, shown, dateNote);
   renderReport(report, allOk);
+  renderEobNickBox(eobNotes);
 
   const summary = computeSummary(rows);
   renderSummary(summary);
@@ -1606,6 +1639,8 @@ ARR ID501 DEP ID502 -C27`;
      loadBoard(iso) / saveBoard(iso, snapshot)   the built board for a plan date (snapshot is plain JSON)
      listBoardDates()                            array of iso dates that have a saved board, newest first
      loadNicknames()                             optional: the roster's { staffId: nickname } map, for the EOB column
+     loadRosterNames(iso)                        optional: { staffId: short name } of everyone on the roster around that date
+     saveNickname(id, nick)                      optional: add a nickname to the roster's list (edit logins)
    All methods may return a Promise. */
 function defaultKulHost() {
   const P_IN = "kulBoard.day.", P_BD = "kulBoard.board.";
@@ -1619,6 +1654,8 @@ function defaultKulHost() {
     listBoardDates: async () => keysOf(P_BD).map(k => k.slice(P_BD.length)).reverse(),
     forgetInputs: async iso => { try { localStorage.removeItem(P_IN + iso); } catch (e) { /* ignore */ } },
     loadNicknames: async () => get("ops_nicknames"),
+    loadRosterNames: async () => null,                             // no database: only nicknames
+    saveNickname: async (id, nick) => { const m = get("ops_nicknames") || {}; m[id] = nick; localStorage.setItem("ops_nicknames", JSON.stringify(m)); },
   };
 }
 const HOST = (typeof window !== "undefined" && window.KUL_HOST) || defaultKulHost();
@@ -1682,6 +1719,7 @@ function adoptSnapshot(snap) { // what downloads and print use
     ` &nbsp;·&nbsp; printed ${escHtml(new Date().toLocaleString())}`;
 }
 function showSnapshot(snap, note) {
+  renderEobNickBox(null);                                          // the "names to add" box belongs to a fresh build only
   renderTable("boardBox", OUTPUT_COLUMNS, snap.rows.map(r => r.cells), "No board built yet.", snap.rows.map(r => r.cls), snap.rows.map(r => r.blue && !r.cancelled), snap.rows.map(r => r.title));
   renderTable("statusBox", ["REG", "STATUS"], snap.status, "No status records yet.");
   renderReport(snap.report, snap.allOk);
@@ -1838,17 +1876,66 @@ document.getElementById("socImgInput").addEventListener("change", async (e) => {
   }
 });
 
-/* roster nicknames for the EOB column: from the login's database (host), else this browser's copy kept by the roster page */
-let ROSTER_NICKS = null;
+/* roster names for the EOB column: nicknames from the login's database (host), else this browser's copy kept by the
+   roster page; and the short names on the roster around the plan date (host only), to know who is on the roster */
+let ROSTER_NICKS = null, ROSTER_NAMES = null;
+const within5s = p => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 5000))]);
 async function loadRosterNicknames() {
-  ROSTER_NICKS = null;
+  ROSTER_NICKS = null; ROSTER_NAMES = null;
   if (typeof HOST.loadNicknames === "function") {
-    try {
-      const v = await Promise.race([HOST.loadNicknames(), new Promise((_, no) => setTimeout(() => no(new Error("timeout")), 5000))]);
-      if (v && typeof v === "object") { ROSTER_NICKS = v; return; }
-    } catch (e) { /* fall back to this browser's copy */ }
+    try { const v = await within5s(HOST.loadNicknames()); if (v && typeof v === "object") ROSTER_NICKS = v; } catch (e) { /* fall back below */ }
   }
-  try { const raw = localStorage.getItem("ops_nicknames"); if (raw) ROSTER_NICKS = JSON.parse(raw) || null; } catch (e) { /* ignore */ }
+  if (!ROSTER_NICKS) { try { const raw = localStorage.getItem("ops_nicknames"); if (raw) ROSTER_NICKS = JSON.parse(raw) || null; } catch (e) { /* ignore */ } }
+  const iso = document.getElementById("baseDate").value;
+  if (iso && typeof HOST.loadRosterNames === "function") {
+    try { const v = await within5s(HOST.loadRosterNames(iso)); if (v && typeof v === "object") ROSTER_NAMES = v; } catch (e) { /* only nicknames then */ }
+  }
+}
+
+/* "Names to add": EOB people not found on the roster. An edit login types a nickname and saves it to the roster's
+   nickname list (settings/nicknames), then the board is built again with it. View logins see the list only. */
+function renderEobNickBox(eobNotes) {
+  const box = document.getElementById("eobNickBox");
+  if (!box) return;
+  const list = (eobNotes && eobNotes.unknown) || [];
+  box.textContent = "";
+  box.hidden = !list.length;
+  if (!list.length) return;
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const edit = !isViewMode() && typeof HOST.saveNickname === "function";
+  box.appendChild(el("h3", null, `EOB names not found on the roster (${list.length})`));
+  box.appendChild(el("p", "eob-nick-help", edit
+    ? "These staff IDs are not on the roster and have no nickname, so the board shows the PDF name. Type the nickname to use (a suggestion is filled in), then Save. It is added to the roster's nicknames, so the roster shows it too and next time they are found."
+    : "These staff IDs are not on the roster and have no nickname, so the board shows the PDF name. An edit login can add their nicknames."));
+  const tbl = el("table", "eob-nick-table"), head = el("tr");
+  ["Staff ID", "Name in the EOB list", "Flight", edit ? "Nickname" : ""].forEach(h => head.appendChild(el("th", null, h)));
+  tbl.appendChild(head);
+  const inputs = [];
+  for (const u of list) {
+    const tr = el("tr");
+    tr.appendChild(el("td", "mono", u.id)); tr.appendChild(el("td", null, u.name)); tr.appendChild(el("td", "mono", u.flights.join(", ")));
+    const td = el("td");
+    if (edit) { const inp = el("input"); inp.type = "text"; inp.value = u.suggest || ""; inp.maxLength = 30; inp.dataset.id = u.id; inp.setAttribute("aria-label", "Nickname for " + u.name); td.appendChild(inp); inputs.push(inp); }
+    tr.appendChild(td); tbl.appendChild(tr);
+  }
+  box.appendChild(tbl);
+  if (!edit) return;
+  const btn = el("button", "btn-primary", "Save nicknames and build again"), msg = el("span", "eob-nick-msg");
+  btn.type = "button";
+  btn.addEventListener("click", async () => {
+    const todo = inputs.map(i => [i.dataset.id, i.value.trim().toUpperCase()]).filter(([, n]) => n);
+    if (!todo.length) { msg.textContent = "Type at least one nickname first."; return; }
+    btn.disabled = true; msg.textContent = "Saving…";
+    const failed = [];
+    for (const [id, nick] of todo) {
+      try { await within5s(HOST.saveNickname(id, nick)); ROSTER_NICKS = Object.assign({}, ROSTER_NICKS || {}, { [id]: nick }); }
+      catch (e) { failed.push(`${id} (${(e && (e.code || e.message)) || e})`); }
+    }
+    if (failed.length) { btn.disabled = false; msg.textContent = "NOT saved: " + failed.join(", "); return; }
+    try { runPipeline(); } catch (err) { document.getElementById("status").textContent = "Error: " + err.message; }
+    document.getElementById("status").textContent += ` ${todo.length} nickname(s) added to the roster.`;
+  });
+  const bar = el("div", "eob-nick-bar"); bar.appendChild(btn); bar.appendChild(msg); box.appendChild(bar);
 }
 
 document.getElementById("buildBtn").addEventListener("click", async () => {
