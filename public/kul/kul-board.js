@@ -369,6 +369,8 @@ function computeSummary(rows) {
 
 /* ---------------- step 5, parse bay allotment ---------------- */
 
+const BAY_SIGNOFF_RE = /^(best|kind|warm|warmest)?\s*regards\b|^thanks?\b|^thank you\b|^cheers\b|^sent from my\b/i;
+const BAY_CONTACT_RE = /@|www\.|https?:\/\/|\b(tel|fax|h\/p|hp|mobile|phone)\b\s*[:.]|\+\d{2,3}[\s-]?\d|\b\d{5}\s+[A-Za-z]|international airport|terminal building|previously operated as/i;
 function parseBayAllotment(text, legs) {
   const legIndex = new Map();
   for (const leg of legs) {
@@ -382,6 +384,10 @@ function parseBayAllotment(text, legs) {
 
   for (const rawLine of lines) {
     if (DASH_RULE_RE.test(rawLine)) continue;
+    // the email's sign-off ends the allotment: everything after it (name, phone, address) is the signature. On 5 Dec
+    // 2026 a pasted email gave PK-LHY nineteen status lines like "Best Regards" and "Malaysia".
+    if (BAY_SIGNOFF_RE.test(rawLine)) break;
+    if (BAY_CONTACT_RE.test(rawLine)) continue;                 // a phone, fax, email, web or address line on its own
 
     const header = rawLine.match(BAY_REG_HEADER_RE);
     if (header) { currentReg = header.groups.p + "-" + header.groups.s; continue; }

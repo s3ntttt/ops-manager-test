@@ -96,3 +96,18 @@ test('KUL board switch "night stops at the bottom": departures by STD first, the
   assert.deepEqual(JSON.parse(JSON.stringify(c.sort(rows).map(r => r.reg))), ['A', 'B', 'NS2', 'NS1'], 'on: departures by STD, then night stops by STA');
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'public', 'kul', 'kul.css'), 'utf8'), /body\.view-only \.edit-only \{ display: none !important; \}/);
 });
+
+test('bay text: the email signature is not read as aircraft status (PK-LHY "Best Regards", phone, address, 5 Dec 2026)', () => {
+  const c = vm.createContext({});
+  const i = js.indexOf('const BAY_SIGNOFF_RE'), e = js.indexOf('\n}\n', js.indexOf('function parseBayAllotment(')) + 3;
+  const pre = ['const KUL = "KUL";', js.match(/const DASH_RULE_RE = [^\n]*/)[0]].concat((js.match(/const BAY_[A-Z_]+_RE = [^\n]*/g) || []).filter(l => !/SIGNOFF|CONTACT/.test(l))).join('\n');
+  vm.runInContext(pre + '\n' + js.slice(i, e) + '\nthis.p = parseBayAllotment;', c);
+  const text = ['9M-LRY', 'ENG LLP', 'PK-LHY', 'ARR JT156 DEP JT157 -B12', 'Best Regards', 'ADAM', 'Crew Dispatch Centre (CDC KUL)',
+    'T L1 : +603 8776 3328', 'Email : oc.kul@batikair.com.my', 'N1 Level 4, Main Terminal Building,', 'Malaysia', '9M-LXX', 'AOG'].join('\n');
+  const r = JSON.parse(JSON.stringify(c.p(text, [])));
+  assert.deepEqual(r.filter(x => x.status).map(x => x.reg + ' ' + x.status), ['9M-LRY ENG LLP'], 'only real status lines; nothing after the sign-off');
+  assert.equal(r.filter(x => x.reg === 'PK-LHY').length, 1);
+  // no sign-off, but contact lines on their own are skipped too
+  const r2 = JSON.parse(JSON.stringify(c.p('9M-LFD\nAOG\nFAX : +603 8776 3329\nwww.malindoair.com\n64000 Sepang Selangor,', [])));
+  assert.deepEqual(r2.map(x => x.status), ['AOG']);
+});
