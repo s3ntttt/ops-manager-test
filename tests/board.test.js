@@ -142,3 +142,17 @@ test('index.html loads every script in public/js, in filename order (the sandbox
   const files = fs.readdirSync(path.join(ROOT, 'public/js')).filter(f => f.endsWith('.js')).sort();
   assert.deepEqual(listed, files);
 });
+
+test('board phone use: undo, pinch/pan zoom, name floats above the finger, bigger touch area, names strip at the bottom', () => {
+  const js = read('public/board/board.js'), css = read('public/board/board.css'), html = read('public/board/index.html');
+  for (const id of ['undoBtn', 'zoomIn', 'zoomOut', 'zoomFit', 'view', 'zoomer']) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(js, /function undo\(\)/);
+  assert.equal((js.match(/\bsnap\(\);/g) || []).length >= 4, true);           // add, delete, arrival toggle, clear all
+  assert.match(js, /GHOST_DY = 64/);
+  assert.match(js, /var go = touch \? \(Math\.abs\(my\) > 10 && Math\.abs\(my\) > Math\.abs\(mx\)\)/);   // sideways swipe scrolls the strip
+  assert.match(js, /pin0\.s \* d \/ pin0\.d/);                                // pinch
+  assert.match(js, /l\.x = Math\.max\(0, Math\.min\(100, Math\.round\(\(lx \+ \(ev\.clientX - sx\)/);       // label moves by the finger's movement, not under it
+  assert.match(css, /\.bd-label::after \{ content:""; position:absolute; inset:-22px -18px; \}/);
+  assert.match(css, /@media \(max-width:800px\)[\s\S]*\.bd-side \{ position:fixed; left:0; right:0; bottom:0;/);
+  assert.match(css, /touch-action:pan-x/);                                    // strip scrolls sideways, vertical drag starts a placement
+});

@@ -23,7 +23,10 @@
 
   <div class="bd-grid">
     <aside class="bd-side">
-      <label class="bd-arr"><input type="checkbox" id="arrChk" /> Place as ARRIVAL (blue)</label>
+      <div class="bd-toprow">
+        <label class="bd-arr"><input type="checkbox" id="arrChk" /> ARRIVAL (blue)</label>
+        <button id="undoBtn" class="bd-btn" type="button" disabled>Undo</button>
+      </div>
       <div class="bd-h">Departments</div>
       <div id="deptToggles" class="bd-toggles"></div>
       <div id="armedNote" class="bd-armed" hidden></div>
@@ -45,9 +48,19 @@
         <button id="shareAllBtn" class="bd-btn" type="button" title="All boards that have a photo">Share all</button>
       </div>
       <div id="saveNote" class="bd-note"></div>
-      <div id="stage" class="bd-stage" hidden>
-        <img id="photo" alt="Movement board photo" draggable="false" />
-        <div id="labels"></div>
+      <div class="bd-zoombar">
+        <button id="zoomOut" class="bd-btn" type="button" aria-label="Zoom out">&minus;</button>
+        <button id="zoomFit" class="bd-btn" type="button">Fit</button>
+        <button id="zoomIn" class="bd-btn" type="button" aria-label="Zoom in">+</button>
+        <span class="bd-hint">Pinch to zoom, drag the photo to move it</span>
+      </div>
+      <div id="view" class="bd-view">
+        <div id="zoomer" class="bd-zoomer">
+          <div id="stage" class="bd-stage" hidden>
+            <img id="photo" alt="Movement board photo" draggable="false" />
+            <div id="labels"></div>
+          </div>
+        </div>
       </div>
       <div id="empty" class="bd-empty">No photo yet. Upload the board photo to start.</div>
     </section>

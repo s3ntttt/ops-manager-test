@@ -9,9 +9,18 @@
   var $ = function (id) { return document.getElementById(id); };
 
   function blank() { return { photo: null, labels: [], size: 1.7, aspect: 0 }; }
-  var st = { list: null, key: null, boards: [], cur: 0, sel: null, armed: null, seq: 1, dirty: null, dirtySet: {}, show: {} };
+  var st = { hist: [[], [], [], [], []], list: null, key: null, boards: [], cur: 0, sel: null, armed: null, seq: 1, dirty: null, dirtySet: {}, show: {} };
   for (var i = 0; i < MAX_BOARDS; i++) st.boards.push(blank());
   function B() { return st.boards[st.cur]; }
+  var GHOST_DY = 64;                                   // while dragging by touch the name floats this far above the finger, so it stays visible
+  var z = { s: 1, x: 0, y: 0 };                        // zoom and pan of the photo
+
+  /* ---------- undo (per board, labels only) ---------- */
+  function snap() { var h = st.hist[st.cur]; h.push(JSON.stringify(B().labels)); if (h.length > 40) h.shift(); $("undoBtn").disabled = !isEdit(); }
+  function undo() {
+    var h = st.hist[st.cur]; if (!isEdit() || !h.length) return;
+    B().labels = JSON.parse(h.pop()); st.sel = null; changed(); renderLabels(); $("undoBtn").disabled = !h.length;
+  }
 
   function isEdit() { return host.mode === "edit"; }
   function note(msg, bad) { var n = $("saveNote"); n.textContent = msg || ""; n.className = "bd-note" + (bad ? " bad" : ""); }
@@ -89,21 +98,24 @@
       var el = document.createElement("div"); el.textContent = l.n; el.dataset.id = l.id; paintLabel(l, el); box.appendChild(el);
     });
     $("delBtn").disabled = !(isEdit() && st.sel); $("arrBtn").disabled = !(isEdit() && st.sel);
+    $("undoBtn").disabled = !(isEdit() && st.hist[st.cur].length);
     renderChips(); renderTabs();
   }
-  function relayout() { var els = $("labels").children; for (var i = 0; i < els.length; i++) { var l = byId(els[i].dataset.id); if (l) paintLabel(l, els[i]); } }
+  function relayout() { fitView(); var els = $("labels").children; for (var i = 0; i < els.length; i++) { var l = byId(els[i].dataset.id); if (l) paintLabel(l, els[i]); } }
   function byId(id) { var a = B().labels; for (var i = 0; i < a.length; i++) if (String(a[i].id) === String(id)) return a[i]; return null; }
 
   function stagePoint(cx, cy) {
-    var r = $("stage").getBoundingClientRect();
+    var r = $("stage").getBoundingClientRect(), v = $("view").getBoundingClientRect();
     if (!r.width || cx < r.left || cx > r.right || cy < r.top || cy > r.bottom) return null;
+    if (cx < v.left || cx > v.right || cy < v.top || cy > v.bottom) return null;     // outside the visible part when zoomed in
     return { x: Math.round((cx - r.left) / r.width * 1000) / 10, y: Math.round((cy - r.top) / r.height * 1000) / 10 };
   }
   function addLabel(n, kind, pt) {
+    snap();
     var l = { id: st.seq++, n: n, c: kind, a: !!$("arrChk").checked, x: pt.x, y: pt.y };
     B().labels.push(l); st.sel = l.id; changed(); renderLabels();
   }
-  function delLabel(id) { var b = B(); b.labels = b.labels.filter(function (l) { return String(l.id) !== String(id); }); if (String(st.sel) === String(id)) st.sel = null; changed(); renderLabels(); }
+  function delLabel(id) { snap(); var b = B(); b.labels = b.labels.filter(function (l) { return String(l.id) !== String(id); }); if (String(st.sel) === String(id)) st.sel = null; changed(); renderLabels(); }
 
   /* ---------- saving (edit logins only; names only; one cloud path per board) ---------- */
   function payload(b) {
@@ -152,7 +164,7 @@
       var asp = img.naturalWidth / img.naturalHeight;
       if (b.aspect && Math.abs(b.aspect - asp) / b.aspect > 0.04) note("This photo has a different shape from the one the names were placed on. Check every name.", true);
       if (!b.aspect) b.aspect = asp;
-      renderLabels();
+      fitView(); renderLabels();
     };
     img.src = b.photo;
   }
@@ -170,13 +182,14 @@
   }
 
   /* ---------- boards and switching date / shift / group ---------- */
-  function selectBoard(i) { st.cur = i; st.sel = null; st.armed = null; $("armedNote").hidden = true; $("stage").classList.remove("placing"); $("sizeRange").value = B().size; note(""); showPhoto(); }
+  function selectBoard(i) { resetZoom(); st.cur = i; st.sel = null; st.armed = null; $("armedNote").hidden = true; $("stage").classList.remove("placing"); $("sizeRange").value = B().size; note(""); showPhoto(); }
 
   function openKey(list) {
     var key = keyOf(list);
     if (key === st.key && st.list) { st.list = list; return; }
     flush();
     st.list = list; st.key = key; st.boards = []; for (var i = 0; i < MAX_BOARDS; i++) st.boards.push(blank());
+    st.hist = [[], [], [], [], []]; resetZoom();
     st.cur = 0; st.sel = null; st.armed = null; $("sizeRange").value = 1.7;
     showPhoto(); note("");
     st.boards.forEach(function (b, i) { photoGet(pkey(i)).then(function (d) { if (key === st.key && d) { b.photo = d; if (i === st.cur) showPhoto(); else renderTabs(); } }); });
@@ -198,14 +211,20 @@
   $("chips").addEventListener("pointerdown", function (e) {
     var c = e.target.closest && e.target.closest(".bd-chip"); if (!c || !isEdit()) return;
     var n = c.dataset.n, k = c.dataset.k, x0 = e.clientX, y0 = e.clientY, ghost = null, touch = e.pointerType === "touch";
+    var dy = touch ? GHOST_DY : 0, gx = x0, gy = y0 - dy;
     function move(ev) {
-      if (touch) return;
-      if (!ghost && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 6) { ghost = document.createElement("div"); ghost.className = "bd-ghost"; ghost.textContent = n; document.body.appendChild(ghost); }
-      if (ghost) { ghost.style.left = ev.clientX + "px"; ghost.style.top = ev.clientY + "px"; }
+      var mx = ev.clientX - x0, my = ev.clientY - y0;
+      if (!ghost) {
+        var go = touch ? (Math.abs(my) > 10 && Math.abs(my) > Math.abs(mx)) : Math.hypot(mx, my) > 6;   // by touch a sideways swipe scrolls the strip instead
+        if (!go) return;
+        ghost = document.createElement("div"); ghost.className = "bd-ghost"; ghost.textContent = n; document.body.appendChild(ghost);
+      }
+      gx = ev.clientX; gy = ev.clientY - dy; ghost.style.left = gx + "px"; ghost.style.top = gy + "px";
+      if (touch) ev.preventDefault();
     }
     function up(ev) {
       document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", cancel);
-      if (ghost) { ghost.remove(); var pt = stagePoint(ev.clientX, ev.clientY); if (pt) { arm(null); addLabel(n, k, pt); } return; }
+      if (ghost) { ghost.remove(); var pt = stagePoint(gx, gy); if (pt) { arm(null); addLabel(n, k, pt); } return; }
       if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 10) arm(st.armed && st.armed.n === n ? null : n, k);   // a tap: pick this name, then tap the photo
     }
     function cancel() { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); document.removeEventListener("pointercancel", cancel); if (ghost) ghost.remove(); }
@@ -213,6 +232,7 @@
   });
 
   $("stage").addEventListener("click", function (e) {
+    if (panned) { panned = false; return; }
     if (e.target.closest && e.target.closest(".bd-label")) return;
     if (st.armed && isEdit()) { var pt = stagePoint(e.clientX, e.clientY); if (pt) { var a = st.armed; arm(null); addLabel(a.n, a.k, pt); } return; }
     if (st.sel) { st.sel = null; renderLabels(); }
@@ -225,21 +245,68 @@
     Array.prototype.forEach.call($("labels").children, function (x) { x.classList.toggle("sel", x === el); });
     if (!isEdit()) return;
     e.preventDefault();
-    var moved = false;
+    var moved = false, sx = e.clientX, sy = e.clientY, lx = l.x, ly = l.y, before = JSON.stringify(B().labels);
     function move(ev) {
       var r = $("stage").getBoundingClientRect(); moved = true;
-      l.x = Math.max(0, Math.min(100, Math.round((ev.clientX - r.left) / r.width * 1000) / 10));
-      l.y = Math.max(0, Math.min(100, Math.round((ev.clientY - r.top) / r.height * 1000) / 10));
+      l.x = Math.max(0, Math.min(100, Math.round((lx + (ev.clientX - sx) / r.width * 100) * 10) / 10));
+      l.y = Math.max(0, Math.min(100, Math.round((ly + (ev.clientY - sy) / r.height * 100) * 10) / 10));
       el.style.left = l.x + "%"; el.style.top = l.y + "%";
     }
-    function up() { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); if (moved) changed(); }
+    function up() { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); if (moved) { var h = st.hist[st.cur]; h.push(before); if (h.length > 40) h.shift(); $("undoBtn").disabled = false; changed(); } }
     document.addEventListener("pointermove", move); document.addEventListener("pointerup", up);
   });
 
   document.addEventListener("keydown", function (e) {
     if ((e.key === "Delete" || e.key === "Backspace") && st.sel && isEdit() && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || "")) { e.preventDefault(); delLabel(st.sel); }
+    if ((e.ctrlKey || e.metaKey) && (e.key === "z" || e.key === "Z") && !/INPUT|TEXTAREA/.test((e.target && e.target.tagName) || "")) { e.preventDefault(); undo(); }
     if (e.key === "Escape" && st.armed) arm(null);
   });
+
+  /* ---------- zoom and pan of the photo (pinch on a phone, Ctrl+wheel or the buttons on a PC) ---------- */
+  var panned = false;
+  function clampZoom() {
+    var v = $("view"), w = v.clientWidth, h = v.clientHeight;
+    z.s = Math.max(1, Math.min(5, z.s));
+    if (z.s <= 1.001) { z.s = 1; z.x = 0; z.y = 0; return; }
+    z.x = Math.min(0, Math.max(w - w * z.s, z.x)); z.y = Math.min(0, Math.max(h - h * z.s, z.y));
+  }
+  function applyZoom() { $("zoomer").style.transform = z.s === 1 ? "" : "translate(" + z.x + "px," + z.y + "px) scale(" + z.s + ")"; $("view").classList.toggle("zoomed", z.s > 1.001); }
+  function fitView() { var h = $("stage").offsetHeight; $("view").style.height = h ? h + "px" : ""; clampZoom(); applyZoom(); }
+  function resetZoom() { z.s = 1; z.x = 0; z.y = 0; applyZoom(); }
+  function zoomAt(px, py, ns) {
+    ns = Math.max(1, Math.min(5, ns));
+    var u = (px - z.x) / z.s, w = (py - z.y) / z.s;      // the photo point under (px, py) stays under it
+    z.s = ns; z.x = px - u * ns; z.y = py - w * ns; clampZoom(); applyZoom();
+  }
+  function zoomBy(f) { var v = $("view"); zoomAt(v.clientWidth / 2, v.clientHeight / 2, z.s * f); }
+  var ptrs = {}, pan0 = null, pin0 = null;
+  function twoPtrs() { var ids = Object.keys(ptrs); return ids.length >= 2 ? [ptrs[ids[0]], ptrs[ids[1]]] : null; }
+  $("view").addEventListener("pointerdown", function (e) {
+    if (e.target.closest && e.target.closest(".bd-label")) return;
+    ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var two = twoPtrs();
+    if (two) { pin0 = { d: Math.hypot(two[0].x - two[1].x, two[0].y - two[1].y) || 1, s: z.s }; pan0 = null; }
+    else { pan0 = { x: e.clientX, y: e.clientY, zx: z.x, zy: z.y, moved: false }; panned = false; }
+  });
+  document.addEventListener("pointermove", function (e) {
+    if (!ptrs[e.pointerId]) return;
+    ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var two = twoPtrs(), r = $("view").getBoundingClientRect();
+    if (pin0 && two) {
+      var d = Math.hypot(two[0].x - two[1].x, two[0].y - two[1].y);
+      zoomAt((two[0].x + two[1].x) / 2 - r.left, (two[0].y + two[1].y) / 2 - r.top, pin0.s * d / pin0.d); panned = true;
+    } else if (pan0 && z.s > 1.001) {
+      var dx = e.clientX - pan0.x, dy = e.clientY - pan0.y;
+      if (!pan0.moved && Math.hypot(dx, dy) < 8) return;
+      pan0.moved = true; panned = true; z.x = pan0.zx + dx; z.y = pan0.zy + dy; clampZoom(); applyZoom();
+    }
+  });
+  function endPtr(e) { delete ptrs[e.pointerId]; var n = Object.keys(ptrs).length; if (n < 2) pin0 = null; if (!n) pan0 = null; }
+  document.addEventListener("pointerup", endPtr); document.addEventListener("pointercancel", endPtr);
+  $("view").addEventListener("wheel", function (e) { if (!e.ctrlKey) return; e.preventDefault(); var r = $("view").getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, z.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2)); }, { passive: false });
+  $("zoomIn").addEventListener("click", function () { zoomBy(1.4); });
+  $("zoomOut").addEventListener("click", function () { zoomBy(1 / 1.4); });
+  $("zoomFit").addEventListener("click", resetZoom);
 
   /* ---------- buttons ---------- */
   $("photoInput").addEventListener("change", function () {
@@ -256,9 +323,10 @@
     b.photo = null; photoDel(pkey()); showPhoto();
   });
   $("refreshBtn").addEventListener("click", refreshList);
+  $("undoBtn").addEventListener("click", undo);
   $("delBtn").addEventListener("click", function () { if (st.sel) delLabel(st.sel); });
-  $("arrBtn").addEventListener("click", function () { var l = st.sel && byId(st.sel); if (l && isEdit()) { l.a = !l.a; changed(); renderLabels(); } });
-  $("clearBtn").addEventListener("click", function () { var b = B(); if (!isEdit() || !b.labels.length) return; if (window.confirm("Remove all names from Board " + (st.cur + 1) + "?")) { b.labels = []; st.sel = null; changed(); renderLabels(); } });
+  $("arrBtn").addEventListener("click", function () { var l = st.sel && byId(st.sel); if (l && isEdit()) { snap(); l.a = !l.a; changed(); renderLabels(); } });
+  $("clearBtn").addEventListener("click", function () { var b = B(); if (!isEdit() || !b.labels.length) return; if (window.confirm("Remove all names from Board " + (st.cur + 1) + "?")) { snap(); b.labels = []; st.sel = null; changed(); renderLabels(); } });
   $("sizeRange").addEventListener("input", function () { B().size = parseFloat(this.value) || 1.7; relayout(); changed(); });
   window.addEventListener("resize", relayout);
   window.addEventListener("storage", function (e) { if (e.key === LIST_KEY) refreshList(); });
@@ -308,7 +376,7 @@
 
   /* ---------- start ---------- */
   loadShow();
-  if (!isEdit()) { $("clearBtn").hidden = true; $("delBtn").hidden = true; $("arrBtn").hidden = true; $("rmPhotoBtn").hidden = false; $("arrChk").parentNode.hidden = true; $("sizeRange").disabled = true; }
+  if (!isEdit()) { $("clearBtn").hidden = true; $("delBtn").hidden = true; $("arrBtn").hidden = true; $("undoBtn").hidden = true; $("arrChk").parentNode.hidden = true; $("sizeRange").disabled = true; }
   var first = readList(); st.list = first;
   renderInfo(); renderToggles(); renderChips(); renderTabs();
   if (first) openKey(first);
