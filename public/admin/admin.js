@@ -163,7 +163,11 @@
       .catch(function (e) { pushSay("Not turned on: " + (e.message || e)); });
   });
   $("adPushTest").addEventListener("click", function () {
-    post("/api/admin/push/test").then(function (r) { pushSay("Test sent to " + r.sent + " device(s)" + (r.removed ? ", " + r.removed + " old one(s) removed" : "") + ". It should arrive in a few seconds."); })
+    post("/api/admin/push/test").then(function (r) {
+      if (!r.devices) { pushSay("The server has no device turned on. Tap \"Turn off for this device\", then \"Turn on for this device\" again."); pushButtons(false); return; }
+      pushSay("Test sent to " + r.sent + " of " + r.devices + " device(s)" + (r.removed ? ", " + r.removed + " old one(s) removed" : "") +
+        (r.failed && r.failed.length ? ". Failed: " + r.failed.join(" | ") : ". It should arrive in a few seconds."));
+    })
       .catch(function (e) { pushSay("Test failed: " + e.message); });
   });
   $("adPushOff").addEventListener("click", function () {

@@ -24,7 +24,7 @@ test('keys are made once and kept in the database (server only); devices are sav
   assert.equal(Object.keys(db.data.opsAdmin.push.devices).length, 1);
   await assert.rejects(p.subscribe({ endpoint: 'http://x' }, 'W'), /not a push subscription/);
   const r = await p.sendAll('T', 'B');
-  assert.deepEqual(r, { sent: 1, removed: 0 }); assert.equal(sent[0][1].title, 'T');
+  assert.deepEqual(r, { sent: 1, removed: 0, failed: [], devices: 1 }); assert.equal(sent[0][1].title, 'T');
   await p.unsubscribe(sub(1).endpoint);
   assert.equal((await p.info()).devices, 0); assert.deepEqual(db.data.opsAdmin.push.devices, {});
 });
@@ -35,7 +35,7 @@ test('an error that needs a look notifies; the same message at most once an hour
   assert.deepEqual(await p.notifyError({ kind: 'error', msg: 'x' }), { skipped: 'no devices' });
   await p.subscribe(sub(1), 'WILSENT'); await p.subscribe(sub('gone'), 'WILSENT');
   const r = await p.notifyError({ kind: 'error', msg: "Cannot read properties of null (reading 'classList')", user: 'STOKI', page: '/' });
-  assert.deepEqual(r, { sent: 1, removed: 1 });
+  assert.deepEqual(r, { sent: 1, removed: 1, failed: [], devices: 1 });
   assert.equal(sent[0].title, 'OPS Manager: needs a look'); assert.match(sent[0].body, /classList[\s\S]*STOKI · \//); assert.equal(sent[0].url, '/admin/');
   assert.deepEqual(await p.notifyError({ kind: 'error', msg: "Cannot read properties of null (reading 'classList')" }), { skipped: 'same message within the hour' });
   t += 61 * 60000;
@@ -54,4 +54,13 @@ test('wiring: only new "needs a look" errors notify; admin-only routes; the serv
   const page = fs.readFileSync(path.join(__dirname, '..', 'public', 'admin', 'admin.js'), 'utf8');
   assert.match(page, /pushManager\.subscribe\(\{ userVisibleOnly: true, applicationServerKey:/);
   assert.match(page, /Add to Home Screen/);
+});
+
+test('a send the push service refuses is reported (status and reason), not counted as sent', async () => {
+  const db = fakeDb();
+  const p = makePush({ db: () => db.client, send: async () => { const e = new Error('Received unexpected response code'); e.statusCode = 403; e.body = '{"reason":"BadJwtToken"}'; throw e; } });
+  await p.subscribe(sub(1), 'WILSENT');
+  const r = await p.sendAll('T', 'B');
+  assert.equal(r.sent, 0); assert.equal(r.devices, 1);
+  assert.match(r.failed[0], /^push\.example: HTTP 403 \{"reason":"BadJwtToken"\}/);
 });
