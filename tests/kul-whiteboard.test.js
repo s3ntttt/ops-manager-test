@@ -56,7 +56,8 @@ test('SOC list in fleet order: 737-800, then 737-8, then A330 (by registration, 
 
 test('aircraft change shows on the arrival side (REG, IN, FROM, STA), the departure columns stay as they were', () => {
   assert.match(js, /arr: \{ new: \[1, 2, 5, 7\], reg: \[0, 1, 2, 5\],/);
-  assert.match(js, /dep: \{ new: \[3, 4, 6, 8\], reg: \[0, 1, 2, 5\], time: \[6\], date: \[8\], route: \[3\] \}/);
+  assert.match(js, /dep: \{ new: \[3, 4, 6, 8\], reg: \[0\], time: \[6\], date: \[8\], route: \[3\] \}/);
+  assert.match(js, /revDet\.prevRows = pr;/, 'with the compared plan, red is a cell-by-cell compare');
 });
 
 test('"not back to KUL": entries changed since the compared plan are red, aircraft now back are named', () => {

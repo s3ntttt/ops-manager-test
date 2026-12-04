@@ -421,7 +421,7 @@ function revFns() {
   const fn = name => { const i = js.indexOf('function ' + name + '('); assert.ok(i >= 0, name); return js.slice(i, js.indexOf('\n}\n', i) + 3); };
   const line = re => js.match(re)[0];
   const src = ['const KUL = "KUL";', line(/const MON3 = [^\n]*/), line(/const OUTPUT_COLUMNS = [^\n]*\n?[^\n]*\];/), fn('toUTCDate'), fn('addDays'), fn('dateISO'), fn('utcToMyt'),
-    fn('compareRevisions'), fn('compareRevisionsDetailed'), js.slice(js.indexOf('const REV_CELLS = {'), js.indexOf('function markRevisionChanges(')), fn('markRevisionChanges'),
+    fn('compareRevisions'), fn('compareRevisionsDetailed'), js.slice(js.indexOf('const REV_CELLS = {'), js.indexOf('function markRevisionChanges(')), fn('markRevisionChanges'), fn('markRevisionChangesByFlight'), fn('rowToCells'),
     'let REV_STATE = null;', line(/const normPlan = [^\n]*/), fn('planLabel'), fn('pickRevComparison')].join('\n');
   const ctx = vm.createContext({});
   vm.runInContext(src + '\nthis.cmp = compareRevisions; this.det = compareRevisionsDetailed; this.mark = markRevisionChanges; this.pick = pickRevComparison; this.planLabel = planLabel; this.state = () => REV_STATE; this.setState = v => { REV_STATE = v; };', ctx);
@@ -530,4 +530,22 @@ test('SOC follows the aircraft registration, not the flight: after a swap it sta
   const n2 = ctx.m(rows2, ctx.p('9M-LNA (KUL) SOC 1100-1300 after OD100'), D);
   assert.ok(rows2.every(r => r.remark === ''));
   assert.equal(n2.notWritten.length, 1);
+});
+
+test('revision with the compared plan\'s rows: only the cells that differ turn red (9M-LRV OD399/OD131, 5 Dec 2026 Rev A -> B)', () => {
+  const f = revFns();
+  const D5 = { y: 2026, m: 12, d: 5 };
+  const det = f.det([], []);
+  // Rev A: 9M-LRM OD399 CGK 1215 -> OD131 LHE 1230. Rev B: 9M-LRV, OD131 retimed to 1305.
+  det.prevRows = [
+    { reg: '9M-LRM', arrFlt: 'OD399', arrFrom: 'CGK', sta: '1215', arrDate: D5, depFlt: 'OD131', depTo: 'LHE', std: '1230', depDate: D5 },
+    { reg: '9M-LRM', arrFlt: 'OD693', arrFrom: 'CGO', sta: '0430', arrDate: D5, depFlt: 'OD398', depTo: 'CGK', std: '0645', depDate: D5 },
+  ];
+  const rows = [
+    { reg: '9M-LRV', arrFlt: 'OD399', arrFrom: 'CGK', sta: '1215', arrDate: D5, depFlt: 'OD131', depTo: 'LHE', std: '1305', depDate: D5 },
+    { reg: '9M-LRV', arrFlt: 'OD181', arrFrom: 'KTM', sta: '0605', arrDate: D5, depFlt: 'OD398', depTo: 'CGK', std: '0645', depDate: D5 },
+  ];
+  assert.equal(f.mark(rows, det, 'Rev A'), 2);
+  assert.deepEqual(J(rows.map(r => r.revRed)), [[0, 6], [0, 1, 2, 5]], 'reg + STD only; then reg + the new arrival, departure untouched');
+  assert.match(rows[0].revWhy, /REG 9M-LRM→9M-LRV, STD 1230→1305/);
 });

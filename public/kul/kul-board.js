@@ -1177,9 +1177,41 @@ function compareRevisionsDetailed(curLegs, prevLegs) {
 // coming into it. A departure's own time or route change still shows on the departure side.
 const REV_CELLS = {
   arr: { new: [1, 2, 5, 7], reg: [0, 1, 2, 5], time: [5], date: [7], route: [2] },
-  dep: { new: [3, 4, 6, 8], reg: [0, 1, 2, 5], time: [6], date: [8], route: [3] },
+  dep: { new: [3, 4, 6, 8], reg: [0], time: [6], date: [8], route: [3] },
 };
+// The cells a board row shows, for comparing with the compared plan's row (carried * arrivals included).
+const REV_COL_NAMES = ["REG", "ARR FLT", "ARR FROM", "DEP TO", "DEP FLT", "STA", "STD", "ARR DATE", "DEP DATE"];
+function revCells(r) { return rowToCells(r).slice(0, 9).map(v => String(v || "").replace(/\*$/, "")); }
+
 function markRevisionChanges(shownRows, det, sinceLabel) {
+  // With the compared plan's rows: red is exactly the cells that differ from that plan's row for the same
+  // departure (or, for a row with no departure, the same arrival), like the ops room whiteboard (5 Dec 2026):
+  // 9M-LRV OD399 CGK -> LHE OD131 1215 1305 after a swap and retime shows only LRV and 1305 in red.
+  if (det && det.prevRows) {
+    const byDep = new Map(), byArr = new Map();
+    for (const p of det.prevRows) {
+      if (p.depFlt && p.depDate) byDep.set(`${p.depFlt}|${dateISO(p.depDate)}`, p);
+      if (p.arrFlt && p.arrDate) byArr.set(`${p.arrFlt}|${dateISO(p.arrDate)}`, p);
+    }
+    markRevisionChangesByFlight(shownRows, det, sinceLabel); // removed rows and new flights keep this marking
+    let n = 0;
+    for (const r of shownRows) {
+      if (r.cancelled) { if (r.revRed) n++; continue; }
+      const p = (r.depFlt && r.depDate && byDep.get(`${r.depFlt}|${dateISO(r.depDate)}`)) ||
+                (!r.depFlt && r.arrFlt && r.arrDate && byArr.get(`${r.arrFlt}|${dateISO(r.arrDate)}`)) || null;
+      if (!p) { if (r.revRed) n++; continue; }                      // a new flight: as marked by flight above
+      const a = revCells(r), b = revCells(p), cols = [], why = [];
+      a.forEach((v, i) => { if (v !== b[i]) { cols.push(i); if (i < 7) why.push(`${REV_COL_NAMES[i]} ${b[i] || "-"}→${v || "-"}`); } });
+      r.revRed = cols.length ? cols : null;
+      r.revWhy = cols.length ? `Changed since ${sinceLabel}: ${why.join(", ")}` : null;
+      if (cols.length) n++;
+    }
+    return n;
+  }
+  return markRevisionChangesByFlight(shownRows, det, sinceLabel);
+}
+
+function markRevisionChangesByFlight(shownRows, det, sinceLabel) {
   let rowsMarked = 0;
   for (const r of shownRows) {
     r.revRed = null; r.revWhy = null;
@@ -1881,6 +1913,14 @@ function runPipeline() {
   computeRowFlags(rows, warnings, socNotes, eobNotes);
   if (prevMerge && prevMerge.changed) prevMerge.rowsMarked = markPrevDayRows(rows, prevMerge.changed, addDays(baseDate, -1));
   const shown = displayRows || rows; // with a base revision, flights that were dropped stay as greyed CANCELLED rows
+  if (revDet && comparedLegs) { // the compared plan as board rows, to compare cell by cell (with the same * carry-over)
+    const pr = buildKulRows(comparedLegs.concat(parseCharterSection(cmp.text, baseDate)));
+    if (prevMovementText.trim()) {
+      const pd = addDays(baseDate, -1);
+      applyPreviousDayCarryOver(pr, buildKulRows(parseMovementPlan(prevMovementText, pd).legs.concat(parseCharterSection(prevMovementText, pd))), baseDate);
+    }
+    revDet.prevRows = pr;
+  }
   const revRowsMarked = markRevisionChanges(shown, revDet, revSince);
   if (revNotes) { revNotes.since = revSince; revNotes.rowsMarked = revRowsMarked; }
   const rowClasses = shown.map(r => {
