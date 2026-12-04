@@ -815,6 +815,9 @@ function socGeometry(img) {
     return out;
   };
   const closed = filt(filt(mask, true), false);
+  // never join pink boxes across a row line: two SOCs one above the other on neighbouring aircraft (9M-LFG over
+  // 9M-LFJ, 5 Dec 2026) were read as one box
+  for (const [a, b] of seps) for (let y = Math.max(0, a - 1); y <= Math.min(H - 1, b + 1); y++) closed.fill(0, y * W, (y + 1) * W);
   const seen = new Uint8Array(W * H), boxes = [];
   for (let s = 0; s < W * H; s++) {
     if (!closed[s] || seen[s]) continue;

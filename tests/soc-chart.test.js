@@ -29,7 +29,7 @@ function chart({ W = 600, redX = [250], boxes = [], bars = [] } = {}) {
   for (const x of redX) rect(x, 0, 1, H, [83, 19, 20]);
   rect(0, 40, W, 1, [100, 100, 100]); rect(0, 120, W, 1, [100, 100, 100]);
   for (const b of bars) rect(b.x, 50, b.w, 26, b.c || [60, 130, 220]);
-  for (const b of boxes) rect(b.x, 50, b.w, 27, [254, 205, 206]);
+  for (const b of boxes) rect(b.x, b.y ?? 50, b.w, b.h ?? 27, [254, 205, 206]);
   return { data, width: W, height: H };
 }
 const texts = r => JSON.parse(JSON.stringify(r.socs.map(s => s.text)));
@@ -117,4 +117,13 @@ test('the chart reader puts a misread station right: (5ZB) is SZB', async () => 
   const r = await c.read(chart({ boxes: [{ x: 400, w: 90 }] }), ocrBy({ 90: 'MTCE (5ZB) SOC DUE 05' }));
   assert.equal(r.socs[0].station, 'SZB');
   assert.match(r.socs[0].text, /^9M-LNA \(SZB\) SOC/);
+});
+
+test('two SOCs one above the other on neighbouring rows stay two (9M-LFG over 9M-LFJ, 5 Dec 2026)', async () => {
+  const c = loadReader();
+  // row line at y=120: one box ends at 118, the next starts at 122
+  const img = chart({ boxes: [{ x: 400, w: 90, y: 92, h: 27 }, { x: 340, w: 90, y: 122, h: 27 }] });
+  assert.equal(c.geo(img).boxes.length, 2);
+  const r = await c.read(img, ocrBy({ 90: 'MTCE (KUL) SOC DUE 05' }));
+  assert.deepEqual(texts(r), ['9M-LNA SOC 1300-1600 D0', '9M-LNA SOC 1100-1400 D0']);
 });
