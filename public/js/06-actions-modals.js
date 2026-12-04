@@ -56,8 +56,12 @@ function switchTab(t){
   S.tab=t;
   document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active'));
   document.querySelectorAll('.panel').forEach(el=>el.classList.remove('active'));
-  document.getElementById(`tab-${t}`).classList.add('active');
-  document.getElementById(`panel-${t}`).classList.add('active');
+  // The panels are rebuilt after each roster fetch (hideLoading). A tab clicked while "Fetching from Google Sheets"
+  // shows has no panel yet: the choice is kept in S.tab and applied when the panels come back. Without this check
+  // it threw "Cannot read properties of null (reading 'classList')" (Self-check, 4-5 Dec 2026, Windows PCs).
+  const tab=document.getElementById(`tab-${t}`), panel=document.getElementById(`panel-${t}`);
+  if(tab) tab.classList.add('active');
+  if(panel) panel.classList.add('active');
 }
 
 // ═══════════════════════════════════

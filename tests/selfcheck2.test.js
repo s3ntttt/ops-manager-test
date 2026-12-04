@@ -15,6 +15,7 @@ test('priority: script errors and failed saves need a look; duplicate names are 
   assert.equal(priority({ kind: 'notice', msg: '⚠ Duplicate name: MEON (2 staff)' }), 'low');
   assert.equal(priority({ kind: 'notice', msg: 'Roster sheet has no column for today' }), 'medium');
   assert.equal(priority({ kind: 'console', msg: 'warn' }), 'medium');
+  assert.equal(priority({ kind: 'notice', msg: 'View-only login — changes are not saved' }), 'medium', 'a view login trying to edit is expected');
 });
 
 const okRows = async () => [['x']];
@@ -55,4 +56,11 @@ test('menu: red dot only for an admin, from /api/admin/status (failed checks, or
   assert.match(js, /if \(d && d\.highLast > seen\) why\.push\("New errors to look at"\);/);
   assert.match(js, /dot = \{ on: !!why\.length && isAdminLogin\(\)/);
   assert.match(read('lib/admin.js'), /app\.get\('\/api\/admin\/status', requireAuth, requireAdmin,/);
+});
+
+test('roster: a tab clicked while the roster is loading does not throw (no panel yet)', () => {
+  const { loadApp } = require('./helpers');
+  const app = loadApp();
+  assert.doesNotThrow(() => app.run("switchTab('wo')"));
+  assert.equal(app.run('S.tab'), 'wo', 'the choice is kept for when the panels come back');
 });
