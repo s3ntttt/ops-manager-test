@@ -192,7 +192,7 @@ function _renderSummaryInner(el){
   };
 
   const col  = `background:var(--surf);border:1px solid var(--b);border-radius:var(--r);padding:8px 10px`;
-  const chdr = (t,n,c='#000') => `<div style="font-family:var(--cond);font-size:10px;font-weight:700;letter-spacing:2px;color:${c};margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--b)">${t} <span style="color:var(--txt3);font-size:9px">${n}</span></div>`;
+  const chdr = (t,n,c='#000') => `<div style="font-family:var(--cond);font-size:10px;font-weight:700;letter-spacing:2px;color:${c};margin-bottom:6px;padding-bottom:4px;border-bottom:1px solid var(--b)">${t} <span data-roll="ch-${t}" style="color:var(--txt3);font-size:9px">${n}</span></div>`;
 
   // sumAvail: sums fractional headcount (manual backups with RPT time count as fraction of shift)
   const sumAvail = list => sumHeadcount(list, assigned);
@@ -223,7 +223,7 @@ function _renderSummaryInner(el){
     <div style="font-size:9px;color:var(--txt);letter-spacing:2px;font-weight:700;margin-bottom:6px;padding-bottom:4px;border-bottom:2px solid var(--b)">TECHNICIANS</div>
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px">
       <div style="${col}">
-        <div style="font-family:var(--cond);font-size:10px;font-weight:700;letter-spacing:2px;color:var(--txt);margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid var(--b)">TECH (L/O) <span style="color:var(--txt3);font-size:9px">${loTechAvail}</span></div>
+        <div style="font-family:var(--cond);font-size:10px;font-weight:700;letter-spacing:2px;color:var(--txt);margin-bottom:4px;padding-bottom:4px;border-bottom:1px solid var(--b)">TECH (L/O) <span data-roll="lo-tech-avail" style="color:var(--txt3);font-size:9px">${loTechAvail}</span></div>
         ${slipShiftOn(document.getElementById('dp').value)?'<div class="np" style="font-size:8px;color:var(--txt3);margin-bottom:4px">Click name to toggle SS (3 max)</div>':''}
         ${numList(loTech, [], {ss:true})}
       </div>
@@ -260,7 +260,7 @@ function _renderSummaryInner(el){
   const wcAuthBannerHtml = (()=>{
     const warns=wcAuthWarningsForRoles();
     if(!warns.length) return '';
-    return `<div style="background:#F5F3FF;border:2px solid #7C3AED;border-radius:6px;padding:10px 14px;margin-bottom:10px">
+    return `<div style="background:var(--pbg);border:2px solid #7C3AED;border-radius:6px;padding:10px 14px;margin-bottom:10px">
       <div style="font-size:10px;font-weight:700;color:#7C3AED;letter-spacing:1px;margin-bottom:6px">⛔ WC PRIMARY AUTHORIZATION VIOLATION</div>
       ${warns.map(w=>`<div style="font-size:9px;color:#4C1D95;padding:2px 0">
         <b>${w.name}</b> is <b>not authorized</b> as WC Primary — assigned as <b>${w.role}</b>
@@ -274,17 +274,17 @@ function _renderSummaryInner(el){
     const expired=warns.filter(w=>w.status==='expired');
     const soon=warns.filter(w=>w.status==='soon');
     const isErr=expired.length>0;
-    const bg=isErr?'#FEF2F2':'#FEF3C7';
-    const border=isErr?'#DC2626':'#F59E0B';
-    const hdrColor=isErr?'#DC2626':'#B45309';
-    const rowColor=isErr?'#7F1D1D':'#78350F';
+    const bg=isErr?'var(--rbg)':'var(--ybg)';   // page colours, so dark mode follows
+    const border=isErr?'var(--red)':'var(--amber)';
+    const hdrColor=isErr?'var(--red)':'var(--amber)';
+    const rowColor='var(--txt)';
     return `<div style="background:${bg};border:2px solid ${border};border-radius:6px;padding:10px 14px;margin-bottom:10px">
       <div style="font-size:10px;font-weight:700;color:${hdrColor};letter-spacing:1px;margin-bottom:6px">🔖 ${warns.length} ADP ${isErr?'EXPIRY VIOLATION':'EXPIRY WARNING'}</div>
-      ${expired.map(w=>`<div style="font-size:9px;color:#7F1D1D;padding:2px 0;border-bottom:1px solid #FEE2E2">
+      ${expired.map(w=>`<div style="font-size:9px;color:#7F1D1D;padding:2px 0;border-bottom:1px solid var(--rbg)">
         <b>${w.name}</b> — ADP <b>EXPIRED ${Math.abs(w.days)} days ago</b> · assigned as <b>${w.role}</b>
         <span style="display:inline-block;margin-left:6px;background:#DC2626;color:#fff;font-size:7px;font-weight:800;border-radius:3px;padding:0 4px">INVALID</span>
       </div>`).join('')}
-      ${soon.map(w=>`<div style="font-size:9px;color:#78350F;padding:2px 0;border-bottom:1px solid #FDE68A">
+      ${soon.map(w=>`<div style="font-size:9px;color:#78350F;padding:2px 0;border-bottom:1px solid var(--ybg)">
         <b>${w.name}</b> — ADP expires in <b>${w.days} days</b> · assigned as <b>${w.role}</b>
         <span style="display:inline-block;margin-left:6px;background:#F59E0B;color:#000;font-size:7px;font-weight:800;border-radius:3px;padding:0 4px">RENEW SOON</span>
       </div>`).join('')}
@@ -371,10 +371,10 @@ function _renderSummaryInner(el){
     if(!conflicts.length) return '';
     const roleConflicts=conflicts.filter(c=>c.type==='role');
     const swapConflicts=conflicts.filter(c=>c.type==='swap');
-    return `<div style="background:#FEF2F2;border:2px solid #DC2626;border-radius:6px;padding:10px 14px;margin-bottom:10px">
+    return `<div style="background:var(--rbg);border:2px solid #DC2626;border-radius:6px;padding:10px 14px;margin-bottom:10px">
       <div style="font-size:10px;font-weight:700;color:#DC2626;letter-spacing:1px;margin-bottom:8px">⚠ ${conflicts.length} CONFLICT${conflicts.length>1?'S':''} DETECTED</div>
       ${roleConflicts.length?`<div style="font-size:9px;font-weight:700;color:#991B1B;margin-bottom:4px">ROLE ASSIGNMENTS AFFECTED:</div>
-        ${roleConflicts.map(c=>`<div style="font-size:9px;color:#7F1D1D;padding:3px 0;border-bottom:1px solid #FEE2E2">
+        ${roleConflicts.map(c=>`<div style="font-size:9px;color:#7F1D1D;padding:3px 0;border-bottom:1px solid var(--rbg)">
           ${c.msg}
           <span style="display:inline-block;margin-left:6px;background:#DC2626;color:#fff;font-size:7px;font-weight:800;border-radius:3px;padding:0 4px">${c.role}</span>
         </div>`).join('')}`:''}
@@ -384,7 +384,7 @@ function _renderSummaryInner(el){
           const suggestions=S.staff.filter(s=>effectiveDept(s)==='IRR'&&s.category==='TECH'&&isOnShiftFn(s)&&!assignedNames.has(displayName(s))).slice(0,5);
           const key=`cf_${c.name.replace(/\s/g,'_')}`;
           suggestions.forEach((s,i)=>{ _allocStore[`${key}_${i}`]={allocName:c.partner,allocDept:c.partnerDept,irrName:displayName(s)}; });
-          return `<div style="padding:4px 0;border-bottom:1px solid #FEE2E2">
+          return `<div style="padding:4px 0;border-bottom:1px solid var(--rbg)">
             <div style="font-size:9px;color:#7F1D1D;margin-bottom:4px">${c.msg}</div>
             ${suggestions.length?`<div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">
               <span style="font-size:8px;color:#991B1B;font-weight:700">SWAP WITH:</span>
@@ -473,8 +473,8 @@ function _renderSummaryInner(el){
           const rmk=(sr.remark||'').toUpperCase();
           const isExt=rmk.includes('EXT');
           const isHo=rmk.includes('HO');
-          const rowBg=done?'#D1FAE5':isExt?'#CFFAFE':isHo?'#FEF3C7':'transparent';
-          const rowTxt=done?'#065F46':isExt?'#0E7490':isHo?'var(--yellow)':'var(--txt)';
+          const rowBg=done?'var(--gbg)':isExt?'var(--tbg)':isHo?'var(--ybg)':'transparent';   // page colours, so dark mode follows
+          const rowTxt=done?'var(--green)':isExt?'var(--teal)':isHo?'var(--yellow)':'var(--txt)';
           return `<tr data-g-i="${i}" style="background:${rowBg};color:${rowTxt}">
           <td class="grid-handle" data-g-h="${i}" draggable="true" tabindex="0" title="Click to select the row · drag to move it · Ctrl+C / Ctrl+X / Ctrl+V" style="padding:1px 3px;border:1px solid var(--b);font-size:8px;color:var(--txt3)">${i+1}</td>
           <td style="padding:1px 3px;border:1px solid var(--b)"><input value="${sr.flight}" data-g-r="${i}" data-g-c="0" oninput="S.soc[${i}].flight=this.value;scheduleSave()" placeholder="LDG" style="background:transparent;border:none;color:${rowTxt};font-family:var(--mono);font-size:8px;width:32px;outline:none"></td>
@@ -580,20 +580,20 @@ function _renderSummaryInner(el){
               const lv=hCount(loArr),iv=hCount(irArr),wv=hCount(woArr),cv=hCount(cmArr),tot=lv+iv+wv+cv;
               if(!tot) return;
               html+=`<tr><td style="padding:3px 6px;color:var(--txt2);border:1px solid var(--b)">${lbl}</td>
-                <td style="padding:3px 6px;text-align:center;color:${lv?'var(--green)':'var(--txt3)'};border:1px solid var(--b)">${fmtN(lv)||'—'}</td>
-                <td style="padding:3px 6px;text-align:center;color:${iv?'var(--green)':'var(--txt3)'};border:1px solid var(--b)">${fmtN(iv)||'—'}</td>
-                <td style="padding:3px 6px;text-align:center;color:${wv?'var(--green)':'var(--txt3)'};border:1px solid var(--b)">${fmtN(wv)||'—'}</td>
-                <td style="padding:3px 6px;text-align:center;color:${cv?'var(--green)':'var(--txt3)'};border:1px solid var(--b)">${fmtN(cv)||'—'}</td>
-                <td style="padding:3px 6px;text-align:center;color:var(--amber);font-weight:700;border:1px solid var(--b)">${fmtN(tot)}</td></tr>`;
+                <td data-roll="hc-${cat}-lo" style="padding:3px 6px;text-align:center;color:${lv?'var(--green)':'var(--txt3)'};border:1px solid var(--b)">${fmtN(lv)||'—'}</td>
+                <td data-roll="hc-${cat}-ir" style="padding:3px 6px;text-align:center;color:${iv?'var(--green)':'var(--txt3)'};border:1px solid var(--b)">${fmtN(iv)||'—'}</td>
+                <td data-roll="hc-${cat}-wo" style="padding:3px 6px;text-align:center;color:${wv?'var(--green)':'var(--txt3)'};border:1px solid var(--b)">${fmtN(wv)||'—'}</td>
+                <td data-roll="hc-${cat}-cim" style="padding:3px 6px;text-align:center;color:${cv?'var(--green)':'var(--txt3)'};border:1px solid var(--b)">${fmtN(cv)||'—'}</td>
+                <td data-roll="hc-${cat}-all" style="padding:3px 6px;text-align:center;color:var(--amber);font-weight:700;border:1px solid var(--b)">${fmtN(tot)}</td></tr>`;
             });
             const tlo=hCount(excActingGL(loTech))+hCount(excActingGL(loLat)),ti=hCount(excActingGL(irTech))+hCount(excActingGL(irB1))+hCount(excActingGL(irB2));
             const tw=hCount(excActingGL(woTech))+hCount(excActingGL(woB1))+hCount(excActingGL(woB2)),tc=hCount(excActingGL(cimTech))+hCount(excActingGL(cimLat))+hCount(excActingGL(cimB1))+hCount(excActingGL(cimB2));
             html+=`<tr style="background:var(--surf2)"><td style="padding:3px 6px;color:var(--amber);font-weight:700;border:1px solid var(--b)">TOTAL</td>
-              <td style="padding:3px 6px;text-align:center;color:var(--amber);font-weight:700;border:1px solid var(--b)">${fmtN(tlo)}</td>
-              <td style="padding:3px 6px;text-align:center;color:var(--amber);font-weight:700;border:1px solid var(--b)">${fmtN(ti)}</td>
-              <td style="padding:3px 6px;text-align:center;color:var(--amber);font-weight:700;border:1px solid var(--b)">${fmtN(tw)}</td>
-              <td style="padding:3px 6px;text-align:center;color:var(--amber);font-weight:700;border:1px solid var(--b)">${fmtN(tc)}</td>
-              <td style="padding:3px 6px;text-align:center;color:var(--amber);font-weight:700;border:1px solid var(--b)">${fmtN(tlo+ti+tw+tc)}</td></tr>`;
+              <td data-roll="tot-lo" style="padding:3px 6px;text-align:center;color:var(--amber);font-weight:700;border:1px solid var(--b)">${fmtN(tlo)}</td>
+              <td data-roll="tot-ir" style="padding:3px 6px;text-align:center;color:var(--amber);font-weight:700;border:1px solid var(--b)">${fmtN(ti)}</td>
+              <td data-roll="tot-wo" style="padding:3px 6px;text-align:center;color:var(--amber);font-weight:700;border:1px solid var(--b)">${fmtN(tw)}</td>
+              <td data-roll="tot-cim" style="padding:3px 6px;text-align:center;color:var(--amber);font-weight:700;border:1px solid var(--b)">${fmtN(tc)}</td>
+              <td data-roll="tot-all" style="padding:3px 6px;text-align:center;color:var(--amber);font-weight:700;border:1px solid var(--b)">${fmtN(tlo+ti+tw+tc)}</td></tr>`;
             return html;
           })()}
         </table>

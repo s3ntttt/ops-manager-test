@@ -10,8 +10,8 @@
        picture by board.js, so the CSS and the canvas must keep the same hex.
      - KUL board row colours (charter yellow, MY purple, revision red) are read at a glance by the team.
 
-   Dark mode is body.dark. The KUL board does dark differently (html.kul-dark inverts the whole page, see kul.css), so the
-   dark tokens below skip any page marked data-dark-mode="invert", or it would be darkened twice and come out washed out. */
+   Dark mode is body.dark on every page, the KUL board included (it used to invert the whole page; since 6 Dec 2026 it
+   has real dark colours at the end of kul.css). Printing always uses the light colours. */
 
 :root {
   /* surfaces and lines */
@@ -46,36 +46,31 @@
           system font behind it, for the pages that load Inter but must still look right if it does not arrive */
 }
 
+/* Dark: warm charcoal with calmer colours (Wilsent picked it from the preview, 6 Dec 2026). Amber is the one accent;
+   green/red keep their meaning; purple (swap) and blue (backup) stay recognisable but dimmed so nothing glares at night. */
 body.dark {
-  --bg:#0D1117; --surf:#161B22; --surf2:#1C2128; --surf3:#21262D;
-  --b:#30363D; --b2:#444C56;
-  --amber:#F59E0B; --amber2:#FCD34D;
-  --txt:#E6EDF3; --txt2:#8B949E; --txt3:#6E7681;
-  --green:#3FB950; --gbg:#122120;
-  --blue:#58A6FF;  --bbg:#0D2137;
-  --orange:#FFA657;--obg:#2D1900;
-  --red:#F85149;   --rbg:#2D1117;
-  --purple:#BC8CFF;--pbg:#1E1435;
-  --yellow:#E3B341;--ybg:#2B2100;
-  --teal:#2DD4BF;  --tbg:#0A2520;
-  --shadow:0 1px 2px rgba(0,0,0,.4);
-  --shadow2:0 4px 16px rgba(0,0,0,.5);
+  --bg:#141416; --surf:#1D1D21; --surf2:#222227; --surf3:#2A2A30;
+  --b:#2E2E35; --b2:#3D3D45;
+  --amber:#E8A33D; --amber2:#F2C06B;
+  --txt:#ECEAE6; --txt2:#A9A6A0; --txt3:#85827C;
+  --green:#7CC4A0; --gbg:#1E2A24;
+  --blue:#8FB3E3;  --bbg:#1C2532;
+  --orange:#E9A06B;--obg:#2E2219;
+  --red:#E8857C;   --rbg:#2E1D1D;
+  --purple:#B9A2E8;--pbg:#25202F;
+  --yellow:#E3BE6A;--ybg:#2A2419;
+  --teal:#6FC2B6;  --tbg:#18282A;
+  --shadow:0 1px 2px rgba(0,0,0,.45);
+  --shadow2:0 4px 16px rgba(0,0,0,.55);
 }
-/* the KUL board inverts itself instead, so it must keep the light values */
-html[data-dark-mode="invert"] body.dark {
-  --bg:#F0F4F8; --surf:#FFFFFF; --surf2:#F8FAFC; --surf3:#EEF2F6;
-  --b:#D1DCE8; --b2:#B8C8D8;
-  --amber:#D97706; --amber2:#F59E0B;
-  --txt:#0D1B2A; --txt2:#2D4A6B; --txt3:#4A6E8A;
-  --green:#047857; --gbg:#ECFDF5;
-  --blue:#2563EB;  --bbg:#EFF6FF;
-  --orange:#EA580C;--obg:#FFF7ED;
-  --red:#DC2626;   --rbg:#FEF2F2;
-  --purple:#7C3AED;--pbg:#F5F3FF;
-  --yellow:#D97706;--ybg:#FFFBEB;
-  --teal:#0D9488;  --tbg:#F0FDFA;
-  --shadow:0 1px 2px rgba(13,27,42,.06);
-  --shadow2:0 4px 16px rgba(13,27,42,.10);
+/* Printing always uses the light colours: dark is for the screen only (6 Dec 2026). */
+@media print {
+  body.dark {
+    --bg:#FFFFFF; --surf:#FFFFFF; --surf2:#F8FAFC; --surf3:#EEF2F6; --b:#D1DCE8; --b2:#B8C8D8;
+    --amber:#D97706; --amber2:#F59E0B; --txt:#0D1B2A; --txt2:#2D4A6B; --txt3:#4A6E8A;
+    --green:#047857; --gbg:#ECFDF5; --blue:#2563EB; --bbg:#EFF6FF; --orange:#EA580C; --obg:#FFF7ED;
+    --red:#DC2626; --rbg:#FEF2F2; --purple:#7C3AED; --pbg:#F5F3FF; --yellow:#D97706; --ybg:#FFFBEB; --teal:#0D9488; --tbg:#F0FDFA;
+  }
 }
 
 /* ─────────────── motion every page shares (public/shared/motion.js adds the behaviour) ───────────────
@@ -142,3 +137,12 @@ body .bd-btn, body .sc-btn, body .hp-show { font-size: 13px; }         /* these 
 
 /* The "hidden" attribute always wins: the tap-size rule (display:inline-flex on buttons) must not show hidden buttons (Self-check, 6 Dec 2026). */
 [hidden] { display: none !important; }
+
+/* living numbers (motion.js opsRollApply): a changed number glows amber for a moment */
+.num-glow { animation: numGlow 1.2s ease; border-radius: 4px; }
+@keyframes numGlow { 0%, 35% { background-color: var(--ybg); box-shadow: 0 0 0 2px var(--amber); } 100% { background-color: transparent; box-shadow: 0 0 0 2px transparent; } }
+/* loading shimmer (motion.js opsSkeleton) */
+.ops-skel { display: flex; flex-direction: column; gap: 10px; padding: 6px 0; }
+.ops-skel span { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--surf3) 0%, var(--surf2) 45%, var(--surf3) 90%); background-size: 300% 100%; animation: opsShimmer 1.2s linear infinite; }
+@keyframes opsShimmer { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+@media (prefers-reduced-motion: reduce) { .num-glow, .ops-skel span { animation: none; } }

@@ -47,10 +47,12 @@ test('one source of colour: no page stylesheet sets its own chrome colour', () =
     assert.match(base, new RegExp('\\' + v + ':'), 'base.css is missing ' + v);
 });
 
-test('the KUL board keeps its own dark mode (whole-page invert), so base.css leaves its colours light', () => {
-  assert.match(read('public/kul/index.html'), /data-dark-mode="invert"/);
-  assert.match(read('public/kul/kul.css'), /html\.kul-dark \{ filter: invert\(1\)/);
-  assert.match(read('public/shared/base.css'), /html\[data-dark-mode="invert"\] body\.dark \{/);
+test('the KUL board has real dark colours (no whole-page invert) and prints light', () => {
+  assert.doesNotMatch(read('public/kul/index.html'), /data-dark-mode="invert"/);
+  assert.doesNotMatch(read('public/kul/kul.css'), /filter: invert/);
+  assert.match(read('public/kul/kul.css'), /@media screen \{\s*body\.dark/);
+  assert.match(read('public/kul/kul.css'), /body\.dark tr\.hl-amber td \{ background: #3A2C12/);
+  assert.match(read('public/shared/base.css'), /@media print \{\s*body\.dark \{/);
 });
 
 test('the Plot Board name colours still match what board.js draws into the picture', () => {

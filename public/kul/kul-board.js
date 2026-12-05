@@ -2640,13 +2640,19 @@ document.getElementById("buildBtn").addEventListener("click", async (ev) => {
   // Building reads the FGS list and the nicknames over the network and then does the whole board in one go, which on a
   // phone is a second or two with nothing happening. The button now spins and is locked, so it cannot be started twice.
   const stop = window.opsBusy ? window.opsBusy(ev.currentTarget) : function () {};
+  // the board area shimmers while it builds (picked from the preview, 6 Dec 2026); put back if the build fails
+  const box = document.getElementById("boardBox"), was = box ? box.innerHTML : "";
+  if (box && window.opsSkeleton) window.opsSkeleton(box, 6);
   try {
     await loadFgsList();
     if (document.getElementById("eobText").value.trim()) await loadRosterNicknames();
     await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));   // let the spinner show before the work
     try { runPipeline(); }
     catch (err) { document.getElementById("status").textContent = "Error: " + err.message; console.error(err); }
-  } finally { stop(); }
+  } finally {
+    stop();
+    if (box && box.querySelector(".ops-skel")) box.innerHTML = was;   // nothing was built: the old board comes back
+  }
 });
 
 document.getElementById("sampleBtn").addEventListener("click", () => {

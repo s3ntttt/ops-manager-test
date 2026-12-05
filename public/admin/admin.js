@@ -28,7 +28,7 @@
   }
 
   function runChecks() {
-    $("scChecks").textContent = ""; $("scChecks").appendChild(el("p", "sc-muted", "Running…"));
+    $("scChecks").textContent = ""; if (window.opsSkeleton) window.opsSkeleton($("scChecks"), 6); else $("scChecks").appendChild(el("p", "sc-muted", "Running…"));
     var stopBusy = window.opsBusy ? window.opsBusy($("scRun")) : function () {};      // the same spinner as every other page
     $("scRun").disabled = true;
     return api("GET", "/api/admin/health").then(function (d) {

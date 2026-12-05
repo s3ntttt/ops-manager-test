@@ -14,18 +14,32 @@ function motionSnapCards(){
   const cards=document.querySelectorAll('#content .panel.active .card');
   if(!cards.length||cards.length>250) return null;
   const snap={ key:(S._fbKey||(typeof fbKey==='function'?fbKey():'')), at:{} };
-  cards.forEach(c=>{ const id=_cardId(c); if(!id) return; const b=c.querySelector('.badge'); snap.at[id]={ r:c.getBoundingClientRect(), sig:c.className.replace(/\s*card-changed/g,'')+'|'+(b?b.textContent:'') }; });
+  cards.forEach(c=>{ const id=_cardId(c); if(!id) return; const b=c.querySelector('.badge'); let bc=null; try{ if(b){ const cs=getComputedStyle(b); bc={bg:cs.backgroundColor,fg:cs.color,bd:cs.borderColor}; } }catch(e){ /* no colours: the badge just fades in */ } snap.at[id]={ r:c.getBoundingClientRect(), sig:c.className.replace(/\s*card-changed/g,'')+'|'+(b?b.textContent:''), bc }; });
   return snap;
 }
+// A fresh page of cards (new date, shift or a roster just loaded): they rise in one after another, quickly (well under
+// half a second for the whole page, so nobody waits for it). Wilsent picked "page entrance" from the preview, 6 Dec 2026.
+function motionEnterCards(){
+  if(!MOTION_OK) return;
+  const cards=[...document.querySelectorAll('#content .panel.active .card')].slice(0,30);
+  cards.forEach((c,i)=>{ if(c.animate) c.animate([{opacity:0,transform:'translateY(10px)'},{opacity:1,transform:'none'}],{duration:300,delay:Math.min(i,14)*22,easing:'cubic-bezier(.2,.8,.2,1)',fill:'backwards'}); });
+}
 function motionAnimateCards(before){
-  if(!before||!MOTION_OK) return;
-  if(before.key!==(S._fbKey||(typeof fbKey==='function'?fbKey():''))) return;      // another date or shift: a fresh page, no gliding
+  if(!MOTION_OK) return;
+  if(!before||before.key!==(S._fbKey||(typeof fbKey==='function'?fbKey():''))){ motionEnterCards(); return; }
   document.querySelectorAll('#content .panel.active .card').forEach(c=>{
     const id=_cardId(c), was=id&&before.at[id]; if(!was) return;
     const r=c.getBoundingClientRect(), dx=was.r.left-r.left, dy=was.r.top-r.top;
     if((dx||dy)&&Math.abs(dx)+Math.abs(dy)<2000&&c.animate) c.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:380,easing:'cubic-bezier(.3,.8,.3,1)'});
     const b=c.querySelector('.badge'), sig=c.className.replace(/\s*card-changed/g,'')+'|'+(b?b.textContent:'');
-    if(sig!==was.sig){ c.classList.add('card-changed'); setTimeout(()=>c.classList.remove('card-changed'),1500); if(b) b.classList.add('badge-in'); }   // the new status badge flips in
+    if(sig!==was.sig){
+      c.classList.add('card-changed'); setTimeout(()=>c.classList.remove('card-changed'),1500);
+      // status change (picked from the preview, 6 Dec 2026): the badge fades from its old colour to the new one,
+      // and a card that just went off duty eases aside for a moment
+      if(b&&b.animate&&was.bc){ try{ const cs=getComputedStyle(b); b.animate([{backgroundColor:was.bc.bg,color:was.bc.fg,borderColor:was.bc.bd},{backgroundColor:cs.backgroundColor,color:cs.color,borderColor:cs.borderColor}],{duration:450,easing:'ease'}); }catch(e){ b.classList.add('badge-in'); } }
+      else if(b) b.classList.add('badge-in');
+      if(!dx&&!dy&&c.animate&&/\b(off|absent|leave|course|flying|xfer)\b/.test(c.className)) c.animate([{transform:'translateX(10px)',opacity:.6},{transform:'none',opacity:1}],{duration:420,easing:'cubic-bezier(.2,.8,.2,1)'});
+    }
   });
 }
 if(typeof renderAll==='function'){
@@ -144,3 +158,19 @@ if(typeof switchTab==='function'){
   const _revealSwitch=switchTab;
   switchTab=function(t){ const was=S.tab; const out=_revealSwitch.apply(this,arguments); if(t==='summary'&&was!=='summary') motionRevealSummary(); return out; };
 }
+
+// ── living numbers on the Summary (picked from the preview, 6 Dec 2026): a headcount that changes rolls to its new
+// value and glows, on the same date and shift only (a new date is a fresh page). See opsRollApply in /shared/motion.js.
+if(typeof renderSummary==='function'){
+  const _rollSummary=renderSummary;
+  renderSummary=function(){
+    const root=document.getElementById('panel-summary')||document.getElementById('cs');
+    const key=(S._fbKey||(typeof fbKey==='function'?fbKey():''));
+    const snap=(MOTION_OK&&root&&window.opsRollSnap)?window.opsRollSnap(root):null;
+    const out=_rollSummary.apply(this,arguments);
+    if(snap&&key===_rollKey&&window.opsRollApply) window.opsRollApply(root,snap);
+    _rollKey=key;
+    return out;
+  };
+}
+let _rollKey=null;

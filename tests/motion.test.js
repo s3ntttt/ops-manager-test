@@ -18,7 +18,9 @@ test('motion: everything is skipped when the device asks for reduced motion', ()
   const js = read('public/js/08c-motion.js'), css = read('public/css/style.css');
   const shared = read('public/shared/motion.js'), base = read('public/shared/base.css');
   assert.match(js, /prefers-reduced-motion: reduce/);
-  assert.match(js, /if\(!before\|\|!MOTION_OK\) return;/);
+  assert.match(js, /function motionAnimateCards\(before\)\{\s*if\(!MOTION_OK\) return;/);
+  assert.match(js, /function motionEnterCards\(\)\{\s*if\(!MOTION_OK\) return;/);
+  assert.match(js, /const snap=\(MOTION_OK&&root&&window\.opsRollSnap\)/);
   assert.match(shared, /prefers-reduced-motion: reduce/);          // the shared ripple and reveal stop too
   assert.match(shared, /if \(!OK\) return;/);
   assert.match(base, /@media \(prefers-reduced-motion: reduce\)/);
@@ -71,4 +73,35 @@ test('motion demo 2: menu ✕ + stagger, pop-open windows, badge flip, toast bar
 
 test('pre-plan snapshot picture: the Summary rise-in effect is removed from the copy (nothing invisible in the picture)', () => {
   assert.match(read('public/js/08b-preplan-image.js'), /\[wrap,\.\.\.wrap\.querySelectorAll\('\.rv'\)\]\.forEach\(n=>n\.classList&&n\.classList\.remove\('rv','rv-seen'\)\)/);
+});
+
+
+test('motion (6 Dec 2026): living numbers roll and glow, loading shimmer, status fade, page entrance, Plot Board slide', () => {
+  const js = read('public/js/08c-motion.js'), shared = read('public/shared/motion.js'), base = read('public/shared/base.css');
+  assert.match(shared, /win\.opsRollSnap = function/); assert.match(shared, /win\.opsRollApply = function/); assert.match(shared, /win\.opsSkeleton = function/);
+  assert.match(base, /\.num-glow \{ animation: numGlow/); assert.match(base, /\.ops-skel span \{/);
+  assert.match(base, /@media \(prefers-reduced-motion: reduce\) \{ \.num-glow, \.ops-skel span \{ animation: none; \} \}/);
+  assert.ok((read('public/js/05c-summary.js').match(/data-roll="/g) || []).length >= 11, 'Summary headcounts carry data-roll');
+  assert.match(js, /renderSummary=function\(\)\{/);
+  assert.match(js, /backgroundColor:was\.bc\.bg/);
+  assert.match(read('public/kul/kul-board.js'), /window\.opsSkeleton\(box, 6\)/);
+  assert.match(read('public/admin/admin.js'), /window\.opsSkeleton\(\$\("scChecks"\), 6\)/);
+  assert.match(read('public/board/board.js'), /stg\.animate\(\[\{ opacity: 0, transform: "translateX\("/);
+});
+
+test('motion: opsRollApply rolls a changed number to its exact new text and glows it', () => {
+  const vm = require('vm');
+  const frames = [];
+  const el = { t: '12', cls: new Set(), getAttribute: () => 'x', get textContent() { return this.t; }, set textContent(v) { this.t = v; },
+    classList: { add(c) { el.cls.add(c); }, remove(c) { el.cls.delete(c); } }, offsetWidth: 1 };
+  const root = { querySelectorAll: () => [el] };
+  const win = { matchMedia: () => ({ matches: false }), setTimeout: () => {}, requestAnimationFrame: f => frames.push(f) };
+  const doc = { addEventListener() {}, readyState: 'complete', querySelectorAll: () => [] };
+  vm.runInNewContext(read('public/shared/motion.js'), { window: win, document: doc, performance: { now: () => 0 }, IntersectionObserver: undefined });
+  const snap = win.opsRollSnap(root);
+  el.t = '10.5';
+  win.opsRollApply(root, snap);
+  assert.ok(el.cls.has('num-glow'));
+  while (frames.length) frames.shift()(1000);
+  assert.equal(el.t, '10.5', 'ends on the exact new text');
 });

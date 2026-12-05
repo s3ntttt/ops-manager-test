@@ -38,8 +38,6 @@
   function savedDark() { try { return win.localStorage.getItem(DARK_KEY) === "1"; } catch (e) { return false; } }
   function paintDark(dark) {
     if (doc.body && doc.body.classList) doc.body.classList.toggle("dark", dark);
-    var root = doc.documentElement;   // the KUL page has its own light-only colours: dark = a colour inversion of the whole page
-    if (root && root.dataset && root.dataset.darkMode === "invert") root.classList.toggle("kul-dark", dark);
     var b = doc.getElementById("darkToggle");
     if (b) b.textContent = dark ? "☀ LIGHT" : "🌙 DARK";
   }

@@ -217,7 +217,13 @@
   }
 
   /* ---------- boards and switching date / shift / group ---------- */
-  function selectBoard(i) { resetZoom(); st.cur = i; st.sel = null; st.armed = null; $("armedNote").hidden = true; $("stage").classList.remove("placing"); $("sizeRange").value = B().size; note(""); showPhoto(); }
+  function selectBoard(i) {
+    var from = st.cur;
+    resetZoom(); st.cur = i; st.sel = null; st.armed = null; $("armedNote").hidden = true; $("stage").classList.remove("placing"); $("sizeRange").value = B().size; note(""); showPhoto();
+    // the next board slides in from the side you moved to (smooth tabs, picked from the preview 6 Dec 2026)
+    var stg = $("stage"), calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (stg && stg.animate && !calm && from !== i && from != null) stg.animate([{ opacity: 0, transform: "translateX(" + (i > from ? 18 : -18) + "px)" }, { opacity: 1, transform: "none" }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
 
   function openKey(list) {
     var key = keyOf(list);

@@ -1,6 +1,6 @@
 /* Every colour below comes from /shared/base.css, so this page matches the rest of the app. The accent used to be
-     blue here while every other page was amber; it is amber now. Dark mode on this page is still the whole-page
-     inversion further down, so base.css keeps the light values for this page. */
+     blue here while every other page was amber; it is amber now. Dark mode is real dark colours (6 Dec 2026), see the
+     "dark mode" block at the end; it used to invert the whole page, which turned the highlight rows muddy. */
   body {
     --ink: var(--txt);
     --muted: var(--txt2);
@@ -191,9 +191,6 @@
   /* title row with the shared side-menu button */
   .kul-title { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
   .kul-title h1 { margin: 0; }
-  /* dark mode on this page = colour inversion of the whole page (this page only has light colours); hues are kept */
-  html.kul-dark { filter: invert(1) hue-rotate(180deg); background: #f7f8fa; }
-  @media print { html.kul-dark { filter: none; } }
 
 /* EOB names not found on the roster (kul-board.js renderEobNickBox) */
 .eob-nick { margin:0 0 14px; padding:12px; border:2px solid #D97706; border-radius:8px; background:#FFFBEB; }
@@ -229,3 +226,35 @@ td.rev-chg { color:#DC2626 !important; font-weight:700; }
 .wb-note { font-size: 11px; color: var(--muted, #666); margin: 0; }
 .wb-col li.wb-red { color: #DC2626; }
 @media print { .wb-col li.wb-red { color: #DC2626 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* ---- dark mode (screen only: printing always uses the light colours above) ----
+   Each highlight keeps its colour, dimmed, so amber/violet/blue rows still mean the same thing at night. */
+@media screen {
+  body.dark input[type="file"], body.dark input[type="date"], body.dark textarea { background: var(--surf2); color: var(--ink); }
+  body.dark .btn-primary { color: #1A1408; }
+  body.dark th { background: #22252B; }
+  body.dark tr:nth-child(even) td { background: #1A1C21; }
+  body.dark tr.hl-amber td { background: #3A2C12 !important; color: #F6D9A6; }
+  body.dark tr.hl-violet td { background: #2E2440 !important; color: #DCCBFA; }
+  body.dark td.td-blue-arrival { background: #1C2B44 !important; color: #BFD6F7; }
+  body.dark tr.cancelled td { color: #6E7076 !important; background: #1E1F23 !important; }
+  body.dark tr.flagged td:first-child { border-left-color: #E8A33D !important; }
+  body.dark .legend-swatch.flag { background: transparent; border-left-color: #E8A33D; }
+  body.dark .legend-swatch.grey { background: #1E1F23; border-color: #4A4C52; }
+  body.dark .legend-swatch.amber { background: #3A2C12; border-color: #8A6A2E; }
+  body.dark .legend-swatch.violet { background: #2E2440; border-color: #6F5A98; }
+  body.dark .legend-swatch.blue { background: #1C2B44; border-color: #4C6E9E; }
+  body.dark .report-detail, body.dark .soc-pick-none, body.dark .soc-pick-opt { color: var(--muted); }
+  body.dark td.rev-chg, body.dark .legend-text-red, body.dark .wb-col li.wb-red { color: #F87171 !important; }
+  body.dark .eob-nick { background: #2A2419; border-color: #8A6A2E; }
+  body.dark .eob-nick h3, body.dark .eob-nick-msg { color: #F2C06B; }
+  body.dark .eob-nick-help { color: #E3CFA3; }
+  body.dark .eob-nick-table th, body.dark .eob-nick-table td { border-bottom-color: #4A3B1E; }
+  body.dark .eob-nick-table input { background: var(--surf2); color: var(--ink); border: 1px solid var(--line); }
+  @keyframes rowFlashDark { 0%, 60% { background: #5A4314; } 100% { background: transparent; } }
+  body.dark tr.row-flash td { animation-name: rowFlashDark; }
+}
+@media screen and (pointer: coarse) {
+  body.dark .table-scroll tbody tr:nth-child(even) td:first-child { background: #1A1C21; }
+  body.dark .table-scroll th:first-child, body.dark .table-scroll thead th { background: #22252B; }
+}

@@ -48,4 +48,41 @@
   }
   if (doc.readyState === "loading") doc.addEventListener("DOMContentLoaded", reveal); else reveal();
   win.opsReveal = reveal;                                   // pages that build cards later can call this again
+
+  // ---- living numbers (Wilsent picked them from the preview, 6 Dec 2026) ----
+  // Any element with data-roll="<name>" keeps its number between redraws: when a page redraws and the number changed,
+  // it rolls from the old value to the new one and glows amber for a moment, so a changed headcount catches your eye.
+  // opsRollSnap(root) before the redraw, opsRollApply(root, snap) after it.
+  function asNum(t) { t = String(t == null ? "" : t).trim(); return /^-?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : null; }
+  win.opsRollSnap = function (root) {
+    var m = {}; if (!root || !root.querySelectorAll) return m;
+    [].forEach.call(root.querySelectorAll("[data-roll]"), function (e) { m[e.getAttribute("data-roll")] = e.textContent; });
+    return m;
+  };
+  win.opsRollApply = function (root, before) {
+    if (!root || !root.querySelectorAll || !before) return;
+    [].forEach.call(root.querySelectorAll("[data-roll]"), function (e) {
+      var was = before[e.getAttribute("data-roll")], now = e.textContent;
+      if (was === undefined || was === now) return;
+      e.classList.remove("num-glow"); void e.offsetWidth; e.classList.add("num-glow");
+      win.setTimeout(function () { e.classList.remove("num-glow"); }, 1300);
+      var a = asNum(was), b = asNum(now); if (a === null || b === null || !win.requestAnimationFrame) return;
+      var dec = (String(now).split(".")[1] || "").length, t0 = null;
+      (function step(t) {
+        if (t0 === null) t0 = t;
+        var k = Math.min(1, (t - t0) / 550), v = a + (b - a) * (1 - Math.pow(1 - k, 3));
+        e.textContent = k < 1 ? v.toFixed(dec) : now;
+        if (k < 1) win.requestAnimationFrame(step);
+      })(performance.now());
+    });
+  };
+
+  // ---- loading shimmer: grey bars that sweep while something loads (replaces a bare "Running…" / blank box) ----
+  win.opsSkeleton = function (box, rows) {
+    if (!box || !doc.createElement) return;
+    box.textContent = "";
+    var w = doc.createElement("div"); w.className = "ops-skel"; w.setAttribute("aria-label", "Loading");
+    for (var i = 0; i < (rows || 4); i++) { var r = doc.createElement("span"); r.style.width = [88, 64, 76, 52, 70, 58][i % 6] + "%"; w.appendChild(r); }
+    box.appendChild(w);
+  };
 })();

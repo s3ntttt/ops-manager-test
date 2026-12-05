@@ -114,16 +114,12 @@ test('menu: dark/light is one saved choice (opsDark) used by both pages', () => 
   assert.equal(p.byId.darkToggle.textContent, '🌙 DARK');
   p.win.opsToggleDark();
   assert.equal(p.store.opsDark, '1');
-  // KUL page: dark = colour inversion on <html>
-  const k = runMenu({ pathname: '/kul/', invertRoot: true });
-  assert.ok(!k.root.cls.has('kul-dark'));
+  // KUL page: the same body.dark as every page (real dark colours since 6 Dec 2026, no more whole-page invert)
+  const k = runMenu({ pathname: '/kul/' });
   k.win.opsToggleDark();
-  assert.ok(k.root.cls.has('kul-dark'));
-  k.win.opsToggleDark();
+  assert.ok(k.body.cls.has('dark'));
   assert.ok(!k.root.cls.has('kul-dark'));
-  assert.match(kulHtml, /<html[^>]*data-dark-mode="invert"/);
-  assert.match(read('public/kul/kul.css'), /html\.kul-dark\s*\{\s*filter:\s*invert/);
-  assert.match(read('public/kul/kul.css'), /@media print \{ html\.kul-dark \{ filter: none; \} \}/);
+  assert.doesNotMatch(kulHtml, /data-dark-mode="invert"/);
 });
 
 test('menu: CONFIG opens the real window on the roster page, and goes to the roster page on KUL', () => {

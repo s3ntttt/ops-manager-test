@@ -45,11 +45,11 @@
         el.style.cssText = "position:sticky;top:0;z-index:9999;padding:8px 14px;font:13px/1.4 system-ui,sans-serif;text-align:center";
         document.body.insertBefore(el, document.body.firstChild);
       }
-      el.style.background = bad ? "#FDE8E8" : "#FEF3C7";
-      el.style.color = bad ? "#9B1C1C" : "#92400E";
+      el.style.background = bad ? "var(--rbg, #FDE8E8)" : "var(--ybg, #FEF3C7)";   // page colours, so it follows dark mode
+      el.style.color = bad ? "var(--red, #9B1C1C)" : "var(--amber, #92400E)";
       el.innerHTML = "";
       el.appendChild(document.createTextNode(msg + " "));
-      var a = document.createElement("a"); a.href = "/"; a.textContent = "Open the OPS Manager"; el.appendChild(a);
+      var a = document.createElement("a"); a.href = "/"; a.textContent = "Open the OPS Manager"; a.style.color = "inherit"; a.style.fontWeight = "600"; el.appendChild(a);
     } catch (e) { /* the page is not built yet: the login message is shown by the page itself */ }
   }
 

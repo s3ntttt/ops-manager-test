@@ -342,7 +342,7 @@ function renderAllocPreview(parsed){
     const allocSet=new Set(allNames.map(n=>{const s=matchStaff(n);return s?resolveDisplayName(s):n;}));
     const irrPool=S.staff.filter(s=>effectiveDept(s)==='IRR'&&s.category==='TECH'&&isOnShiftFn(s)&&!allocSet.has(displayName(s)));
 
-    html+=`<div style="background:#FFF7ED;border:1px solid var(--orange);border-radius:6px;padding:10px 12px;margin-bottom:10px">
+    html+=`<div style="background:var(--obg);border:1px solid var(--orange);border-radius:6px;padding:10px 12px;margin-bottom:10px">
       <b style="color:var(--orange);font-size:10px">⚠ ${warnings.length} STAFF NEED SWAP / TRANSFER TO IRREG</b>
       <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px">`;
 
@@ -373,7 +373,7 @@ function renderAllocPreview(parsed){
     html+=`</div></div>`;
   }
 
-  if(notFound.length) html+=`<div style="background:#FEF2F2;border:1px solid var(--red);border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:10px">
+  if(notFound.length) html+=`<div style="background:var(--rbg);border:1px solid var(--red);border-radius:6px;padding:8px 12px;margin-bottom:10px;font-size:10px">
     <b style="color:var(--red)">✗ ${notFound.length} name(s) not found:</b> ${notFound.join(', ')}
   </div>`;
 
