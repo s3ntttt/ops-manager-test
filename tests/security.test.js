@@ -119,3 +119,8 @@ test('Dependabot watches the packages', () => {
   assert.match(d, /package-ecosystem: npm/);
   assert.match(d, /interval: weekly/);
 });
+
+test('Self-check retries writing the access list (rules published after the server started)', () => {
+  const src = read('lib/admin.js');
+  assert.match(src, /if \(access\.state !== 'ok' && lastMap\) await within\(syncAccess\(lastMap\)\)/);
+});
