@@ -29,6 +29,7 @@
 
   function runChecks() {
     $("scChecks").textContent = ""; $("scChecks").appendChild(el("p", "sc-muted", "Running…"));
+    var stopBusy = window.opsBusy ? window.opsBusy($("scRun")) : function () {};      // the same spinner as every other page
     $("scRun").disabled = true;
     return api("GET", "/api/admin/health").then(function (d) {
       var box = $("scChecks"); box.textContent = "";
@@ -40,7 +41,7 @@
       });
       $("scCheckedAt").textContent = "checked " + new Date(d.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     }).catch(function (e) { if (e && e.gate) gate(e.gate); else { $("scChecks").textContent = "Could not run the checks: " + (e.message || e); } })
-      .then(function () { $("scRun").disabled = false; });
+      .then(function () { stopBusy(); $("scRun").disabled = false; });
   }
 
   // Errors are grouped by how much they matter (the server says: high, medium, low), then the same message from
@@ -191,21 +192,24 @@
       .catch(function (e) { pushSay("Not turned on: " + (e.message || e)); });
   });
   $("scAiTest").addEventListener("click", function () {
-    var b = $("scAiTest"); b.disabled = true; $("scAiState").textContent = "Asking Claude…";
+    var b = $("scAiTest"), stopAi = window.opsBusy ? window.opsBusy(b) : function () {};
+    b.disabled = true; $("scAiState").textContent = "Asking Claude…";
     post("/api/admin/ai/test").then(function (r) {
       $("scAiState").textContent = r.ok ? "Key works: " + r.model + " answered \u201c" + (r.reply || "") + "\u201d." : "Not working: " + r.error;
       runChecks();
     }).catch(function (e) { $("scAiState").textContent = "Test failed: " + e.message; })
-      .then(function () { b.disabled = false; });
+      .then(function () { stopAi(); b.disabled = false; });
   });
-  $("scPushTest").addEventListener("click", function () {
+  $("scPushTest").addEventListener("click", function (ev) {
+    var stopPt = window.opsBusy ? window.opsBusy(ev.currentTarget) : function () {};
     post("/api/admin/push/test").then(function (r) {
+      stopPt();
       if (!r.devices) { pushSay("The server has no device turned on. Tap \"Turn off for this device\", then \"Turn on for this device\" again."); pushButtons(false); return; }
       pushSay("Test sent to " + r.sent + " of " + r.devices + " device(s)" + (r.removed ? ", " + r.removed + " old one(s) removed" : "") +
         (r.failed && r.failed.length ? ". Failed: " + r.failed.join(" | ") : ". It should arrive in a few seconds.") +
         (r.discord && r.discord !== "off" ? " Discord: " + r.discord + "." : ""));
     })
-      .catch(function (e) { pushSay("Test failed: " + e.message); });
+      .catch(function (e) { stopPt(); pushSay("Test failed: " + e.message); });
   });
   $("scPushOff").addEventListener("click", function () {
     pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {

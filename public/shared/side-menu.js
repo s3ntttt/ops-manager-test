@@ -171,6 +171,21 @@
     if (m && m.classList.contains("open") && e.target && e.target.closest && e.target.closest("#side-menu .side-item, #side-menu #darkToggle")) win.closeMenu();
   });
   doc.addEventListener("keydown", function (e) { if (e.key === "Escape") win.closeMenu(); });
+  /* ---- "working" feedback, used by every page for anything slow (Wilsent, 5 Dec 2026) ----
+     opsBusy(btn) locks the button and puts a spinner in it; call the function it returns when the job is over.
+     Before this, the KUL board's Build and the Plot Board's Download and Share gave no sign at all, so a second tap
+     could start the same job twice. opsBusy(btn, promise) does the same and clears itself when the promise settles. */
+  win.opsBusy = function (btn, promise) {
+    if (!btn || !btn.classList) return function () {};
+    if (btn.classList.contains("ops-busy")) return function () {};        // already running: a second tap does nothing
+    btn.classList.add("ops-busy");
+    var was = btn.disabled; btn.disabled = true;
+    var done = false;
+    var stop = function () { if (done) return; done = true; btn.classList.remove("ops-busy"); btn.disabled = was; };
+    if (promise && typeof promise.then === "function") promise.then(stop, stop);
+    return stop;
+  };
+
   /* ---- "done" feedback for COPY / SHARE / Handover buttons: green with a tick and a small burst for a moment ---- */
   win.opsDone = function (btn, label) {
     if (!btn || !btn.classList) return;

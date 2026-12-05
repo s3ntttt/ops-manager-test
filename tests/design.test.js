@@ -72,3 +72,66 @@ test('the printed KUL board table keeps the system font, so the columns do not r
   const t = css.slice(css.indexOf('\n  table {'), css.indexOf('\n  th, td'));
   assert.match(t, /font-family: -apple-system/);
 });
+
+test('one tap size: every page\'s buttons reach 44px on a phone or tablet (small in-card buttons stay smaller)', () => {
+  const base = read('public/shared/base.css');
+  const touch = base.slice(base.indexOf('@media (pointer: coarse)'));
+  for (const cls of ['.bd-btn', '.sc-btn', '.btn-primary', '.btn-secondary', '.hp-show', '.bd-tab', '.menu-btn'])
+    assert.ok(touch.includes(cls), 'not sized for a finger: ' + cls);
+  // the menu button is three stacked lines: centring them like the other buttons collapses them to nothing
+  assert.doesNotMatch(base.match(/body \.bd-btn[^{]*\{[^}]*align-items: center[^}]*\}/)[0], /\.menu-btn/);
+  assert.match(touch, /min-height: 44px/);
+  assert.match(touch, /html\.mode-phone body \.btn \{ min-height: 44px; \}/);
+  assert.match(touch, /\.btn-sm[^}]*min-height: 36px/);                      // inside a staff card: left small on purpose
+  assert.match(base, /body \.bd-btn, body \.sc-btn, body \.hp-show \{ font-size: 13px; \}/);
+});
+
+test('one "working" state: opsBusy locks a button, spins, and a second tap does nothing', () => {
+  const menu = read('public/shared/side-menu.js');
+  assert.match(menu, /win\.opsBusy = function \(btn, promise\)/);
+  assert.match(menu, /if \(btn\.classList\.contains\("ops-busy"\)\) return function \(\) \{\};/);
+  assert.match(read('public/shared/base.css'), /\.ops-busy \{[^}]*pointer-events: none/);
+  // wired into every slow action
+  assert.match(read('public/kul/kul-board.js'), /window\.opsBusy\(ev\.currentTarget\)/);          // Build
+  assert.match(read('public/board/board.js'), /function busy\(ev, p\) \{ if \(window\.opsBusy\)/); // Download / Share / Handover
+  assert.match(read('public/admin/admin.js'), /window\.opsBusy\(\$\("scRun"\)\)/);                 // Run checks
+  assert.match(read('public/index.html'), /opsBusy\(this, loadRoster\(\)\)/);                      // Load roster
+});
+
+test('KUL: the boxes fold after a build, with a way back to them and to the board', () => {
+  const js = read('public/kul/kul-board.js'), css = read('public/kul/kul.css'), html = read('public/kul/index.html');
+  assert.match(js, /foldInputs\(true\);/);
+  assert.match(js, /closest\("\.input-card > h2"\)/);                        // a heading opens its own box again
+  assert.match(css, /\.input-card\.folded > \*:not\(h2\) \{ display: none; \}/);
+  assert.match(html, /id="jumpBtn"/); assert.match(html, /id="openInputsBtn"/);
+});
+
+test('KUL board on a phone or tablet: the header row and the REG column stay in view, and printing is untouched', () => {
+  const css = read('public/kul/kul.css');
+  const touch = css.slice(css.indexOf('@media (pointer: coarse)'), css.indexOf('/* a validation line'));
+  assert.match(touch, /\.table-scroll thead th \{ position: sticky; top: 0;/);
+  assert.match(touch, /\.table-scroll th:first-child, \.table-scroll td:first-child \{ position: sticky; left: 0;/);
+  assert.match(touch, /tbody td:first-child \{ background: var\(--card\); \}/);   // not see-through while scrolling
+  const print = css.slice(css.indexOf('@media print'));
+  assert.match(print, /\.table-scroll th, \.table-scroll td \{ position: static !important; \}/);
+});
+
+test('KUL: a validation line finds its flight or registration, and ordinary words are not mistaken for one', () => {
+  const js = read('public/kul/kul-board.js');
+  const src = js.slice(js.indexOf('const REPORT_WORDS'), js.indexOf('function boardRowFor'));
+  const ctx = { Set };
+  new Function('ctx', 'with (ctx) { ' + src + '; ctx.reportToken = reportToken; }')(ctx);
+  assert.equal(ctx.reportToken('1 negative turnaround(s): OD643'), 'OD643');
+  assert.equal(ctx.reportToken('9M-LRV has no departure'), '9M-LRV');
+  assert.equal(ctx.reportToken('PK-LAJ charter'), 'PK-LAJ');
+  assert.equal(ctx.reportToken('LFG and LFJ SOC were not plotted'), 'LFG');
+  assert.equal(ctx.reportToken('MY 5003 arrives late'), 'MY5003');
+  assert.equal(ctx.reportToken('Data checks: all 4 passed'), '');            // nothing to jump to
+  assert.equal(ctx.reportToken('BAY not loaded yet'), '');
+  // a word like OPS can still slip through the three-letter guess, so a line only becomes tappable when
+  // boardRowFor() finds the aircraft on the board (it needs a "-" in front for a three-letter token)
+  const js2 = read('public/kul/kul-board.js');
+  assert.match(js2, /const needle = \/\^\[A-Z\]\{3\}\$\/\.test\(t\) \? "-" \+ t : t;/);
+  assert.match(js2, /l\.classList\.toggle\("report-link", on\)/);
+  assert.match(js2, /linkReport\(\);\s*foldInputs\(true\);/);
+});

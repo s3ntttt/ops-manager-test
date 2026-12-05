@@ -1633,6 +1633,47 @@ function escHtml(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+/* ---------------- tapping a validation line jumps to that row on the board (Wilsent, 5 Dec 2026) ----------------
+   "1 negative turnaround(s): OD643" told you there was a problem but not where, so you hunted through 78 rows. */
+const REPORT_WORDS = new Set(["SOC","PDSC","FGS","EOB","KUL","STD","STA","REG","BAY","ARR","DEP","REV","NEW","ALL","AND","NOT","TOW","OCC","MCC","PDF","NIL","TBA","OUT","FLT"]);
+function reportToken(text) {
+  const t = String(text || "");
+  const reg = t.match(/\b[0-9A-Z]{2}-[A-Z]{3}\b/);                                   // 9M-LRV, PK-LAJ
+  if (reg) return reg[0];
+  const flt = t.match(/\b(?:OD|ID|MY|JT|IU|AK|MH|QZ)\s?\d{2,4}\b/);                 // OD643, MY5003
+  if (flt) return flt[0].replace(/\s/, "");
+  const short = (t.match(/\b[A-Z]{3}\b/g) || []).find(w => !REPORT_WORDS.has(w));    // LFG, written short in the report
+  return short || "";
+}
+function boardRowFor(token) {
+  const t = String(token || "").toUpperCase();
+  if (!t) return null;
+  // a three-letter token is only a registration if the board has one ending in it, so ordinary words never match
+  const needle = /^[A-Z]{3}$/.test(t) ? "-" + t : t;
+  for (const tr of document.querySelectorAll("#boardBox tbody tr")) {
+    if (tr.textContent.toUpperCase().includes(needle)) return tr;
+  }
+  return null;
+}
+// after the board is on the page: a line is tappable only when its flight or aircraft is really on it
+function linkReport() {
+  document.querySelectorAll("#reportBox .report-line[data-find]").forEach(l => {
+    const token = l.getAttribute("data-find");
+    const on = !!boardRowFor(token);
+    l.classList.toggle("report-link", on);
+    if (on) l.title = "Show " + token + " on the board"; else l.removeAttribute("title");
+  });
+}
+document.addEventListener("click", (e) => {
+  const link = e.target && e.target.closest && e.target.closest(".report-link");
+  if (!link || (e.target.closest && e.target.closest(".report-detail"))) return;
+  const tr = boardRowFor(link.getAttribute("data-find") || "");
+  if (!tr) return;
+  tr.scrollIntoView({ behavior: "smooth", block: "center" });
+  tr.classList.remove("row-flash"); void tr.offsetWidth; tr.classList.add("row-flash");
+  setTimeout(() => tr.classList.remove("row-flash"), 2200);
+});
+
 function renderReport(report, allOk) {
   const box = document.getElementById("reportBox");
   box.innerHTML = "";
@@ -1644,6 +1685,8 @@ function renderReport(report, allOk) {
     const head = `<span class="tag ${cls}">${tag}</span>${escHtml(text)}`;
     if (detail && detail.length) wrap.innerHTML = `<details><summary>${head}</summary><div class="report-detail">${detail.map(d => `<div>${escHtml(d)}</div>`).join("")}</div></details>`;
     else wrap.innerHTML = head;
+    const token = reportToken([text].concat(detail || []).join(" "));      // a flight number or registration to jump to
+    if (token) wrap.setAttribute("data-find", token);                      // linkReport() below decides if it is tappable
     box.appendChild(wrap);
   };
   const overall = document.createElement("div");
@@ -1972,7 +2015,33 @@ function runPipeline() {
   }, e => { statusNow.textContent += " NOT saved (" + ((e && (e.code || e.message)) || e) + ")."; });
   const bayNote = bayDataProvided ? `${statusRecords.length} status-only tail(s).` : "no bay allotment yet — BAY column left blank, paste it in and rebuild to fill it.";
   statusEl.textContent = `Built ${rows.length} board row(s), ${bayNote} ${allOk ? "All validation checks passed." : "Validation found issues — see report below."}${carryOverNote}`;
+  linkReport();
+  foldInputs(true);
 }
+
+/* ---------------- boxes 1 to 6: folded once the board is built (Wilsent, 5 Dec 2026) ----------------
+   On a phone the board started about 4,866px down the page, six screens past boxes already filled in. After a build
+   the boxes fold to their headings; tap a heading to open that one, or "Open the boxes above" for all of them. */
+function inputCards() { return Array.from(document.querySelectorAll(".input-card")); }
+function foldInputs(on) {
+  inputCards().forEach(c => c.classList.toggle("folded", !!on));
+  const jump = document.getElementById("jumpBtn"), open = document.getElementById("openInputsBtn");
+  if (jump) jump.hidden = !on;
+  if (open) open.hidden = !on;
+}
+document.addEventListener("click", (e) => {
+  const h = e.target && e.target.closest && e.target.closest(".input-card > h2");
+  if (h) h.parentNode.classList.toggle("folded");
+});
+document.getElementById("jumpBtn").addEventListener("click", () => {
+  const b = document.getElementById("boardCard");
+  if (b) b.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+document.getElementById("openInputsBtn").addEventListener("click", () => {
+  foldInputs(false);
+  const first = document.querySelector(".input-card");
+  if (first) first.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 
 const HIGHLIGHT_FILL_ARGB = {
   amber: "FFFDECC8",
@@ -2501,11 +2570,17 @@ async function loadFgsList() {
   try { const raw = localStorage.getItem("ops_fgs"); if (raw) FGS_LIST = JSON.parse(raw) || null; } catch (e) { /* ignore */ }
 }
 
-document.getElementById("buildBtn").addEventListener("click", async () => {
-  await loadFgsList();
-  if (document.getElementById("eobText").value.trim()) await loadRosterNicknames();
-  try { runPipeline(); }
-  catch (err) { document.getElementById("status").textContent = "Error: " + err.message; console.error(err); }
+document.getElementById("buildBtn").addEventListener("click", async (ev) => {
+  // Building reads the FGS list and the nicknames over the network and then does the whole board in one go, which on a
+  // phone is a second or two with nothing happening. The button now spins and is locked, so it cannot be started twice.
+  const stop = window.opsBusy ? window.opsBusy(ev.currentTarget) : function () {};
+  try {
+    await loadFgsList();
+    if (document.getElementById("eobText").value.trim()) await loadRosterNicknames();
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));   // let the spinner show before the work
+    try { runPipeline(); }
+    catch (err) { document.getElementById("status").textContent = "Error: " + err.message; console.error(err); }
+  } finally { stop(); }
 });
 
 document.getElementById("sampleBtn").addEventListener("click", () => {

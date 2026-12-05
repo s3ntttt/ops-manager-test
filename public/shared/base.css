@@ -100,3 +100,41 @@ html[data-dark-mode="invert"] body.dark {
   .btn-primary:active,.btn-secondary:active,.bd-btn:active,.sc-btn:active,.bd-tab:active,.bd-chip:active,.hp-show:active { transform:none; }
   .rv { opacity:1; transform:none; transition:none; }
 }
+
+/* ─────────────── one tap size for every button on every page (Wilsent, 5 Dec 2026) ───────────────
+   Measured on a 390px phone before this: the median button was 30px tall on the Plot Board, 31px on Self-check and
+   35px on the KUL board, against 44px that a finger needs. The Roster was already 40px, so only the rules below bring
+   the rest up to it. The selectors start with "body" so they beat each page's own button rule, which loads after this
+   file. Buttons inside a staff card (.btn-sm) stay smaller on purpose: making them finger-size would double the length
+   of the roster list. Every toolbar on every page already wraps, so taller buttons take another line, never overflow. */
+body .bd-btn, body .sc-btn, body .btn-primary, body .btn-secondary, body .hp-show, body .hp-tour,
+body .bd-tab, body label.bd-btn {
+  min-height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+}
+/* the menu button keeps its own layout: it is three stacked lines, and centring them would collapse them to nothing */
+body .menu-btn { min-height: 36px; }
+body .bd-btn, body .sc-btn, body .hp-show { font-size: 13px; }         /* these three pages were 12px, the KUL board 13px */
+
+/* a finger, not a mouse: phones and tablets */
+@media (pointer: coarse) {
+  body .bd-btn, body .sc-btn, body .btn-primary, body .btn-secondary, body .hp-show, body .hp-tour,
+  body .bd-tab, body label.bd-btn { min-height: 44px; padding-left: 14px; padding-right: 14px; }
+  body .menu-btn { min-height: 44px; height: 44px; width: 44px; }
+  html.mode-phone body .btn { min-height: 44px; }                       /* the Roster's own buttons, up from 40px */
+  html.mode-tablet body .btn { min-height: 40px; }
+  html.mode-phone body .btn-sm, html.mode-tablet body .btn-sm { min-height: 36px; }   /* inside a staff card: unchanged */
+}
+
+/* ─────────────── one "working" look for a button that is busy (window.opsBusy, /shared/side-menu.js) ───────────────
+   Until now every slow action behaved differently: the KUL board's Build and the Plot Board's Download and Share gave
+   no sign at all, so a second tap started the job twice. */
+.ops-busy { position: relative; color: transparent !important; pointer-events: none; }
+.ops-busy > * { visibility: hidden; }
+.ops-busy::after {
+  content: ""; position: absolute; top: 50%; left: 50%; width: 15px; height: 15px; margin: -8px 0 0 -8px;
+  border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; opacity: .9;
+  color: var(--txt2); animation: opsSpin .7s linear infinite;
+}
+@keyframes opsSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ops-busy::after { animation-duration: 2s; } }

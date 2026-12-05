@@ -269,7 +269,8 @@ test('EOB: without nicknames (not logged in) the board is exactly as before and 
 
 test('EOB: Build loads the nicknames first (only when there is an EOB list) and passes them to the merge', () => {
   const js = read('public/kul/kul-board.js');
-  assert.match(js, /addEventListener\("click", async \(\) => \{\s*await loadFgsList\(\);\s*if \(document\.getElementById\("eobText"\)\.value\.trim\(\)\) await loadRosterNicknames\(\);\s*try \{ runPipeline\(\); \}/);
+  assert.match(js, /await loadFgsList\(\);\s*if \(document\.getElementById\("eobText"\)\.value\.trim\(\)\) await loadRosterNicknames\(\);[\s\S]{0,200}?try \{ runPipeline\(\); \}/);
+  assert.match(js, /window\.opsBusy\(ev\.currentTarget\)/, 'Build locks and spins while it works');
   assert.match(js, /mergeEobIntoBoard\(rows, parseEobList\(eobText\), ROSTER_NICKS, ROSTER_NAMES\)/);
   assert.match(js, /HOST\.loadRosterNames\(iso\)/, 'roster names for the plan date');
   assert.match(js, /localStorage\.getItem\("ops_nicknames"\)/, 'falls back to the copy the roster page keeps in this browser');

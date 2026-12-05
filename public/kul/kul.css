@@ -123,6 +123,23 @@
   .overall.pass { color: var(--pass); }
   .overall.fail { color: var(--fail); }
   .table-scroll { overflow-x: auto; }
+
+  /* Phones and tablets: the board is its own scrolling pane with the header row and the REG column pinned
+     (Wilsent, 5 Dec 2026). The table is 956px wide, so swiping right used to carry REG off the screen and you
+     lost track of which aircraft a row belonged to. Printing is untouched: see the print block below. */
+  @media (pointer: coarse) {
+    .table-scroll { max-height: 72vh; overflow: auto; -webkit-overflow-scrolling: touch; }
+    .table-scroll thead th { position: sticky; top: 0; z-index: 2; }
+    .table-scroll th:first-child, .table-scroll td:first-child { position: sticky; left: 0; z-index: 1; }
+    .table-scroll thead th:first-child { z-index: 3; }
+    /* a pinned cell must not be see-through, or the rows underneath show through it as you scroll */
+    .table-scroll tbody td:first-child { background: var(--card); }
+    .table-scroll tbody tr:nth-child(even) td:first-child { background: #fafbfc; }
+    .table-scroll th:first-child, .table-scroll thead th { background: #f0f2f6; }
+    .table-scroll th:first-child::after, .table-scroll td:first-child::after {
+      content: ""; position: absolute; top: 0; right: -1px; bottom: 0; width: 1px; background: var(--line);
+    }
+  }
   .empty { color: var(--muted); font-size: 13px; padding: 8px 0; }
 
   /* ---- print: the Movement Board only, landscape, colours kept ---- */
@@ -139,13 +156,36 @@
     #boardCard h2 { display: none; }
     .print-only { display: block; margin: 0 0 6px; font-size: 12px; color: #000; }
     .print-only strong { font-size: 15px; }
-    .table-scroll { overflow: visible !important; }
+    .table-scroll { overflow: visible !important; max-height: none !important; }
+    .table-scroll th, .table-scroll td { position: static !important; }
     table { font-size: 9px; width: 100%; border-collapse: collapse; }
     th, td { padding: 2px 4px; white-space: nowrap; border: 1px solid #888 !important; }
     td:nth-last-child(2) { white-space: normal; max-width: 60mm; }  /* EOB names may wrap */
     thead { display: table-header-group; }
     tr { page-break-inside: avoid; }
     .legend { font-size: 9px; margin-top: 6px; color: #000; }
+  }
+
+  /* Folding boxes 1 to 6 after a build (Wilsent, 5 Dec 2026): on a phone the board used to start 4,866px down the
+     page, about six screens of scrolling past boxes you have already filled in. Tap a heading to open one again. */
+  .input-card > h2 { cursor: pointer; user-select: none; }
+  .input-card > h2::after { content: " \25BE"; color: var(--muted); font-size: .8em; }
+  .input-card.folded > h2::after { content: " \25B8"; }
+  .input-card.folded > *:not(h2) { display: none; }
+  .input-card.folded { padding-top: 10px; padding-bottom: 10px; }
+  .input-card.folded > h2 { margin: 0; }
+
+  /* a validation line you can tap to jump to its row on the board, and the flash that shows you which row */
+  .report-link { cursor: pointer; border-radius: 6px; padding: 2px 4px; margin-left: -4px; transition: background .15s ease; }
+  .report-link:hover { background: var(--surf3); }
+  .report-link::after { content: " \2192 show"; color: var(--accent); font-size: 11px; font-weight: 700; white-space: nowrap; }
+  tr.row-flash td { animation: rowFlash 2.2s ease-out; }
+  @keyframes rowFlash {
+    0%, 60% { background: #FDE68A !important; }
+    100% { background: transparent; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    tr.row-flash td { animation: none; outline: 2px solid var(--accent); outline-offset: -2px; }
   }
 
   /* title row with the shared side-menu button */

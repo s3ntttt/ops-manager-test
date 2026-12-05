@@ -489,10 +489,13 @@
     downloadAll(files); note("Sharing is not available here. The picture" + (files.length > 1 ? "s were" : " was") + " downloaded: attach " + (files.length > 1 ? "them" : "it") + " in WhatsApp as a Document.");
   }
   function fail(e) { note(e.message, true); }
-  $("dlBtn").addEventListener("click", function () { fileOf(st.cur).then(function (f) { download(f); note("Picture downloaded. Attach it in WhatsApp as a Document."); }, fail); });
-  $("shareBtn").addEventListener("click", function () { fileOf(st.cur).then(function (f) { return share([f], "shareBtn"); }, fail); });
-  $("dlAllBtn").addEventListener("click", function () { allFiles().then(function (fs) { downloadAll(fs); note(fs.length + " picture(s) downloaded. Attach them in WhatsApp as Documents."); }, fail); });
-  $("shareAllBtn").addEventListener("click", function () { allFiles().then(function (fs) { return share(fs, "shareAllBtn"); }, fail); });
+  // Drawing the picture from a board photo takes a moment on a phone, and used to give no sign at all: the button now
+  // spins and is locked until the picture is ready, so a second tap cannot start it again (Wilsent, 5 Dec 2026).
+  function busy(ev, p) { if (window.opsBusy) window.opsBusy(ev.currentTarget, p); return p; }
+  $("dlBtn").addEventListener("click", function (ev) { busy(ev, fileOf(st.cur).then(function (f) { download(f); note("Picture downloaded. Attach it in WhatsApp as a Document."); }, fail)); });
+  $("shareBtn").addEventListener("click", function (ev) { busy(ev, fileOf(st.cur).then(function (f) { return share([f], "shareBtn"); }, fail)); });
+  $("dlAllBtn").addEventListener("click", function (ev) { busy(ev, allFiles().then(function (fs) { downloadAll(fs); note(fs.length + " picture(s) downloaded. Attach them in WhatsApp as Documents."); }, fail)); });
+  $("shareAllBtn").addEventListener("click", function (ev) { busy(ev, allFiles().then(function (fs) { return share(fs, "shareAllBtn"); }, fail)); });
 
   /* ---------- handover: the briefing text goes FIRST, then the board pictures (two shares, in that order) ---------- */
   function briefText() { var l = readList() || st.list; return (l && l.brief) || ""; }
@@ -516,14 +519,14 @@
         function (e) { hoNote("hoTextNote", e && e.name === "AbortError" ? "Not sent." : "Could not share. The text is copied: paste it in WhatsApp.", false); });
     } else hoNote("hoTextNote", "Copied. Paste it in WhatsApp, then do step 2.", true);
   });
-  $("hoPicsBtn").addEventListener("click", function () {
-    allFiles().then(function (files) {
+  $("hoPicsBtn").addEventListener("click", function (ev) {
+    busy(ev, allFiles().then(function (files) {
       if (navigator.canShare && navigator.canShare({ files: files })) {
         return navigator.share({ files: files }).then(function () { hoNote("hoPicsNote", "Sent " + files.length + " picture(s).", true); done("hoPicsBtn", "✓ SENT"); },
           function (e) { hoNote("hoPicsNote", e && e.name === "AbortError" ? "Not sent." : "Share failed. Use Download all.", false); });
       }
       downloadAll(files); hoNote("hoPicsNote", files.length + " picture(s) downloaded: attach them in WhatsApp as Documents.", true);
-    }, function (e) { hoNote("hoPicsNote", e.message, false); });
+    }, function (e) { hoNote("hoPicsNote", e.message, false); }));
   });
 
   /* ---------- phone: More and Full screen ---------- */

@@ -88,7 +88,7 @@
     </select>
     <button class="sec-act btn btn-ghost btn-sm np" onclick="openRosterHistory()" title="Manage saved rosters" style="padding:4px 8px">📋</button>
   </div>
-  <button class="btn btn-amber" onclick="loadRoster()">⟳ LOAD ROSTER</button>
+  <button class="btn btn-amber" onclick="window.opsBusy ? opsBusy(this, loadRoster()) : loadRoster()">⟳ LOAD ROSTER</button>
   <button id="ctrl-more-btn" class="btn btn-ghost btn-sm np" style="display:none" onclick="toggleCtrlMore()">⋯ MORE</button>
   <button class="sec-act btn btn-ghost btn-sm np" onclick="fbLoad()" title="Force sync from Firebase" style="padding:4px 8px">☁ SYNC</button>
   <button class="sec-act btn btn-ghost btn-sm np" onclick="clearDateData()" title="Clear &amp; reset all saved data for this date/shift" style="padding:4px 8px;color:#DC2626;border-color:#DC2626">🗑 RESET</button>
