@@ -11,30 +11,30 @@
 </head>
 <body>
 <header>
-  <div class="ad-title"><span id="menuSlot"></span><h1>Self-check</h1></div>
-  <p class="ad-intro">Only for the admin. Health checks of the parts that usually break, and every error caught in people's browsers.</p>
+  <div class="sc-title"><span id="menuSlot"></span><h1>Self-check</h1></div>
+  <p class="sc-intro">Only for the admin. Health checks of the parts that usually break, and every error caught in people's browsers.</p>
 </header>
 <main>
-  <p id="adGate" class="ad-gate" hidden></p>
-  <section id="adBody" hidden>
-    <div class="ad-card">
-      <div class="ad-head"><h2>Health checks</h2><span id="adCheckedAt" class="ad-muted"></span><button id="adRun" class="ad-btn ad-primary" type="button">Run checks</button></div>
-      <div id="adChecks" class="ad-checks"><p class="ad-muted">Running…</p></div>
+  <p id="scGate" class="sc-gate" hidden></p>
+  <section id="scBody" hidden>
+    <div class="sc-card">
+      <div class="sc-head"><h2>Health checks</h2><span id="scCheckedAt" class="sc-muted"></span><button id="scRun" class="sc-btn sc-primary" type="button">Run checks</button></div>
+      <div id="scChecks" class="sc-checks"><p class="sc-muted">Running…</p></div>
     </div>
-    <div class="ad-card">
-      <div class="ad-head"><h2>Phone notifications</h2>
-        <button id="adPushOn" class="ad-btn ad-primary" type="button">Turn on for this device</button>
-        <button id="adPushTest" class="ad-btn" type="button" hidden>Send a test</button>
-        <button id="adPushOff" class="ad-btn" type="button" hidden>Turn off for this device</button></div>
-      <p id="adPushState" class="ad-muted">A notification when an error that needs a look comes in (the same message at most once an hour).</p>
+    <div class="sc-card">
+      <div class="sc-head"><h2>Phone notifications</h2>
+        <button id="scPushOn" class="sc-btn sc-primary" type="button">Turn on for this device</button>
+        <button id="scPushTest" class="sc-btn" type="button" hidden>Send a test</button>
+        <button id="scPushOff" class="sc-btn" type="button" hidden>Turn off for this device</button></div>
+      <p id="scPushState" class="sc-muted">A notification when an error that needs a look comes in (the same message at most once an hour).</p>
     </div>
-    <div class="ad-card">
-      <div class="ad-head"><h2>Errors <span id="adErrCount" class="ad-muted"></span></h2>
-        <select id="adFilter" aria-label="Which errors"><option value="">All pages</option></select>
-        <button id="adRefresh" class="ad-btn" type="button">Refresh</button>
-        <button id="adClear" class="ad-btn ad-danger" type="button">Clear all</button></div>
-      <p id="adSource" class="ad-muted"></p>
-      <div id="adErrors" class="ad-errors"></div>
+    <div class="sc-card">
+      <div class="sc-head"><h2>Errors <span id="scErrCount" class="sc-muted"></span></h2>
+        <select id="scFilter" aria-label="Which errors"><option value="">All pages</option></select>
+        <button id="scRefresh" class="sc-btn" type="button">Refresh</button>
+        <button id="scClear" class="sc-btn sc-danger" type="button">Clear all</button></div>
+      <p id="scSource" class="sc-muted"></p>
+      <div id="scErrors" class="sc-errors"></div>
     </div>
   </section>
 </main>

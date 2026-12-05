@@ -191,3 +191,17 @@ test('menu: logging in AFTER the page loaded shows the admin items as soon as th
   assert.doesNotMatch(menu(), /SELF-CHECK|CONFIG/);
   assert.match(read('public/js/01-core-auth-sync.js'), /window\.opsMenuRefresh==='function'\) window\.opsMenuRefresh\(\);/, 'the roster page redraws it after login');
 });
+
+test('no page uses class or id names that ad blockers hide (ad-..., adXyz): the Self-check page was blank on a PC with a blocker', () => {
+  const fs = require('fs'), path = require('path');
+  const bad = [];
+  const walk = d => fs.readdirSync(d, { withFileTypes: true }).forEach(e => {
+    const p = path.join(d, e.name);
+    if (e.isDirectory()) { if (e.name !== 'vendor') walk(p); return; }
+    if (!/\.(html|css|js)$/.test(e.name)) return;
+    const s = fs.readFileSync(p, 'utf8');
+    for (const m of s.matchAll(/(?:class(?:Name)?\s*=\s*["'][^"']*\b|id\s*=\s*["']|getElementById\(\s*["']|\$\(\s*["']|[.#])(ad(?:-[a-z]|[A-Z])[\w-]*)/g)) bad.push(path.relative(process.cwd(), p) + ': ' + m[1]);
+  });
+  walk(path.join(__dirname, '..', 'public'));
+  assert.deepEqual(bad, []);
+});

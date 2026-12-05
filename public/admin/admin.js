@@ -15,7 +15,7 @@
       return r.json();
     });
   }
-  function gate(msg) { $("adGate").textContent = msg; $("adGate").hidden = false; $("adBody").hidden = true; }
+  function gate(msg) { $("scGate").textContent = msg; $("scGate").hidden = false; $("scBody").hidden = true; }
   function when(ms) {
     var d = new Date(ms), now = Date.now(), min = Math.round((now - ms) / 60000);
     var rel = min < 1 ? "just now" : min < 60 ? min + " min ago" : min < 1440 ? Math.round(min / 60) + " h ago" : Math.round(min / 1440) + " day(s) ago";
@@ -28,19 +28,19 @@
   }
 
   function runChecks() {
-    $("adChecks").textContent = ""; $("adChecks").appendChild(el("p", "ad-muted", "Running…"));
-    $("adRun").disabled = true;
+    $("scChecks").textContent = ""; $("scChecks").appendChild(el("p", "sc-muted", "Running…"));
+    $("scRun").disabled = true;
     return api("GET", "/api/admin/health").then(function (d) {
-      var box = $("adChecks"); box.textContent = "";
+      var box = $("scChecks"); box.textContent = "";
       d.checks.forEach(function (c) {
-        var row = el("div", "ad-check ad-" + c.status);
-        row.appendChild(el("span", "ad-dot")); row.appendChild(el("span", "ad-name", c.name)); row.appendChild(el("span", "ad-detail", c.detail));
+        var row = el("div", "sc-check sc-" + c.status);
+        row.appendChild(el("span", "sc-dot")); row.appendChild(el("span", "sc-name", c.name)); row.appendChild(el("span", "sc-detail", c.detail));
         row.title = c.status.toUpperCase();
         box.appendChild(row);
       });
-      $("adCheckedAt").textContent = "checked " + new Date(d.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    }).catch(function (e) { if (e && e.gate) gate(e.gate); else { $("adChecks").textContent = "Could not run the checks: " + (e.message || e); } })
-      .then(function () { $("adRun").disabled = false; });
+      $("scCheckedAt").textContent = "checked " + new Date(d.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }).catch(function (e) { if (e && e.gate) gate(e.gate); else { $("scChecks").textContent = "Could not run the checks: " + (e.message || e); } })
+      .then(function () { $("scRun").disabled = false; });
   }
 
   // Errors are grouped by how much they matter (the server says: high, medium, low), then the same message from
@@ -49,44 +49,44 @@
   var PRIO = [["high", "Needs a look", true], ["medium", "Worth knowing", false], ["low", "Usually on purpose (e.g. duplicate nicknames)", false]];
   function uniq(a) { var o = []; a.forEach(function (x) { if (x && o.indexOf(x) < 0) o.push(x); }); return o; }
   function occurrence(e) {
-    var item = el("div", "ad-occ"), top = el("div", "ad-err-top");
+    var item = el("div", "sc-occ"), top = el("div", "sc-err-top");
     top.appendChild(el("span", null, when(e.last || e.at)));
     top.appendChild(el("span", null, (e.user || "?") + (e.mode ? " (" + e.mode + ")" : "")));
     top.appendChild(el("span", null, e.page || "?"));
     top.appendChild(el("span", null, device(e.ua)));
-    if ((e.count || 1) > 1) top.appendChild(el("span", "ad-count", "×" + e.count));
+    if ((e.count || 1) > 1) top.appendChild(el("span", "sc-count", "×" + e.count));
     item.appendChild(top);
     var extra = [e.src ? e.src + (e.line ? ":" + e.line + (e.col ? ":" + e.col : "") : "") : "", e.stack || "", e.url ? "Page: " + e.url : "", e.ua ? "Browser: " + e.ua : "",
       e.count > 1 ? "First seen: " + new Date(e.at).toLocaleString() : ""].filter(Boolean).join("\n");
-    if (extra) { var d = el("details", "ad-more"); d.appendChild(el("summary", null, "details")); d.appendChild(el("pre", null, extra)); item.appendChild(d); }
+    if (extra) { var d = el("details", "sc-more"); d.appendChild(el("summary", null, "details")); d.appendChild(el("pre", null, extra)); item.appendChild(d); }
     return item;
   }
   function showErrors() {
-    var f = $("adFilter").value, list = all.filter(function (e) { return !f || e.page === f; }), box = $("adErrors");
+    var f = $("scFilter").value, list = all.filter(function (e) { return !f || e.page === f; }), box = $("scErrors");
     box.textContent = "";
-    $("adErrCount").textContent = "(" + list.length + ")";
-    if (!list.length) { box.appendChild(el("p", "ad-muted", "No errors. 🎉")); return; }
+    $("scErrCount").textContent = "(" + list.length + ")";
+    if (!list.length) { box.appendChild(el("p", "sc-muted", "No errors. 🎉")); return; }
     PRIO.forEach(function (p) {
       var items = list.filter(function (e) { return (e.prio || "high") === p[0]; });
       var groups = {}, order = [];
       items.forEach(function (e) { var k = (e.kind || "error") + "|" + e.msg; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(e); });
       var times = items.reduce(function (a, e) { return a + (e.count || 1); }, 0);
-      var sec = el("details", "ad-sec ad-sec-" + p[0]);
+      var sec = el("details", "sc-sec sc-sec-" + p[0]);
       sec.open = p[2] && items.length > 0;
       sec.appendChild(el("summary", null, p[1] + ": " + order.length + " message(s), " + times + " time(s)"));
-      if (!items.length) sec.appendChild(el("p", "ad-muted", "None."));
+      if (!items.length) sec.appendChild(el("p", "sc-muted", "None."));
       order.forEach(function (k) {
         var g = groups[k], e0 = g[0], n = g.reduce(function (a, e) { return a + (e.count || 1); }, 0);
         var last = g.reduce(function (m, e) { return Math.max(m, e.last || e.at || 0); }, 0);
-        var item = el("div", "ad-err"), top = el("div", "ad-err-top");
-        top.appendChild(el("span", "ad-kind", e0.kind || "error"));
-        top.appendChild(el("span", "ad-count", "×" + n));
+        var item = el("div", "sc-err"), top = el("div", "sc-err-top");
+        top.appendChild(el("span", "sc-kind", e0.kind || "error"));
+        top.appendChild(el("span", "sc-count", "×" + n));
         top.appendChild(el("span", null, "last " + when(last)));
         top.appendChild(el("span", null, uniq(g.map(function (e) { return e.user; })).join(", ")));
         top.appendChild(el("span", null, uniq(g.map(function (e) { return device(e.ua); })).join(", ")));
         item.appendChild(top);
-        item.appendChild(el("div", "ad-err-msg", e0.msg));
-        var d = el("details", "ad-more"); d.appendChild(el("summary", null, g.length + " report(s)"));
+        item.appendChild(el("div", "sc-err-msg", e0.msg));
+        var d = el("details", "sc-more"); d.appendChild(el("summary", null, g.length + " report(s)"));
         g.forEach(function (e) { d.appendChild(occurrence(e)); });
         item.appendChild(d);
         sec.appendChild(item);
@@ -97,25 +97,25 @@
   function loadErrors() {
     return api("GET", "/api/admin/errors").then(function (d) {
       all = d.errors || [];
-      $("adSource").textContent = d.source === "memory"
+      $("scSource").textContent = d.source === "memory"
         ? "Kept in the server's memory only (lost on the next restart): publish the database rules from FIREBASE_SECURITY.md to keep them."
         : "Kept in the database. Only the server can read them.";
       var pages = {}; all.forEach(function (e) { if (e.page) pages[e.page] = 1; });
-      var sel = $("adFilter"), keep = sel.value; sel.length = 1;
+      var sel = $("scFilter"), keep = sel.value; sel.length = 1;
       Object.keys(pages).sort().forEach(function (p) { var o = el("option", null, p); o.value = p; sel.appendChild(o); });
       sel.value = pages[keep] ? keep : "";
       showErrors();
       try { localStorage.setItem("ops_admin_seen", String(Date.now())); } catch (e) { /* the menu's red dot just stays */ }
       if (window.opsMenuDot) window.opsMenuDot();
-    }).catch(function (e) { if (e && e.gate) gate(e.gate); else $("adSource").textContent = "Could not load the errors: " + (e.message || e); });
+    }).catch(function (e) { if (e && e.gate) gate(e.gate); else $("scSource").textContent = "Could not load the errors: " + (e.message || e); });
   }
 
   if (!token()) { gate("Log in on the OPS Manager first (same browser tab), then open the Self-check from the menu."); return; }
-  $("adBody").hidden = false;
-  $("adRun").addEventListener("click", runChecks);
-  $("adRefresh").addEventListener("click", loadErrors);
-  $("adFilter").addEventListener("change", showErrors);
-  $("adClear").addEventListener("click", function () {
+  $("scBody").hidden = false;
+  $("scRun").addEventListener("click", runChecks);
+  $("scRefresh").addEventListener("click", loadErrors);
+  $("scFilter").addEventListener("change", showErrors);
+  $("scClear").addEventListener("click", function () {
     if (!window.confirm("Clear all errors? They are deleted for good.")) return;
     api("DELETE", "/api/admin/errors").then(loadErrors).catch(function (e) { if (e && e.gate) gate(e.gate); });
   });
@@ -132,8 +132,8 @@
     for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
     return out;
   }
-  function pushSay(t) { $("adPushState").textContent = t; }
-  function pushButtons(on) { $("adPushOn").hidden = on; $("adPushTest").hidden = !on; $("adPushOff").hidden = !on; }
+  function pushSay(t) { $("scPushState").textContent = t; }
+  function pushButtons(on) { $("scPushOn").hidden = on; $("scPushTest").hidden = !on; $("scPushOff").hidden = !on; }
   function pushSupport() {
     var ios = /iPhone|iPad/.test(navigator.userAgent), standalone = window.navigator.standalone === true || (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
@@ -145,13 +145,13 @@
   function pushReg() { return navigator.serviceWorker.register("/sw.js").then(function () { return navigator.serviceWorker.ready; }); }
   function pushInit() {
     var why = pushSupport();
-    if (why) { pushSay(why); $("adPushOn").hidden = true; return; }
+    if (why) { pushSay(why); $("scPushOn").hidden = true; return; }
     pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
       pushButtons(!!sub);
       if (sub) pushSay("On for this device. A notification comes when an error that needs a look comes in (the same message at most once an hour).");
     }).catch(function () { /* leave the button */ });
   }
-  $("adPushOn").addEventListener("click", function () {
+  $("scPushOn").addEventListener("click", function () {
     pushSay("Asking for permission…");
     Notification.requestPermission().then(function (perm) {
       if (perm !== "granted") throw new Error("Notifications are blocked for this site. Allow them in the phone's settings, then try again.");
@@ -162,7 +162,7 @@
       .then(function (i) { pushButtons(true); pushSay("On. " + i.devices + " device(s) get notifications. Tap \"Send a test\" to check."); })
       .catch(function (e) { pushSay("Not turned on: " + (e.message || e)); });
   });
-  $("adPushTest").addEventListener("click", function () {
+  $("scPushTest").addEventListener("click", function () {
     post("/api/admin/push/test").then(function (r) {
       if (!r.devices) { pushSay("The server has no device turned on. Tap \"Turn off for this device\", then \"Turn on for this device\" again."); pushButtons(false); return; }
       pushSay("Test sent to " + r.sent + " of " + r.devices + " device(s)" + (r.removed ? ", " + r.removed + " old one(s) removed" : "") +
@@ -170,7 +170,7 @@
     })
       .catch(function (e) { pushSay("Test failed: " + e.message); });
   });
-  $("adPushOff").addEventListener("click", function () {
+  $("scPushOff").addEventListener("click", function () {
     pushReg().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (sub) {
       if (!sub) return null;
       var ep = sub.endpoint;
