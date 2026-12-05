@@ -41,7 +41,7 @@
         { sel: 'button[onclick="toggleActLog()"]', prep: ["more"], title: "📋 LOG", text: "Who changed what, and when. [ROSTER] lines are changes made in the sheet itself." },
         { sel: 'button[onclick="openAdpModal()"]', title: "🔖 ADP", text: "ADP expiry dates per technician, with a warning before they expire." },
         { sel: "#menuBtn", title: "Menu", text: "Opens the menu to move between pages." },
-        { sel: "#side-menu", prep: ["menu"], title: "The menu", text: "Roster, KUL Board, Plot Board, ▶ TOUR THIS PAGE (this tour), ❓ HOW TO (all topics in writing), dark/light and Log out. The admin also sees Self-check and Config (the sheet for each month)." },
+        { sel: "#side-menu", prep: ["menu"], title: "The menu", text: "Roster, KUL Board, Plot Board, ▶ TOUR THIS PAGE (this tour), ❓ HOW TO (all topics in writing), dark/light and Log out." },
         { title: "Done", text: "That's the Roster page. Next: the SUMMARY OPS tab, with roles, the briefing text, the pre-plan snapshot and the SOC tables." }
       ]
     },

@@ -55,8 +55,6 @@ test('help page: the buttons it names still exist with the same label', () => {
     ['🔖 ADP', 'public/index.html'],
     ['📲 INSTALL', 'public/index.html'],
     ['🖥 DESKTOP VIEW', 'public/index.html'],
-    ['+ ADD MONTH', 'public/index.html'],
-    ['SAVE &amp; LOAD ROSTER', 'public/index.html'],
     ['Build &amp; Validate Board', 'public/kul/index.html'],
     ['Upload photo to this board', 'public/board/index.html'],
     ['Refresh names', 'public/board/index.html'],
@@ -114,4 +112,13 @@ test('help.js: search shows and opens matches, hides empty groups, shows "nothin
   assert.equal(p.none.hidden, false);
   p.box.value = ''; p.box.listeners.input();
   assert.ok(![p.a, p.b, p.c].some(d => d.cls.has('hp-hidden') || d.open), 'clearing the search shows all, closed');
+});
+
+test('How to and the tours are for everyone: no admin-only features (CONFIG, Self-check) are described', () => {
+  const fs = require('fs'), path = require('path');
+  for (const f of ['public/help/index.html', 'public/help/help.js', 'public/shared/tour.js']) {
+    const s = fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '');
+    const text = s.replace(/^\s*if \(\/\^\\\/\(help\|admin\)[^\n]*$/m, '');      // the line that keeps the tour off the help/admin pages
+    assert.doesNotMatch(text, /CONFIG|Config\b|Self-check|SELF-CHECK/, f);
+  }
 });
