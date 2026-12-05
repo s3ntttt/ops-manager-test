@@ -124,3 +124,10 @@ test('Self-check retries writing the access list (rules published after the serv
   const src = read('lib/admin.js');
   assert.match(src, /if \(access\.state !== 'ok' && lastMap\) await within\(syncAccess\(lastMap\)\)/);
 });
+
+test('CSP: Firebase sign-in helpers are allowed (apis.google.com script, <project>.firebaseapp.com frame); nothing else framed', () => {
+  const security = require('../lib/security');
+  assert.match(security.CSP, /script-src [^;]*https:\/\/apis\.google\.com/);
+  assert.match(security.CSP, /frame-src 'self' https:\/\/\*\.firebaseapp\.com https:\/\/\*\.web\.app;/);
+  assert.match(security.CSP, /frame-ancestors 'none'/);          // still: no other site may show the app in a frame
+});
