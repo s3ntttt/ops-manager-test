@@ -95,7 +95,7 @@ test('FIREBASE_SECURITY.md rules: boardPlot readable by any signed-in login, wri
   assert.ok(rules.kulBoard && rules.shifts);                                   // older rules still there
 });
 
-test('board.js: names only go to the cloud (no photo), one path per board, photos stay in IndexedDB, view logins cannot place names', () => {
+test('board.js: name positions saved without the photo, one path per board, a copy of photos in IndexedDB, view logins cannot place names', () => {
   const js = read('public/board/board.js');
   assert.match(js, /savePlot\(key \+ "\/b" \+ \(i \+ 1\), payload\(st\.boards\[i\]\)\)/);
   assert.doesNotMatch(js.slice(js.indexOf('function payload('), js.indexOf('function changed()')), /dataUrl|photo|src/i);

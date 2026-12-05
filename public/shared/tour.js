@@ -85,7 +85,7 @@
       steps: [
         { title: "Plot Board tour", text: "For the handover: put the available technicians and certifiers on a photo of the office board, then share it. First open the Roster for the date and shift in this browser: the names come from there." },
         { sel: "#boardTabs", title: "Board 1 to 5", text: "Up to 5 boards. Pick one before uploading or placing names." },
-        { sel: 'label[for="photoInput"]', title: "Upload photo", text: "Take or pick a photo of the board. The photo stays on this device only: others upload their own." },
+        { sel: 'label[for="photoInput"]', title: "Upload photo", text: "Take or pick a photo of the board. Edit logins: it is saved for everyone on this date and shift, and removed automatically when the shift ends." },
         { sel: "#refreshBtn", title: "Refresh names", text: "Reads the names again from the Roster page. Use it if the list looks old or empty." },
         { sel: "#deptToggles", title: "Departments", text: "Show or hide each department's names in the list." },
         { sel: "#chips", title: "Names", text: "PC: drag a name onto the aircraft row. Phone: tap a name, then tap the photo where it goes, or drag it down onto the photo. Technicians white, certifiers green.", edit: true },
@@ -95,7 +95,7 @@
         { sel: "#handoverBtn", title: "Handover", text: "Sends in the right order: 1 · the briefing text, then 2 · every board picture." },
         { sel: "#dlBtn", title: "Download / Share", text: "Download or Share this board. Download all and Share all do every board that has a photo." },
         { sel: ".bd-zoombar", title: "Zoom", text: "+ and − zoom, Fit shows the whole photo. On a phone, use two fingers to zoom and move the photo." },
-        { title: "Done", text: "Name positions are saved for everyone (edit logins). The photo is not, so each person uploads their own." }
+        { title: "Done", text: "Names and photos are saved for everyone (edit logins). The photos are removed automatically when the shift ends (DAY 1900, NIGHT 0700); the names stay." }
       ]
     }
   };

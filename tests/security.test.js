@@ -107,7 +107,7 @@ test('rules: every data path checks the access list (and works as before until i
   const walk = (o, p) => Object.entries(o).forEach(([k, v]) => { if (typeof v === 'object') walk(v, p + '/' + k); else all.push([p + '/' + k, v]); });
   walk(rules, '');
   for (const [p, v] of all) {
-    if (typeof v !== 'string' || /opsAdmin|opsAccess/.test(p)) continue;
+    if (typeof v !== 'string' || /opsAdmin|opsAccess/.test(p) || /\.validate$/.test(p)) continue;   // .validate checks the data, not who writes
     assert.match(v, /!root\.child\('opsAccess'\)\.exists\(\) \|\| root\.child\('opsAccess'\)\.child\(auth\.uid\)/, p);
   }
   assert.deepEqual(rules.opsAccess, { '.read': 'auth.token.server == true', '.write': 'auth.token.server == true' });

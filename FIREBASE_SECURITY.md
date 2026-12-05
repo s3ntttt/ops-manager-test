@@ -72,6 +72,15 @@ In the Firebase Console, open Realtime Database, then Rules. Replace everything 
       ".read": "auth.token.mode != null && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).exists())",
       ".write": "auth.token.mode == 'edit' && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).val() == 'edit' || root.child('opsAccess').child(auth.uid).val() == 'admin')"
     },
+    "boardPhoto": {
+      ".read": "auth.token.server == true || (auth.token.mode != null && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).exists()))",
+      "$key": {
+        ".write": "auth.token.server == true || (auth.token.mode == 'edit' && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).val() == 'edit' || root.child('opsAccess').child(auth.uid).val() == 'admin'))",
+        "$b": {
+          ".validate": "newData.child('d').isString() && newData.child('d').val().beginsWith('data:image/') && newData.child('d').val().length < 1500000"
+        }
+      }
+    },
     "opsAdmin": {
       ".read": "auth.token.server == true",
       ".write": "auth.token.server == true"
@@ -97,6 +106,15 @@ can show names but cannot save or load their positions. `boardPlot/<date>_<shift
 stays on the device that uploaded it. Read: any login; write: edit logins only.
 Test after publishing: log in with a view passcode, open the Plot Board, open the browser console and run
 `firebase.database().ref('boardPlot/2000-01-01_DAY_C').set({x:1})`. It must fail with `PERMISSION_DENIED`.
+
+### Added 5 Dec 2026: Plot Board photos in the cloud (`boardPhoto`)
+The `boardPhoto` block in the rules above is new. Publish the full rules text again (it replaces everything, so keep the other lines too).
+`boardPhoto/<date>_<shift>_<group>/b1..b5` holds the board photos (a shrunk JPEG, about 200-400 KB each), so every login sees them.
+Read: any login; write: edit logins only; each photo must be a picture under about 1 MB. The server (`auth.token.server`) deletes a
+shift's photos when the shift ends (DAY 1900, NIGHT 0700 the next morning), on its 5-minute check. Name positions (`boardPlot`) stay.
+Until it is published, uploading a photo shows "Photo kept on this device only" and others do not see it.
+Test after publishing: log in with a view passcode, open the Plot Board, open the browser console and run
+`firebase.database().ref('boardPhoto/2000-01-01_DAY_C/b1').set({d:'data:image/jpeg;base64,x'})`. It must fail with `PERMISSION_DENIED`.
 
 ### Added 5 Dec 2026: only the admin may change the CONFIG list
 `settings` no longer has one write rule for everything. Every part of it is still writable by edit logins (`$k`), except

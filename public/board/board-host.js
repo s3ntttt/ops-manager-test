@@ -4,7 +4,10 @@
      userName        string             shown in the save note
      loadPlot(key)   -> {labels, size, aspect, ...} or null     key = "<date>_<shift>_<group>", e.g. 2026-12-04_DAY_C
      savePlot(key, obj)                  edit logins only; a refused or failed write shows a red bar and rejects
-   Path: boardPlot/<key>   (rules: FIREBASE_SECURITY.md). Only the name positions are stored; the board photo stays on the device.
+     watchPhotos(key, cb) -> stop()     cb({b1:{d,by,at},...}) now and on every change; cb(null) if the cloud cannot be read
+     savePhoto(key, n, dataUrl|null)     edit logins only; null removes board n's photo
+   Paths: boardPlot/<key> (name positions) and boardPhoto/<key>/b<n> (photos; the server deletes them when the shift ends).
+   Rules: FIREBASE_SECURITY.md.
 
    Login works exactly like the KUL page: the session token sits in sessionStorage ("ops_token"), /api/auth renews it and returns the
    Firebase config plus a sign-in token that carries edit/view. The mode is "view" unless the token says "edit". View-only is
@@ -89,6 +92,22 @@
       banner("Could not save the names: " + ((e && (e.code || e.message)) || e), true);
       throw e;
     });
+  };
+
+  function photoRef(key) { return connect().then(function (db) { return db.ref("boardPhoto/" + key); }); }
+  host.watchPhotos = function (key, cb) {
+    var stopped = false, off = null;
+    photoRef(key).then(function (r) {
+      if (stopped) return;
+      var f = function (s) { if (!stopped) cb(s.val() || {}); };
+      r.on("value", f, function () { if (!stopped) cb(null); });
+      off = function () { r.off("value", f); };
+    }, function () { if (!stopped) cb(null); });
+    return function () { stopped = true; if (off) off(); };
+  };
+  host.savePhoto = function (key, n, dataUrl) {
+    if (host.mode !== "edit") return Promise.reject(new Error("view login"));
+    return photoRef(key).then(function (r) { return r.child("b" + n).set(dataUrl ? { d: dataUrl, by: host.userName || "", at: Date.now() } : null); });
   };
 
   window.BOARD_HOST = host;

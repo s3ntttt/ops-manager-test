@@ -1,11 +1,12 @@
 /* Plot Board: put technician and certifier names on photos of the movement board (up to 5 boards), then download or share the pictures.
-   Names come from the Roster page's Summary (it writes them to localStorage "ops_board_list"). Each photo stays on this device
-   (IndexedDB, per date/shift/group/board). Only the name positions are saved to the cloud, through window.BOARD_HOST.
+   Names come from the Roster page's Summary (it writes them to localStorage "ops_board_list"). Name positions and (edit logins)
+   the photos are saved to the cloud through window.BOARD_HOST, per date/shift/group/board, so every login sees them. The server
+   deletes the photos when the shift ends; names stay. This device keeps a copy of each photo (IndexedDB) for when it is offline.
    Colours: technicians white, certifiers green, arrivals blue (any name can be marked ARRIVAL). */
 (function () {
   "use strict";
   var LIST_KEY = "ops_board_list", SHOW_KEY = "ops_board_show", MAX_BOARDS = 5;
-  var host = window.BOARD_HOST || { mode: "view", loadPlot: function () { return Promise.resolve(null); }, savePlot: function () { return Promise.resolve(); } };
+  var host = window.BOARD_HOST || { mode: "view", loadPlot: function () { return Promise.resolve(null); }, savePlot: function () { return Promise.resolve(); }, watchPhotos: null, savePhoto: function () { return Promise.reject(new Error("no cloud")); } };
   var $ = function (id) { return document.getElementById(id); };
 
   function blank() { return { photo: null, labels: [], size: 1.7, aspect: 0 }; }
@@ -161,6 +162,31 @@
   function photoGet(key) { return idb().then(function (db) { return new Promise(function (res) { var q = db.transaction("p").objectStore("p").get(key); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }).catch(function () { return null; }); }
   function pkey(i) { return "photo:" + (st.key || "_") + ":" + (i === undefined ? st.cur : i); }
 
+  /* ---------- the photos in the cloud (boardPhoto/<key>/b<n>) ----------
+     The board is made before the shift and used during it, so the server deletes the photos when the shift ends
+     (DAY 1900, NIGHT 0700 the next morning; until 3 Dec 2026 1800 / 0600). Same rule as lib/plot-photos.js. */
+  function shiftEndMs(key) {
+    var m = /^(\d{4}-\d{2}-\d{2})_(DAY|NIGHT)_[A-Za-z0-9]+$/.exec(String(key || "")); if (!m) return null;
+    var late = m[1] >= "2026-12-04", t = Date.parse(m[1] + "T00:00:00+08:00"); if (isNaN(t)) return null;
+    return t + (m[2] === "DAY" ? (late ? 19 : 18) : 24 + (late ? 7 : 6)) * 3600000;
+  }
+  function shiftEnded(key) { var e = shiftEndMs(key); return e !== null && Date.now() >= e; }
+  // "this device has seen this shift's photos in the cloud": after that, a photo missing from the cloud was removed by someone
+  function cloudSeen(key) { try { return !!window.localStorage.getItem("ops_plot_cloud:" + key); } catch (e) { return false; } }
+  function markCloud(key) { try { window.localStorage.setItem("ops_plot_cloud:" + key, "1"); } catch (e) { /* ignore */ } }
+  function applyCloud(key, snap) {
+    if (key !== st.key || snap === null) return;                 // offline or refused: keep this device's photos
+    var first = !st.cloudDone; st.cloudDone = true;
+    st.boards.forEach(function (b, i) {
+      var c = snap["b" + (i + 1)], d = c && c.d;
+      if (d) { if (b.photo !== d) { b.photo = d; photoPut(pkey(i), d); if (i === st.cur) showPhoto(); } return; }
+      if (!b.photo || !isEdit()) return;                          // a view login keeps a photo it uploaded for itself
+      if (first && !cloudSeen(key) && !shiftEnded(key)) { host.savePhoto(key, i + 1, b.photo).catch(function () { /* stays on this device */ }); return; }   // from before photos went to the cloud
+      b.photo = null; photoDel(pkey(i)); if (i === st.cur) showPhoto();
+    });
+    markCloud(key); renderTabs();
+  }
+
   function showPhoto() {
     var img = $("photo"), b = B();
     if (!b.photo) { $("stage").hidden = true; $("empty").hidden = false; img.removeAttribute("src"); renderLabels(); return; }
@@ -179,9 +205,9 @@
     return new Promise(function (res, rej) {
       var url = URL.createObjectURL(file), im = new Image();
       im.onload = function () {
-        var s = Math.min(1, 1800 / im.naturalWidth), c = document.createElement("canvas");
+        var s = Math.min(1, 1600 / im.naturalWidth), c = document.createElement("canvas");
         c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
-        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.9));
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url); res(c.toDataURL("image/jpeg", 0.8));
       };
       im.onerror = function () { URL.revokeObjectURL(url); rej(new Error("Could not read that picture")); };
       im.src = url;
@@ -199,7 +225,10 @@
     st.hist = [[], [], [], [], []]; resetZoom();
     st.cur = 0; st.sel = null; st.armed = null; $("sizeRange").value = 1.7;
     showPhoto(); note("");
-    st.boards.forEach(function (b, i) { photoGet(pkey(i)).then(function (d) { if (key === st.key && d) { b.photo = d; if (i === st.cur) showPhoto(); else renderTabs(); } }); });
+    if (st.unwatch) { st.unwatch(); st.unwatch = null; }
+    st.cloudDone = false;
+    Promise.all(st.boards.map(function (b, i) { return photoGet(pkey(i)).then(function (d) { if (key === st.key && d && !b.photo) { b.photo = d; if (i === st.cur) showPhoto(); else renderTabs(); } }); }))
+      .then(function () { if (key === st.key && key && host.watchPhotos) st.unwatch = host.watchPhotos(key, function (snap) { applyCloud(key, snap); }); });
     if (key) host.loadPlot(key).then(function (p) {
       if (key !== st.key || !p) return;
       st.boards.forEach(function (b, i) {
@@ -368,12 +397,20 @@
     downscale(f).then(function (d) {
       var b = st.boards[i]; b.photo = d; b.aspect = 0; photoPut(pkey(i), d);
       if (key === st.key && i === st.cur) { note(""); showPhoto(); } else renderTabs();
+      if (!isEdit()) { note("View login: this photo stays on this device only."); return; }
+      note("Saving the photo for everyone…");
+      host.savePhoto(key, i + 1, d).then(function () {
+        markCloud(key);
+        if (key === st.key) note(shiftEnded(key) ? "This shift has ended: the photo is removed from the cloud within 5 minutes." : "Photo saved for everyone on Board " + (i + 1) + ". It is removed when the shift ends.");
+      }, function (e) { if (key === st.key) note("Photo kept on this device only (" + ((e && (e.code || e.message)) || e) + "). Others will not see it.", true); });
     }, function (e) { note(e.message, true); });
   });
   $("rmPhotoBtn").addEventListener("click", function () {
     var b = B(); if (!b.photo) return;
-    if (!window.confirm("Remove the photo from Board " + (st.cur + 1) + "? The names stay saved.")) return;
+    if (!window.confirm("Remove the photo from Board " + (st.cur + 1) + (isEdit() ? " for everyone" : "") + "? The names stay saved.")) return;
+    var i = st.cur, key = st.key;
     b.photo = null; photoDel(pkey()); showPhoto();
+    if (isEdit()) host.savePhoto(key, i + 1, null).catch(function (e) { if (key === st.key) note("Could not remove it from the cloud (" + ((e && (e.code || e.message)) || e) + ").", true); });
   });
   $("refreshBtn").addEventListener("click", refreshList);
   $("undoBtn").addEventListener("click", undo);
