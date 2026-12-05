@@ -194,7 +194,8 @@
     post("/api/admin/push/test").then(function (r) {
       if (!r.devices) { pushSay("The server has no device turned on. Tap \"Turn off for this device\", then \"Turn on for this device\" again."); pushButtons(false); return; }
       pushSay("Test sent to " + r.sent + " of " + r.devices + " device(s)" + (r.removed ? ", " + r.removed + " old one(s) removed" : "") +
-        (r.failed && r.failed.length ? ". Failed: " + r.failed.join(" | ") : ". It should arrive in a few seconds."));
+        (r.failed && r.failed.length ? ". Failed: " + r.failed.join(" | ") : ". It should arrive in a few seconds.") +
+        (r.discord && r.discord !== "off" ? " Discord: " + r.discord + "." : ""));
     })
       .catch(function (e) { pushSay("Test failed: " + e.message); });
   });
