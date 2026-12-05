@@ -52,6 +52,8 @@
     <li>When you log in, the app opens on the date, shift and group you used last (unless that date has passed).</li>
     <li><b>📋</b> next to LOAD ROSTER opens <b>SAVED ROSTERS</b>, earlier copies of the roster you can look back at.</li>
     <li>From 4 Dec 2026 shifts are 0700-1900 (DAY) and 1900-0700 (NIGHT). Dates up to 3 Dec use the old 0600/1800 times.</li>
+    <li>The names at the top show who else is online, and <b>✎</b> next to a name shows which part they are editing. Someone logged in on two devices shows once.</li>
+    <li>Two people can edit at the same time. When someone else changes a part (roles, SOC, backups…), it arrives on your screen by itself with a short notice: <b>"🔄 NAME changed …"</b>. If you both changed the <b>same</b> part at the same moment, yours is kept and you get a warning: check it with them.</li>
   </ul>
   <a class="hp-show" href="/?tour=roster">▶ Show me on the page</a>
 </details>
@@ -190,7 +192,8 @@
       An SOC needs 2h40 on the ground. If one cannot be placed, or does not fit, <b>SOC to place</b> under the report lists where
       it could go; click one and the board is built again with it.</li>
     <li>Box <b>6</b>: parking bay text. Usually comes later. Paste it and build again.</li>
-    <li>Box <b>7</b>: check the date and tap <b>Build &amp; Validate Board</b>. Read the <b>Validation Report</b> for anything flagged.</li>
+    <li>Box <b>7</b>: check the date and tap <b>Build &amp; Validate Board</b>. Read the <b>Validation Report</b> for anything flagged.
+      <span class="tag edit">EDIT</span> Tick <b>Night stops at the bottom</b> to list departures first (by STD), then the aircraft that have no departure after their arrival (by STA). Untick it for the normal order.</li>
     <li>Download <b>.xlsx</b> or <b>.csv</b>, or <b>Print board</b>.</li>
   </ol>
   <ul class="hp-notes">
@@ -199,6 +202,9 @@
     <li>Always check the extracted text boxes before building. A PDF can come out with odd spacing.</li>
     <li><b>FGS</b> comes from the roster's FGS list (SUMMARY tab), and for PK- charters from <b>REQ FGS</b> on the aircraft line of the movement plan (for example <code>PK-LAJ/ID-A320/C12/Y144 UPDATED REQ FGS</code>). Every row of those aircraft gets FGS in REMARK. Changed the list? Build again.</li>
     <li>Changed a nickname on the roster? <b>Build again</b>: a saved board keeps the names it was built with.</li>
+    <li><b>Which date opens:</b> the KUL Board follows the shift you loaded on the Roster. A <b>DAY</b> shift opens its own day's board. A <b>NIGHT</b> shift opens the <b>next</b> day's board, because nights build tomorrow's plan (4 Dec NIGHT → the 5 Dec board). So a new night always starts with a fresh board. The line at the top says which roster the date came from. You can still pick another date.</li>
+    <li>Under the board are two lists like the ops room whiteboard: <b>SOC</b> (every aircraft with an SOC, with the station when it is away from KUL) and <b>Not back to KUL</b> (aircraft whose last flight in the plan ends away from KUL, and where). Both go 737-800, 737-8, then A330. Charters (PK-) are left out of the second list.</li>
+    <li><span class="tag edit">EDIT</span> <b>Forget saved inputs for this date</b> clears the boxes saved for that date and starts the red-change tracking again. The saved board itself stays.</li>
   </ul>
   <a class="hp-show" href="/kul/?tour=kul">▶ Show me on the page</a>
 </details>
@@ -212,11 +218,13 @@
     <li><span class="tag edit">EDIT</span> <b>PC:</b> drag a name from the list onto the aircraft row. <b>Phone:</b> tap a name in the strip at the top, then tap the photo where it goes. Or drag the name down onto the photo. Swipe the strip sideways to see more names.</li>
     <li>Tick <b>ARRIVAL (blue)</b> before placing to mark an arrival. To change one later, select it and tap <b>Arrival / normal</b>.</li>
     <li>Tap <b>Download</b> or <b>Share</b> (or <b>Download all</b> / <b>Share all</b> for every board with a photo).</li>
+    <li>For the handover tap <b>Handover</b>: <b>1 · Send briefing text</b> first, then <b>2 · Send board pictures</b>, so they arrive in the right order.</li>
   </ol>
   <ul class="hp-notes">
     <li>Colours: technicians white, certifiers green, arrivals blue.</li>
-    <li>Move a placed name: select it, then drag. Remove it: select it and tap <b>Delete selected</b>. <b>Undo</b> takes back the last change.</li>
-    <li>Phone: two fingers to zoom and move the photo. <b>Fit</b> goes back to the whole photo.</li>
+    <li>Move a placed name: select it, then drag. Remove it: select it and tap <b>Delete selected</b>, or drag it onto the round <b>🗑 bin</b> that shows in the corner while you drag. <b>Undo</b> takes back the last change.</li>
+    <li>Phone: two fingers to zoom and move the photo. <b>Double tap</b> zooms in there, double tap again for the whole photo. <b>Fit</b> also goes back to the whole photo.</li>
+    <li>Phone: the less-used buttons are behind <b>⋯ More</b>. <b>⛶ Full screen</b> shows only the names and the photo.</li>
     <li>Name positions are saved for everyone. The <b>photo stays on your device only</b>, so others need to upload their own.</li>
   </ul>
   <a class="hp-show" href="/board/?tour=board">▶ Show me on the page</a>
