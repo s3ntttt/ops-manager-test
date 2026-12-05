@@ -67,7 +67,7 @@ test('server: a failed alert is kept as a quiet error (so a broken alert path ca
   const a = read('lib/admin.js');
   assert.match(a, /function alertFailed\(err\) \{/);
   assert.match(a, /record\(\{ kind: 'quiet', msg,/);
-  assert.equal((a.match(/\.catch\(alertFailed\)/g) || []).length, 3, 'wrong-passcode alert, health alert, error alert');
+  assert.equal((a.match(/\.catch\(alertFailed\)/g) || []).length, 4, 'wrong-passcode alert, health alert, error alert, "no explanation" note');
 });
 
 test('Silent errors reach the phone/Discord: data lost at once, others when they keep coming back', () => {

@@ -63,6 +63,12 @@ test('admin: Claude explains an alert in Discord only when it was really sent an
   assert.equal(posts.length, 0);
   assert.equal(await explainInDiscord(ERR, { sent: 0, devices: 0, discord: 'sent' }, { aiMod, dc }), 'Likely cause: y');
   assert.equal(posts[0][0], 'Claude: about this error');
+  const said = [];
+  const dc2 = { configured: () => true, send: async (t, b) => { said.push(t + ' | ' + b); } };
+  assert.equal(await explainInDiscord(ERR, { sent: 1 }, { aiMod: { configured: () => true, explain: async () => ({ error: 'HTTP 400: credit balance is too low' }) }, dc: dc2 }), null);
+  assert.match(said[0], /Claude: no explanation this time \| Claude could not explain this error: the Anthropic API answered: HTTP 400: credit balance is too low/);
+  await explainInDiscord(ERR, { sent: 1 }, { aiMod: { configured: () => true, explain: async () => ({ skipped: 'daily limit' }) }, dc: dc2 });
+  assert.match(said[1], /daily limit of explanations is used up/);
   assert.match(read('lib/admin.js'), /push\.notifyError\(shown\)\.then\(r => explainInDiscord\(shown, r\)\)/);
   assert.match(read('lib/admin.js'), /add\('Claude explanations'/);
 });
