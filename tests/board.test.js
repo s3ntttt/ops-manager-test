@@ -203,3 +203,14 @@ test('handover: Summary passes the briefing text to the Plot Board; text is shar
   assert.ok(html.indexOf('id="hoTextBtn"') < html.indexOf('id="hoPicsBtn"'));
   assert.match(html, /1 &middot; Send briefing text/);
 });
+
+test('board phone polish: one row of tools (rest behind More), full screen with its own Undo/Share/Exit, double tap zoom', () => {
+  const js = read('public/board/board.js'), css = read('public/board/board.css'), html = read('public/board/index.html');
+  for (const id of ['delBtn', 'arrBtn', 'rmPhotoBtn', 'clearBtn', 'dlBtn', 'dlAllBtn', 'shareAllBtn']) assert.match(html, new RegExp('id="' + id + '" class="bd-sec '));
+  for (const id of ['moreBtn', 'fsBtn', 'fsBar', 'fsUndo', 'fsShare', 'fsExit']) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(css, /\.bd-tools \.bd-sec \{ display:none; \}/);
+  assert.match(css, /\.bd-tools\.more-open \.bd-sec \{ display:inline-block; \}/);
+  assert.match(css, /body\.bd-fs header, body\.bd-fs \.bd-bar/);
+  assert.match(js, /if \(z\.s > 1\.05\) resetZoom\(\); else zoomAt\(e\.clientX - r\.left, e\.clientY - r\.top, 2\.5\);/);
+  assert.match(js, /st\.armed/);                                  // a tap while placing a name is never taken as a double tap
+});

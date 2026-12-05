@@ -113,4 +113,32 @@ main { padding:10px 16px 40px; }
   .bd-chip .cnt { font-size:9px; padding:0 4px; margin-left:3px; }
   .bd-group { gap:3px; }
 }
+/* phone polish (Dec 2026): one row of tools, the rest behind "More"; full screen; the photo starts near the top */
+.bd-phone, .bd-phone-t { display:none; }
+.bd-fsbar { position:fixed; top:calc(6px + env(safe-area-inset-top)); right:6px; z-index:600; display:flex; gap:6px; }
+.bd-fsbar[hidden] { display:none; }
+body.bd-fs header, body.bd-fs .bd-bar, body.bd-fs #boardTabs, body.bd-fs .bd-tools, body.bd-fs .bd-zoombar, body.bd-fs #saveNote, body.bd-fs #handover, body.bd-fs #menuSlot { display:none !important; }
+body.bd-fs main { padding:0 !important; }
+body.bd-fs .bd-stage-wrap { border:none; border-radius:0; padding:0 !important; }
+body.bd-fs .bd-stage-wrap > .bd-side { margin:0 0 4px !important; padding-right:250px; }
+@media (max-width:800px) {
+  .bd-phone { display:inline-block; }
+  .bd-phone-t { display:inline; }
+  .bd-desk { display:none; }
+  header { padding:6px 10px 0; }
+  .bd-title h1 { font-size:16px; }
+  .bd-intro { display:none; }
+  .bd-bar { gap:6px; margin-bottom:6px; }
+  .bd-bar .bd-btn { padding:6px 10px; font-size:12px; }
+  .bd-info { font-size:11px; flex:1 1 0; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bd-tabs { flex-wrap:nowrap; overflow-x:auto; gap:4px; margin-bottom:6px; }
+  .bd-tab { padding:5px 9px; font-size:12px; flex:none; }
+  .bd-tools { gap:6px; margin-bottom:4px; }
+  .bd-tools .bd-btn { padding:7px 10px; font-size:12px; }
+  .bd-tools .bd-sec { display:none; }
+  .bd-tools.more-open .bd-sec { display:inline-block; }
+  .bd-tools .bd-grow { display:none; }
+  .bd-zoombar { display:none; }
+  body.bd-fs .bd-stage-wrap > .bd-side { padding-right:8px; padding-top:44px; }
+}
 @media print { .bd-bar, .bd-side, .bd-tools, header, .bd-note, .bd-bin { display:none !important; } }

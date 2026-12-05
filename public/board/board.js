@@ -335,7 +335,19 @@
       pan0.moved = true; panned = true; z.x = pan0.zx + dx; z.y = pan0.zy + dy; clampZoom(); applyZoom();
     }
   });
+  var lastTap = null;      // double tap on the photo: zoom in there; double tap again: back to the whole photo
+  function doubleTap(e) {
+    if (e.type !== "pointerup" || !pan0 || pan0.moved || st.armed || Object.keys(ptrs).length > 1) { lastTap = null; return; }
+    var t = Date.now();
+    if (lastTap && t - lastTap.t < 320 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+      var r = $("view").getBoundingClientRect();
+      if (z.s > 1.05) resetZoom(); else zoomAt(e.clientX - r.left, e.clientY - r.top, 2.5);
+      panned = true; lastTap = null; return;   // panned: the click that follows does not unselect a name
+    }
+    lastTap = { t: t, x: e.clientX, y: e.clientY };
+  }
   function endPtr(e) {
+    if (ptrs[e.pointerId]) doubleTap(e);
     if (pan0 && pan0.drag && pan0.moved) {
       var binned = e.type === "pointerup" && overBin(e.clientX, e.clientY), dg = pan0.drag; binShow(false);
       if (binned) { dg.l.x = dg.lx; dg.l.y = dg.ly; delLabel(dg.l.id); pan0.drag = null; }
@@ -447,9 +459,26 @@
     }, function (e) { hoNote("hoPicsNote", e.message, false); });
   });
 
+  /* ---------- phone: More and Full screen ---------- */
+  $("moreBtn").addEventListener("click", function () { var t = document.querySelector(".bd-tools"), on = !t.classList.contains("more-open"); t.classList.toggle("more-open", on); this.setAttribute("aria-expanded", on ? "true" : "false"); this.innerHTML = on ? "&#215; Less" : "&#8943; More"; });
+  function setFs(on) {
+    document.body.classList.toggle("bd-fs", on); $("fsBar").hidden = !on;
+    var de = document.documentElement;
+    try {
+      if (on && de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen().catch(function () { /* not allowed here: the page view is enough */ });
+      if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+    } catch (e) { /* older browsers */ }
+    setTimeout(relayout, 60);
+  }
+  $("fsBtn").addEventListener("click", function () { setFs(true); });
+  $("fsExit").addEventListener("click", function () { setFs(false); });
+  $("fsUndo").addEventListener("click", undo);
+  $("fsShare").addEventListener("click", function () { $("shareBtn").click(); });
+  document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && document.body.classList.contains("bd-fs")) setFs(false); });
+
   /* ---------- start ---------- */
   loadShow();
-  if (!isEdit()) { $("clearBtn").hidden = true; $("delBtn").hidden = true; $("arrBtn").hidden = true; $("undoBtn").hidden = true; $("arrChk").parentNode.hidden = true; $("sizeRange").disabled = true; }
+  if (!isEdit()) { $("clearBtn").hidden = true; $("delBtn").hidden = true; $("arrBtn").hidden = true; $("undoBtn").hidden = true; $("fsUndo").hidden = true; $("arrChk").parentNode.hidden = true; $("sizeRange").disabled = true; }
   var first = readList(); st.list = first;
   renderInfo(); renderToggles(); renderChips(); renderTabs();
   if (first) openKey(first);

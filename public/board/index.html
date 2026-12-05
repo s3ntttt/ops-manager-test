@@ -17,7 +17,7 @@
 
 <main>
   <section class="bd-bar">
-    <label class="bd-btn bd-primary" for="photoInput">Upload photo to this board</label>
+    <label class="bd-btn bd-primary" for="photoInput"><span class="bd-desk">Upload photo to this board</span><span class="bd-phone-t">&#128247; Photo</span></label>
     <input type="file" id="photoInput" accept="image/*" hidden />
     <span id="listInfo" class="bd-info"></span>
     <button id="refreshBtn" class="bd-btn" type="button" title="Read the roster page's lists again">Refresh names</button>
@@ -38,17 +38,19 @@
     <section class="bd-stage-wrap">
       <div id="boardTabs" class="bd-tabs" role="tablist" aria-label="Boards"></div>
       <div class="bd-tools">
-        <label>Name size <input type="range" id="sizeRange" min="1" max="4" step="0.1" value="1.7" /></label>
-        <button id="delBtn" class="bd-btn" type="button" disabled>Delete selected</button>
-        <button id="arrBtn" class="bd-btn" type="button" disabled>Arrival / normal</button>
-        <button id="rmPhotoBtn" class="bd-btn" type="button">Remove photo</button>
-        <button id="clearBtn" class="bd-btn" type="button">Clear all names</button>
+        <label class="bd-sec">Name size <input type="range" id="sizeRange" min="1" max="4" step="0.1" value="1.7" /></label>
+        <button id="delBtn" class="bd-sec bd-btn" type="button" disabled>Delete selected</button>
+        <button id="arrBtn" class="bd-sec bd-btn" type="button" disabled>Arrival / normal</button>
+        <button id="rmPhotoBtn" class="bd-sec bd-btn" type="button">Remove photo</button>
+        <button id="clearBtn" class="bd-sec bd-btn" type="button">Clear all names</button>
         <span class="bd-grow"></span>
-        <button id="dlBtn" class="bd-btn bd-primary" type="button">Download</button>
+        <button id="dlBtn" class="bd-sec bd-btn bd-primary" type="button">Download</button>
         <button id="shareBtn" class="bd-btn bd-primary" type="button">Share</button>
+        <button id="moreBtn" class="bd-btn bd-phone" type="button" aria-expanded="false">&#8943; More</button>
+        <button id="fsBtn" class="bd-btn bd-phone" type="button" title="Only the names and the photo">&#9974; Full screen</button>
         <button id="handoverBtn" class="bd-btn bd-primary" type="button" title="Briefing text first, then every board picture">Handover</button>
-        <button id="dlAllBtn" class="bd-btn" type="button" title="All boards that have a photo">Download all</button>
-        <button id="shareAllBtn" class="bd-btn" type="button" title="All boards that have a photo">Share all</button>
+        <button id="dlAllBtn" class="bd-sec bd-btn" type="button" title="All boards that have a photo">Download all</button>
+        <button id="shareAllBtn" class="bd-sec bd-btn" type="button" title="All boards that have a photo">Share all</button>
       </div>
       <div id="saveNote" class="bd-note"></div>
       <div id="handover" class="bd-handover" hidden>
@@ -74,6 +76,11 @@
       </div>
       <div id="empty" class="bd-empty">No photo yet. Upload the board photo to start.</div>
     </section>
+  </div>
+  <div id="fsBar" class="bd-fsbar" hidden>
+    <button id="fsUndo" class="bd-btn" type="button">Undo</button>
+    <button id="fsShare" class="bd-btn bd-primary" type="button">Share</button>
+    <button id="fsExit" class="bd-btn" type="button">Exit full screen</button>
   </div>
   <div id="bin" class="bd-bin" hidden title="Drop here to delete" aria-label="Drop here to delete">🗑</div>
 </main>
