@@ -41,6 +41,7 @@ function _buildPrePlanNode(){
   grid.appendChild(left.cloneNode(true)); grid.appendChild(mid.cloneNode(true));
   wrap.appendChild(grid);
   wrap.querySelectorAll('.np,button').forEach(n=>n.remove());     // no buttons / hints in the picture
+  [wrap,...wrap.querySelectorAll('.rv')].forEach(n=>n.classList&&n.classList.remove('rv','rv-seen'));   // the Summary's rise-in effect must not leave parts invisible in the picture
   wrap.querySelectorAll('[onclick]').forEach(n=>{ n.removeAttribute('onclick'); n.style.cursor='default'; });
   return wrap;
 }
@@ -104,15 +105,16 @@ function downloadPrePlanImage(){
   const a=document.createElement('a'); a.href=URL.createObjectURL(_ppBlob); a.download=_ppName; document.body.appendChild(a); a.click();
   setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1000);
   showToast('Picture downloaded — attach it in WhatsApp as a Document','ok',4000);
+  if(typeof opsDone==='function') opsDone(document.querySelector('[onclick="downloadPrePlanImage()"]'),'✓ DOWNLOADED');
 }
 async function copyPrePlanText(){
-  try{ await navigator.clipboard.writeText(prePlanMessage()); showToast('Message copied — paste it in the caption','ok',3000); }
+  try{ await navigator.clipboard.writeText(prePlanMessage()); showToast('Message copied — paste it in the caption','ok',3000); if(typeof opsDone==='function') opsDone(document.querySelector('[onclick="copyPrePlanText()"]'),'✓ COPIED'); }
   catch(e){ const t=document.getElementById('pp-msg'); if(t){ const r=document.createRange(); r.selectNodeContents(t); const sel=getSelection(); sel.removeAllRanges(); sel.addRange(r); } showToast('Message selected — press Ctrl+C to copy it','ok',3500); }
 }
 async function sharePrePlanImage(){
   const file=new File([_ppBlob],_ppName,{type:'image/png'});
   try{
-    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file],text:prePlanMessage()}); return; }
+    if(navigator.canShare && navigator.canShare({files:[file]})){ await navigator.share({files:[file],text:prePlanMessage()}); if(typeof opsDone==='function') opsDone(document.querySelector('[onclick="sharePrePlanImage()"]'),'✓ SHARED'); return; }
     showToast('Sharing pictures is not supported here — use DOWNLOAD','err',4000);
   }catch(e){ if(e.name!=='AbortError') showToast('Share failed — try DOWNLOAD','err',3500); }
 }

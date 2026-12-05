@@ -9,7 +9,7 @@ const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 test('motion: renderAll and switchTab are wrapped (and still work in the sandbox)', () => {
   const app = loadApp();
   assert.match(app.run('renderAll.toString()'), /motionSnapCards\(\)/);
-  assert.match(app.run('switchTab.toString()'), /placeTabBar\(\)/);
+  assert.match(app.run('switchTab.toString()'), /placeTabBar\(\)|motionRevealSummary\(\)/);
   app.run("switchTab('summary')");
   assert.equal(app.run('S.tab'), 'summary');
 });
@@ -47,4 +47,25 @@ test('presence: every write carries the name, and it is written again after the 
   assert.match(js, /function presenceWrite\(\)\{[\s\S]*?_presRef\.onDisconnect\(\)\.remove\(\);[\s\S]*?name:/);
   assert.doesNotMatch(js, /_presRef\.update\(/);
   assert.match(js, /fbDb\.ref\('\.info\/connected'\)\.on\('value',s=>\{ if\(s\.val\(\)===true&&_presRef\) presenceWrite\(\); \}\)/);
+});
+
+test('motion demo 2: menu ✕ + stagger, pop-open windows, badge flip, toast bar, tab bump, swipe, pull to refresh, Summary reveal, done burst', () => {
+  const css = read('public/css/style.css'), menuCss = read('public/shared/side-menu.css'), menuJs = read('public/shared/side-menu.js'), js = read('public/js/08c-motion.js');
+  assert.match(menuCss, /\.menu-btn\.open span:nth-child\(1\)/);
+  assert.match(menuJs, /b\.classList\.toggle\("open", !!open\)/);
+  assert.match(menuJs, /win\.opsDone = function/);
+  assert.match(menuCss, /details::details-content\{height:0/);
+  assert.match(css, /\.overlay\.show \.modal\{animation:modalPop/);
+  assert.match(css, /\.badge\.badge-in/);
+  assert.match(read('public/js/01-core-auth-sync.js'), /<span class="t-prog" style="animation-duration:'\+ms\+'ms"><\/span>/);
+  assert.match(js, /function motionBumpCounts/);
+  assert.match(js, /switchTab\(TAB_ORDER\[j\]\)/);
+  assert.match(js, /loadRoster\(\)/);
+  assert.match(css, /overscroll-behavior-y:contain/);
+  assert.match(js, /function motionRevealSummary/);
+  for (const f of ['public/js/06b-briefing-alloc.js', 'public/js/06c-roles-export.js', 'public/js/08b-preplan-image.js']) assert.match(read(f), /opsDone\(/, f);
+});
+
+test('pre-plan snapshot picture: the Summary rise-in effect is removed from the copy (nothing invisible in the picture)', () => {
+  assert.match(read('public/js/08b-preplan-image.js'), /\[wrap,\.\.\.wrap\.querySelectorAll\('\.rv'\)\]\.forEach\(n=>n\.classList&&n\.classList\.remove\('rv','rv-seen'\)\)/);
 });

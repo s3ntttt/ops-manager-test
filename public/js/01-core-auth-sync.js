@@ -601,7 +601,7 @@ function showToast(msg,type='info',ms=2500){
   const w=document.getElementById('toast-wrap'); if(!w) return;
   const t=document.createElement('div');
   t.className='toast'+(type==='ok'?' ok':type==='err'?' err':'');
-  t.innerHTML=(type==='ok'?'✓':type==='err'?'✕':'ℹ')+' <span>'+msg+'</span>';
+  t.innerHTML='<span class="t-ic">'+(type==='ok'?'✓':type==='err'?'✕':'ℹ')+'</span> <span>'+msg+'</span><span class="t-prog" style="animation-duration:'+ms+'ms"></span>';   // icon pops, bar shows how long it stays
   w.appendChild(t);
   setTimeout(()=>{t.classList.add('out');setTimeout(()=>t.remove(),250);},ms);
 }

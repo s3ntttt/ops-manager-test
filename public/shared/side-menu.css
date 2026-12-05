@@ -23,3 +23,25 @@
 .menu-btn.has-dot::after{content:"";position:absolute;top:-5px;right:-5px;width:11px;height:11px;border-radius:50%;background:#DC2626;border:2px solid var(--surf,#fff)}
 #side-menu .side-item.has-dot::after{content:" ●";color:#DC2626}
 @media print{#side-menu,#side-bg,.menu-btn{display:none!important}}
+
+/* ── motion (Dec 2026, demo 2: A, F, J) ── */
+/* A: the 3 lines turn into an ✕, the page behind blurs a little, the items slide in one after another */
+.menu-btn span{transition:transform .25s ease,opacity .2s}
+.menu-btn.open span:nth-child(1){transform:translateY(6px) rotate(45deg)}
+.menu-btn.open span:nth-child(2){opacity:0}
+.menu-btn.open span:nth-child(3){transform:translateY(-6px) rotate(-45deg)}
+#side-bg.show{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+#side-menu.open .side-item,#side-menu.open #darkToggle{animation:opsItemIn .3s ease both}
+@keyframes opsItemIn{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:none}}
+/* F: folding sections (How to, Self-check) slide open and shut, where the browser can do it */
+:root{interpolate-size:allow-keywords}
+details::details-content{height:0;overflow:clip;transition:height .28s ease,content-visibility .28s allow-discrete}
+details[open]::details-content{height:auto}
+/* J: a button that just worked */
+.ops-done{background:var(--green,#059669)!important;color:#fff!important;border-color:var(--green,#059669)!important}
+.ops-burst{position:fixed;width:6px;height:6px;border-radius:50%;pointer-events:none;z-index:10000;animation:opsBurst .6s ease-out forwards}
+@keyframes opsBurst{from{transform:translate(-50%,-50%) scale(1);opacity:1}to{transform:translate(calc(-50% + var(--x)),calc(-50% + var(--y))) scale(.4);opacity:0}}
+@media (prefers-reduced-motion: reduce){
+  .menu-btn span,#side-menu.open .side-item,#side-menu.open #darkToggle,.ops-burst{animation:none!important;transition:none!important}
+  details::details-content{transition:none!important}
+}

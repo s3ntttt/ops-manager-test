@@ -147,7 +147,7 @@ function copyBriefingText(){
   const ta=document.getElementById('briefing-out');
   ta.select(); document.execCommand('copy');
   const btn=document.getElementById('briefing-copy-btn');
-  btn.textContent='✓ COPIED!'; setTimeout(()=>btn.textContent='📋 COPY',2000);
+  if(typeof opsDone==='function') opsDone(btn,'✓ COPIED!'); else { btn.textContent='✓ COPIED!'; setTimeout(()=>btn.textContent='📋 COPY',2000); }
 }
 function openAllocModal(){
   document.getElementById('alloc-input').value='';

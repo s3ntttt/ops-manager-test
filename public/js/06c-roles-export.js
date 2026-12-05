@@ -184,6 +184,7 @@ function copyClip(){
   navigator.clipboard.writeText(buildTxt()).then(()=>{
     setSt('Copied to clipboard ✓');
     showToast('Copied to clipboard','ok',1800);
+    if(typeof opsDone==='function') opsDone(document.querySelector('[onclick="copyClip()"]'),'✓ COPIED');
     setTimeout(()=>setSt(''),2000);
   });
 }

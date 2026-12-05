@@ -73,7 +73,11 @@
     if (!m) return;
     if (open) { m.classList.add("open"); if (bg) bg.classList.add("show"); } else { m.classList.remove("open"); if (bg) bg.classList.remove("show"); }
     m.setAttribute("aria-hidden", open ? "false" : "true");
-    if (b) b.setAttribute("aria-expanded", open ? "true" : "false");
+    if (b) { b.setAttribute("aria-expanded", open ? "true" : "false"); if (b.classList) b.classList.toggle("open", !!open); }   // the 3 lines turn into an ✕
+    if (open && m.querySelectorAll) {        // the items slide in one after another
+      var its = m.querySelectorAll(".side-item, #darkToggle");
+      for (var i = 0; i < its.length; i++) its[i].style.animationDelay = (50 + i * 40) + "ms";
+    }
   }
   win.toggleMenu = function () {
     var m = doc.getElementById("side-menu"), open = !(m && m.classList.contains("open"));
@@ -167,4 +171,23 @@
     if (m && m.classList.contains("open") && e.target && e.target.closest && e.target.closest("#side-menu .side-item, #side-menu #darkToggle")) win.closeMenu();
   });
   doc.addEventListener("keydown", function (e) { if (e.key === "Escape") win.closeMenu(); });
+  /* ---- "done" feedback for COPY / SHARE / Handover buttons: green with a tick and a small burst for a moment ---- */
+  win.opsDone = function (btn, label) {
+    if (!btn || !btn.classList) return;
+    var old = btn.getAttribute("data-label") || btn.innerHTML;
+    btn.setAttribute("data-label", old);
+    btn.classList.add("ops-done"); if (label) btn.textContent = label;
+    clearTimeout(btn._opsDoneT);
+    btn._opsDoneT = setTimeout(function () { btn.classList.remove("ops-done"); btn.innerHTML = btn.getAttribute("data-label"); btn.removeAttribute("data-label"); }, 1400);
+    var reduce = win.matchMedia && win.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || !doc.createElement) return;
+    var r = btn.getBoundingClientRect(), cols = ["#059669", "#D97706", "#2563EB", "#F59E0B"];
+    for (var k = 0; k < 12; k++) {
+      var p = doc.createElement("i"), a = k / 12 * Math.PI * 2, d = 30 + Math.random() * 14;
+      p.className = "ops-burst"; p.style.left = (r.left + r.width / 2) + "px"; p.style.top = (r.top + r.height / 2) + "px"; p.style.background = cols[k % 4];
+      p.style.setProperty("--x", Math.cos(a) * d + "px"); p.style.setProperty("--y", Math.sin(a) * d + "px");
+      doc.body.appendChild(p);
+      setTimeout(function (q) { return function () { q.remove(); }; }(p), 650);
+    }
+  };
 })();

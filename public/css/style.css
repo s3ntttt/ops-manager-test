@@ -452,3 +452,38 @@ html.mode-phone #cs > div:first-child{gap:6px}
   .card-changed,.rip,.sv-spin,.sv-tick,.pres-dot::after,.skel-card span,.panel.active.from-r,.panel.active.from-l{animation:none!important}
   #tab-bar{transition:none!important}
 }
+
+/* ── motion, demo 2 (B, C, D, E, G, H, I): see js/08c-motion.js ── */
+/* B: windows pop open over a blurred page */
+.overlay.show{animation:ovFade .2s ease;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.overlay.show .modal{animation:modalPop .26s cubic-bezier(.2,1.2,.4,1)}
+@keyframes ovFade{from{background:rgba(0,0,0,0)}}
+@keyframes modalPop{from{opacity:0;transform:scale(.92) translateY(10px)}to{opacity:1;transform:none}}
+/* C: a new status badge flips in */
+.badge.badge-in{animation:badgeIn .35s ease}
+@keyframes badgeIn{from{transform:rotateX(90deg)}to{transform:none}}
+/* D: notices: the icon pops, a thin bar shows how long the notice stays */
+.toast{position:relative;overflow:hidden}
+.toast .t-ic{display:inline-block;animation:tIc .45s .08s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes tIc{from{transform:scale(0) rotate(-90deg)}to{transform:none}}
+.toast .t-prog{position:absolute;left:0;bottom:0;height:3px;background:var(--amber);opacity:.45;animation:tProg linear forwards}
+.toast.ok .t-prog{background:var(--green)} .toast.err .t-prog{background:var(--red)}
+@keyframes tProg{from{width:100%}to{width:0}}
+/* E: a tab's number bounces when it changes */
+.tab .cnt.cnt-bump{animation:cntBump .45s cubic-bezier(.2,1.8,.4,1)}
+@keyframes cntBump{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
+/* H: pull to refresh (phone) */
+#pull-ind{position:fixed;top:56px;left:50%;transform:translate(-50%,-40px);width:34px;height:34px;border-radius:50%;background:var(--surf);box-shadow:0 2px 8px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--txt3);z-index:150;opacity:0;transition:opacity .15s,transform .25s}
+#pull-ind.show{opacity:1;transition:opacity .15s}
+#pull-ind.ready{color:var(--amber)}
+#pull-ind.spin{opacity:1;transition:transform .25s}
+#pull-ind.spin span{display:inline-block;animation:spin .7s linear infinite;color:var(--amber)}
+html.mode-phone body,html.mode-tablet body{overscroll-behavior-y:contain}   /* the browser's own pull-to-reload would reload the whole page */
+/* I: Summary panels rise in */
+#cs .rv{opacity:0;transform:translateY(16px);transition:opacity .45s ease,transform .45s ease}
+#cs .rv.rv-seen{opacity:1;transform:none}
+@media print{ #cs .rv{opacity:1!important;transform:none!important} }
+@media (prefers-reduced-motion: reduce){
+  .overlay.show,.overlay.show .modal,.badge.badge-in,.toast .t-ic,.tab .cnt.cnt-bump{animation:none!important}
+  #cs .rv{opacity:1!important;transform:none!important;transition:none!important}
+}
