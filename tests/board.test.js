@@ -224,3 +224,8 @@ test('board.js: a name\'s count on its chip is the total over all boards of the 
   assert.equal(ctx.placedCount('ZAID'), 1);
   assert.equal(ctx.placedCount('NOBODY'), 0);
 });
+
+test('board.css: on tablet landscape and PC the names list stays in view while scrolling the photo', () => {
+  const css = read('public/board/board.css');
+  assert.match(css, /@media \(min-width:801px\) \{ \.bd-side \{ position:sticky; top:8px; max-height:calc\(100vh - 16px\); overflow-y:auto;/);
+});

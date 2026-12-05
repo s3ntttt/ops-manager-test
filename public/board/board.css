@@ -16,6 +16,8 @@ main { padding:10px 16px 40px; }
 .bd-primary { background:var(--bd-amber); border-color:var(--bd-amber); color:#fff; }
 .bd-grid { display:grid; grid-template-columns:260px 1fr; gap:12px; align-items:start; }
 .bd-side, .bd-stage-wrap { background:var(--bd-surf); border:1px solid var(--bd-b); border-radius:10px; padding:10px; }
+/* tablet landscape and PC (Wilsent, 5 Dec 2026): the names list stays in view while you scroll down the photo; it scrolls on its own if long */
+@media (min-width:801px) { .bd-side { position:sticky; top:8px; max-height:calc(100vh - 16px); overflow-y:auto; overscroll-behavior:contain; } }
 .bd-h { font-size:11px; font-weight:700; letter-spacing:1.5px; color:var(--bd-txt2); margin-bottom:6px; }
 .bd-toggles { display:flex; flex-wrap:wrap; gap:6px 10px; margin-bottom:10px; font-size:12px; }
 .bd-toggles label { display:inline-flex; align-items:center; gap:4px; cursor:pointer; }
