@@ -63,3 +63,27 @@ test('push: an error that needs a look still reaches Discord when no phone has n
   await p.notifyError({ kind: 'error', msg: 'boom', user: 'W', page: '/' });
   assert.deepEqual(also, ['OPS Manager: needs a look']);
 });
+
+test('discord ping (DISCORD_PING): @everyone / @here / one user, only on red alerts, never from the error text', () => {
+  const env = v => ({ DISCORD_WEBHOOK_URL: HOOK, DISCORD_PING: v });
+  let m = discord.message('OPS Manager: needs a look', '@everyone hi', '/admin/', env('everyone'));
+  assert.equal(m.content, '@everyone');
+  assert.deepEqual(m.allowed_mentions, { parse: ['everyone'] });
+  assert.equal(discord.message('OPS Manager: Database failing', 'x', '/', env('@here')).content, '@here');
+  m = discord.message('OPS Manager: needs a look', 'x', '/', env('123456789012345678'));
+  assert.equal(m.content, '<@123456789012345678>');
+  assert.deepEqual(m.allowed_mentions, { parse: [], users: ['123456789012345678'] });
+  m = discord.message('Claude: about this error', 'x', '/', env('everyone'));        // the explanation does not ping again
+  assert.equal(m.content, undefined); assert.deepEqual(m.allowed_mentions, { parse: [] });
+  m = discord.message('OPS Manager: test', 'x', '/', env('everyone'));               // Send a test pings too, to try it
+  assert.equal(m.content, '@everyone');
+  for (const v of ['', 'nobody', '<@123>', 'everyone; rm']) assert.equal(discord.pingOf({ DISCORD_PING: v }), null, v);
+});
+
+test('discord ping: a role (role:<id>) pings only that role', () => {
+  const m = discord.message('OPS Manager: needs a look', '@everyone x', '/', { DISCORD_WEBHOOK_URL: HOOK, DISCORD_PING: 'role:123456789012345678' });
+  assert.equal(m.content, '<@&123456789012345678>');
+  assert.deepEqual(m.allowed_mentions, { parse: [], roles: ['123456789012345678'] });
+  assert.equal(discord.pingOf({ DISCORD_PING: '&123456789012345678' }).text, '<@&123456789012345678>');
+  assert.equal(discord.pingOf({ DISCORD_PING: 'role:12' }), null);
+});
