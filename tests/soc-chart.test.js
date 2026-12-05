@@ -19,17 +19,18 @@ function loadReader() {
 
 // A chart W x 200: name column (yellow) left of x=154, grey background, grey hour lines every 30 px from x=160,
 // dark-red UTC-midnight line(s), row lines at y=40 and y=120. Row 2 (y 41..119) holds the test items.
-function chart({ W = 600, redX = [250], boxes = [], bars = [] } = {}) {
+function chart({ W = 600, redX = [250], boxes = [], bars = [], step = 30, shapes = [] } = {}) {
   const H = 200, data = new Uint8ClampedArray(W * H * 4);
   const put = (x, y, [r, g, b]) => { const i = (y * W + x) * 4; data[i] = r; data[i + 1] = g; data[i + 2] = b; data[i + 3] = 255; };
   const rect = (x0, y0, w, h, c) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) put(x, y, c); };
   rect(0, 0, 154, H, [255, 255, 180]);
   rect(154, 0, W - 154, H, [240, 240, 240]);
-  for (let x = 160; x < W; x += 30) if (!redX.includes(x)) rect(x, 0, 1, H, [128, 128, 128]);
+  for (let x = 160; x < W; x += step) if (!redX.includes(x)) rect(x, 0, 1, H, [128, 128, 128]);
   for (const x of redX) rect(x, 0, 1, H, [83, 19, 20]);
   rect(0, 40, W, 1, [100, 100, 100]); rect(0, 120, W, 1, [100, 100, 100]);
   for (const b of bars) rect(b.x, 50, b.w, 26, b.c || [60, 130, 220]);
   for (const b of boxes) rect(b.x, b.y ?? 50, b.w, b.h ?? 27, [254, 205, 206]);
+  for (const sh of shapes) rect(sh.x, sh.y, sh.w, sh.h, [254, 205, 206]);   // loose pink pieces (not a box)
   return { data, width: W, height: H };
 }
 const texts = r => JSON.parse(JSON.stringify(r.socs.map(s => s.text)));
@@ -126,4 +127,38 @@ test('two SOCs one above the other on neighbouring rows stay two (9M-LFG over 9M
   assert.equal(c.geo(img).boxes.length, 2);
   const r = await c.read(img, ocrBy({ 90: 'MTCE (KUL) SOC DUE 05' }));
   assert.deepEqual(texts(r), ['9M-LNA SOC 1300-1600 D0', '9M-LNA SOC 1100-1400 D0']);
+});
+
+
+// 6 Dec 2026: a smaller MCC screenshot (about 25 px per hour instead of 30) had every SOC box come out just under the
+// fixed minimum size, so the reader answered "No pink SOC boxes found". The limits now follow the chart's scale.
+test('a smaller screenshot (25 px per hour): the SOC boxes are still found, and the times scale with it', async () => {
+  const c = loadReader();
+  // red line at x=260 (08:00 KUL); box 100 px later at 25 px/h = 12:00 KUL, 66 px wide = 2 h 38 min, only 20 px tall
+  const img = chart({ W: 700, step: 25, redX: [260], boxes: [{ x: 360, w: 66, h: 20 }] });
+  const g = c.geo(img);
+  assert.equal(Math.round(g.pxPerHour), 25);
+  assert.equal(g.boxes.length, 1, 'the small box is kept');
+  const r = await c.read(img, async (prep) => (prep.width === 620 ? '9M-LNA' : 'MTCE (KUL) SOC DUE 6'));
+  assert.deepEqual(texts(r), ['9M-LNA SOC 1200-1440 D0']);
+});
+
+test('pink that is not a solid block (the red date text in the header) is not taken for an SOC box', () => {
+  const c = loadReader();
+  // an L of pink, 66 x 24 overall but only half of it filled: the shape the header text leaves after cleaning up
+  const img = chart({ W: 700, step: 25, redX: [260], shapes: [{ x: 360, y: 55, w: 66, h: 10 }, { x: 360, y: 65, w: 10, h: 14 }] });
+  assert.equal(c.geo(img).boxes.length, 0);
+});
+
+test('a smaller screenshot is enlarged more before reading (4x instead of 3x), and S2B is read as SZB', async () => {
+  const c = loadReader();
+  const widths = [];
+  await c.read(chart({ W: 700, step: 25, redX: [260], boxes: [{ x: 360, w: 66, h: 20 }] }), async (prep) => { widths.push(prep.width); return '9M-LNA'; });
+  assert.ok(widths.includes((152 - 2) * 4 + 20), 'the name column at 4x');
+  const big = [];
+  await c.read(chart({ boxes: [{ x: 400, w: 90 }] }), async (prep) => { big.push(prep.width); return '9M-LNA'; });
+  assert.ok(big.includes((152 - 2) * 3 + 20), 'a normal-size chart stays at 3x');
+  const out = await c.read(chart({ W: 700, step: 25, redX: [260], boxes: [{ x: 360, w: 66, h: 20 }] }),
+    async (prep) => (prep.width === 620 ? '9M-LNA' : 'MTCE (S2B) SOC DUE 05'));
+  assert.equal(out.socs[0].station, 'SZB');
 });

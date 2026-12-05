@@ -590,7 +590,7 @@ function orderLikeBase(rows, baseRows) {
 // was offered a place on the KUL board.
 function socStation(s) {
   if (!s) return null;
-  const t = s.toUpperCase().replace(/5/g, "S").replace(/0/g, "O").replace(/1/g, "I").replace(/8/g, "B");
+  const t = s.toUpperCase().replace(/5/g, "S").replace(/0/g, "O").replace(/1/g, "I").replace(/8/g, "B").replace(/2/g, "Z");   // S2B -> SZB (6 Dec 2026)
   return /^(K[UVO][LI]|K.L|KU.|.UL)$/.test(t) ? KUL : t;
 }
 
@@ -840,7 +840,12 @@ function socGeometry(img) {
       }
     }
     const w = maxx - minx + 1, h = maxy - miny + 1;
-    if (area > 1500 && w > 50 && h > 18) boxes.push({ x: minx, y: miny, w, h });
+    // Size limits follow the chart's scale (6 Dec 2026): the limits were fixed pixels tuned on screenshots at about
+    // 30 px per hour, so a smaller screenshot (25 px per hour) had every SOC box come out just under them and the
+    // reader said "No pink SOC boxes found". A real box is a solid block (at least 0.6 of its rectangle is pink); the
+    // red date text in the header makes pinkish smudges that are under 0.52, so that is what tells them apart now.
+    const k = pxPerHour ? Math.min(1.6, Math.max(0.5, pxPerHour / 29.7)) : 1;
+    if (area > 800 * k * k && w > 45 * k && h > 15 * k && area / (w * h) >= 0.6) boxes.push({ x: minx, y: miny, w, h });
   }
   boxes.sort((a, b) => a.y - b.y || a.x - b.x);
   return { lineX, bands, boxes, pxPerHour, inferredLines: lines.length === 1 && lineX.length > 1 };
@@ -920,8 +925,9 @@ function socXToMinutes(x, geo, assumedPxPerHour) {
 }
 
 // Crop -> 3x bilinear upscale -> grey -> Otsu black/white -> 10px white border. Returns {data(grey 0/255), width, height}.
-function socPrep(img, x0, y0, x1, y1, darkText) {
-  const W = img.width, d = img.data, S = 3, P = 10;
+// A smaller screenshot gets a bigger upscale (S), so the letters reach the reader at the same size (6 Dec 2026).
+function socPrep(img, x0, y0, x1, y1, darkText, S = 3) {
+  const W = img.width, d = img.data, P = 10;
   x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(img.width, x1); y1 = Math.min(img.height, y1);
   const cw = x1 - x0, ch = y1 - y0, ow = cw * S, oh = ch * S;
   const g = (x, y) => { const i = ((y0 + y) * W + (x0 + x)) * 4; return darkText ? Math.max(d[i], d[i + 1], d[i + 2]) : 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; };
@@ -959,11 +965,13 @@ async function socReadChart(img, ocrFn, assumedPxPerHour = 33.58) {
   if (geo.lineX.length === 1) warn.push(geo.pxPerHour ? "Only one UTC-midnight line is visible: the hour width was measured from the grid lines. Check the times against MCC." : "Only one UTC-midnight line is visible and the grid lines could not be measured, so the standard chart zoom was assumed. Include both red lines for exact times.");
   if (geo.inferredLines) warn.push("Only one UTC-midnight line was seen; the other was placed 24 h away using the grid lines. Check the times against MCC.");
   if (!geo.boxes.length) { warn.push("No pink SOC boxes found in the picture."); return { socs, warn }; }
+  // letters on a smaller screenshot are smaller: enlarge them more before reading (25 px per hour -> 4x instead of 3x)
+  const S = geo.pxPerHour && geo.pxPerHour < 27.5 ? 4 : 3;
   const regs = [];
   for (const b of geo.bands) {
     let reg = null;
     for (const hgt of [30, 46]) { // short crop first: some rows have a second text line under the name
-      const t = (await ocrFn(socPrep(img, 2, b.y0, 152, Math.min(b.y1, b.y0 + hgt)), SOC_LABEL_CHARS)).toUpperCase();
+      const t = (await ocrFn(socPrep(img, 2, b.y0, 152, Math.min(b.y1, b.y0 + hgt), false, S), SOC_LABEL_CHARS)).toUpperCase();
       const m = t.match(/(9M|PK)-?([A-Z]{3})/) || t.match(/\b[A-Z0-9]M-([A-Z]{3})\b/); // second form: a misread 9
       if (m) { reg = m.length === 3 ? m[1] + "-" + m[2] : "9M-" + m[1]; break; }
     }
@@ -976,7 +984,7 @@ async function socReadChart(img, ocrFn, assumedPxPerHour = 33.58) {
     const cy = bx.y + bx.h / 2;
     const bi = geo.bands.findIndex(b => cy >= b.y0 && cy < b.y1);
     const reg = bi >= 0 ? regs[bi] : null;
-    const txt = (await ocrFn(socPrep(img, bx.x + 1, bx.y + 1, bx.x + bx.w - 1, bx.y + bx.h - 1), SOC_BOX_CHARS)).toUpperCase();
+    const txt = (await ocrFn(socPrep(img, bx.x + 1, bx.y + 1, bx.x + bx.w - 1, bx.y + bx.h - 1, false, S), SOC_BOX_CHARS)).toUpperCase();
     const where = `box at x=${bx.x}, y=${bx.y}`;
     // Every pink box on the MCC chart is an SOC (Wilsent, 5 Dec 2026), so the box colour decides and the text is read
     // only for the station. The text reader often misreads the word SOC itself (03C, S44, SHE...).
@@ -1010,7 +1018,7 @@ async function socReadChart(img, ocrFn, assumedPxPerHour = 33.58) {
         // answer most of them agree on: one pass alone can misread a digit (613 -> 612).
         const fv = new Map(), ov = new Map(); let dep = 0;
         for (const dark of [false, 150, 135, 165]) {
-          const t = await ocrFn(socPrep(img, b.x + 1, b.y + 1, b.x + b.w - 1, b.y + b.h - 1, dark), SOC_BOX_CHARS);
+          const t = await ocrFn(socPrep(img, b.x + 1, b.y + 1, b.x + b.w - 1, b.y + b.h - 1, dark, S), SOC_BOX_CHARS);
           const a = socBarRead(t);
           if (a.flight) fv.set(a.flight, (fv.get(a.flight) || 0) + 1);
           else if (a.origin) ov.set(a.origin, (ov.get(a.origin) || 0) + 1);
