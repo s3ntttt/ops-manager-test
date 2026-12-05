@@ -415,6 +415,38 @@
   $("dlAllBtn").addEventListener("click", function () { allFiles().then(function (fs) { downloadAll(fs); note(fs.length + " picture(s) downloaded. Attach them in WhatsApp as Documents."); }, fail); });
   $("shareAllBtn").addEventListener("click", function () { allFiles().then(share, fail); });
 
+  /* ---------- handover: the briefing text goes FIRST, then the board pictures (two shares, in that order) ---------- */
+  function briefText() { var l = readList() || st.list; return (l && l.brief) || ""; }
+  function hoNote(id, msg, done) { var n = $(id); n.textContent = msg; n.className = "bd-ho-note" + (done ? " done" : ""); }
+  function copyText(t) {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t);
+    return new Promise(function (res, rej) { var ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* ignore */ } ta.remove(); ok ? res() : rej(new Error("copy failed")); });
+  }
+  $("handoverBtn").addEventListener("click", function () {
+    var t = briefText();
+    $("handover").hidden = false; $("hoText").textContent = t || "(no briefing text yet)";
+    hoNote("hoTextNote", t ? "" : "No briefing text yet: open the Roster page for this date and shift first.", false); hoNote("hoPicsNote", "", false);
+    $("hoTextBtn").disabled = !t;
+  });
+  $("hoClose").addEventListener("click", function () { $("handover").hidden = true; });
+  $("hoTextBtn").addEventListener("click", function () {
+    var t = briefText(); if (!t) return;
+    copyText(t).catch(function () { /* sharing may still work */ });          // copied as well, in case the share drops it
+    if (navigator.share) {
+      navigator.share({ text: t }).then(function () { hoNote("hoTextNote", "Sent. Now step 2.", true); },
+        function (e) { hoNote("hoTextNote", e && e.name === "AbortError" ? "Not sent." : "Could not share. The text is copied: paste it in WhatsApp.", false); });
+    } else hoNote("hoTextNote", "Copied. Paste it in WhatsApp, then do step 2.", true);
+  });
+  $("hoPicsBtn").addEventListener("click", function () {
+    allFiles().then(function (files) {
+      if (navigator.canShare && navigator.canShare({ files: files })) {
+        return navigator.share({ files: files }).then(function () { hoNote("hoPicsNote", "Sent " + files.length + " picture(s).", true); },
+          function (e) { hoNote("hoPicsNote", e && e.name === "AbortError" ? "Not sent." : "Share failed. Use Download all.", false); });
+      }
+      downloadAll(files); hoNote("hoPicsNote", files.length + " picture(s) downloaded: attach them in WhatsApp as Documents.", true);
+    }, function (e) { hoNote("hoPicsNote", e.message, false); });
+  });
+
   /* ---------- start ---------- */
   loadShow();
   if (!isEdit()) { $("clearBtn").hidden = true; $("delBtn").hidden = true; $("arrBtn").hidden = true; $("undoBtn").hidden = true; $("arrChk").parentNode.hidden = true; $("sizeRange").disabled = true; }

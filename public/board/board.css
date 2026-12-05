@@ -58,6 +58,12 @@ main { padding:10px 16px 40px; }
 .bd-tab.on { background:var(--bd-amber); border-color:var(--bd-amber); color:#fff; }
 .bd-tab .dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#15803D; margin-left:5px; }
 .bd-label.view { cursor:default; }
+.bd-handover { border:2px solid var(--bd-amber); border-radius:10px; padding:10px; margin-bottom:8px; background:var(--bd-surf); }
+.bd-ho-h { font-weight:700; font-size:13px; margin-bottom:8px; }
+.bd-ho-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px; }
+.bd-ho-note { font-size:12px; color:var(--bd-txt2); }
+.bd-ho-note.done { color:#15803D; font-weight:700; }
+.bd-ho-prev pre { white-space:pre-wrap; font-size:11px; max-height:200px; overflow:auto; background:var(--bd-bg); padding:6px; border-radius:6px; }
 .bd-empty { padding:40px 10px; text-align:center; color:var(--bd-txt2); border:2px dashed var(--bd-b); border-radius:10px; }
 @media (max-width:800px) {
   /* the names strip is a wide scrolling row: without minmax(0,1fr) and min-width:0 it stretches the whole page and the phone zooms out to "desktop" size */

@@ -46,10 +46,18 @@
         <span class="bd-grow"></span>
         <button id="dlBtn" class="bd-btn bd-primary" type="button">Download</button>
         <button id="shareBtn" class="bd-btn bd-primary" type="button">Share</button>
+        <button id="handoverBtn" class="bd-btn bd-primary" type="button" title="Briefing text first, then every board picture">Handover</button>
         <button id="dlAllBtn" class="bd-btn" type="button" title="All boards that have a photo">Download all</button>
         <button id="shareAllBtn" class="bd-btn" type="button" title="All boards that have a photo">Share all</button>
       </div>
       <div id="saveNote" class="bd-note"></div>
+      <div id="handover" class="bd-handover" hidden>
+        <div class="bd-ho-h">Handover: send in this order</div>
+        <div class="bd-ho-row"><button id="hoTextBtn" class="bd-btn bd-primary" type="button">1 &middot; Send briefing text</button><span id="hoTextNote" class="bd-ho-note"></span></div>
+        <div class="bd-ho-row"><button id="hoPicsBtn" class="bd-btn bd-primary" type="button">2 &middot; Send board pictures</button><span id="hoPicsNote" class="bd-ho-note"></span></div>
+        <details class="bd-ho-prev"><summary>See the briefing text</summary><pre id="hoText"></pre></details>
+        <button id="hoClose" class="bd-btn" type="button">Close</button>
+      </div>
       <div class="bd-zoombar">
         <button id="zoomOut" class="bd-btn" type="button" aria-label="Zoom out">&minus;</button>
         <button id="zoomFit" class="bd-btn" type="button">Fit</button>

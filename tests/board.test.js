@@ -186,3 +186,20 @@ test('plot board: a bin to drag a name onto (shown only while dragging, edit onl
   assert.match(js, /if \(binned\) \{ dg\.l\.x = dg\.lx; dg\.l\.y = dg\.ly; delLabel\(dg\.l\.id\);/);
   assert.match(js, /if \(mq\.matches\) \$\("view"\)\.parentNode\.insertBefore\(side, \$\("view"\)\);/);
 });
+
+test('handover: Summary passes the briefing text to the Plot Board; text is shared first on its own, pictures after with no text', () => {
+  const app = loadApp({ shift: 'DAY' });
+  const store = {};
+  app.ctx.localStorage = { getItem: () => null, setItem: (k, v) => { store[k] = v; } };
+  app.els.cs = { innerHTML: '' };
+  app.els.dp.value = '2026-12-05';
+  app.run(`S.staff = [{id:'1',shortName:'AMIR',fullName:'AMIR X',team:'LO',category:'TECH',schedVal:'DAY',acType:'',desig:'',desigCode:'',fleet:''}]; renderSummary();`);
+  const p = JSON.parse(store.ops_board_list);
+  assert.equal(typeof p.brief, 'string');
+  assert.match(p.brief, /05 DEC 2026/);
+  const js = read('public/board/board.js'), html = read('public/board/index.html');
+  assert.match(js, /navigator\.share\(\{ text: t \}\)/);                    // step 1: text only
+  assert.match(js, /navigator\.share\(\{ files: files \}\)\.then\(function \(\) \{ hoNote\("hoPicsNote"/);   // step 2: pictures only
+  assert.ok(html.indexOf('id="hoTextBtn"') < html.indexOf('id="hoPicsBtn"'));
+  assert.match(html, /1 &middot; Send briefing text/);
+});

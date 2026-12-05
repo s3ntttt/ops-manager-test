@@ -218,6 +218,7 @@ function _renderSummaryInner(el){
     const bn=list=>list.filter(s=>!assigned.has(displayName(s))).map(s=>({ n:s.isManualBk?(s.shortName||s.fullName):displayName(s), t:s.isManualBk?(s.acType||''):(s.acType||s.fleet||'') }));
     if(typeof opsBoardPublish==='function') opsBoardPublish({
       v:1, date:document.getElementById('dp').value, shift, group:document.getElementById('shift-group-sel')?.value||'C', at:Date.now(),
+      brief:(()=>{ try{ return typeof generateBriefingText==='function'?generateBriefingText():''; }catch(e){ return ''; } })(),   // the briefing text, sent first at handover
       groups:[
         {id:'LO',  label:'TECH (L/O)', kind:'tech', names:bn(loTech)},
         {id:'IRR', label:'IRR',        kind:'tech', names:bn(irTech)},
