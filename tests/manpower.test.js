@@ -70,7 +70,7 @@ test('manpower: ended shifts are skipped (DAY after 19:00, NIGHT after 07:00 nex
   assert.equal(mp.ended('2026-12-07', 'NIGHT', '2026-12-06', 3), false);
 });
 
-test('manpower: Discord post never @-pings, is capped per day, and names the manpower sender', async () => {
+test('manpower: Discord post without a ping role does not @-ping, is capped per day, and names the manpower sender', async () => {
   const env = { DISCORD_MANPOWER_C_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/c', DISCORD_PING: 'role:157877271915423744' };
   const sent = [];
   const fetchFn = async (u, o) => { sent.push(JSON.parse(o.body)); return { ok: true, status: 204 }; };
@@ -172,4 +172,19 @@ test('manpower: a transfer from Line Ops to IRR that takes technicians below 11 
   const m = mp.step(mp.step({ base: a }, b, L).state, b, L).msg;
   assert.ok(m.red);
   assert.match(m.body, /Line Ops technicians 10\*\* \(below 11, was 11\)\nTransfer: AMIR → IRR/);
+});
+
+test('manpower: only the red "below 11" post @-pings, each shift its own role', async () => {
+  const env = { DISCORD_MANPOWER_C_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/c',
+    DISCORD_MANPOWER_C_PING: 'role:111111111111111111', DISCORD_MANPOWER_D_PING: 'role:222222222222222222' };
+  const sent = [], fetchFn = async (u, o) => { sent.push(JSON.parse(o.body)); return { ok: true, status: 204 }; };
+  await mp.post('C', { title: 'low', body: 'x', red: true }, { env, fetchFn, day: 'P1' });
+  await mp.post('D', { title: 'low', body: 'x', red: true }, { env, fetchFn, day: 'P1' });
+  await mp.post('C', { title: 'swap', body: 'x' }, { env, fetchFn, day: 'P1' });
+  assert.equal(sent[0].content, '<@&111111111111111111>');
+  assert.deepEqual(sent[0].allowed_mentions, { parse: [], roles: ['111111111111111111'] });
+  assert.equal(sent[1].content, '<@&222222222222222222>', 'Shift D pings its own role (on the shared channel too)');
+  assert.equal(sent[2].content, undefined, 'a swap does not ping');
+  const st = mp.status(env);
+  assert.match(st.pingC, /pings role:1/); assert.match(mp.status({ DISCORD_MANPOWER_D_PING: 'bob' }).pingD, /not understood/);
 });
