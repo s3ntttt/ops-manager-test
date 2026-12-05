@@ -1225,6 +1225,40 @@ function markRevisionChanges(shownRows, det, sinceLabel) {
   return markRevisionChangesByFlight(shownRows, det, sinceLabel);
 }
 
+/* An SOC that now sits on a different flight than it did in the compared plan turns its REMARK cell red, like any
+   other change (Wilsent, 6 Dec 2026). An aircraft swap is the usual reason: the SOC belongs to the aircraft, so when
+   9M-LRV moves to other flights its SOC moves with it, and the whiteboard has to be rewritten in both places.
+   The same SOC list is placed on the compared plan's rows and on today's, and the two places are compared. */
+function socRowKey(r) {
+  if (r.depFlt && r.depDate) return `dep|${r.depFlt}|${dateISO(r.depDate)}`;
+  if (r.arrFlt && r.arrDate) return `arr|${r.arrFlt}|${dateISO(r.arrDate)}`;
+  return null;
+}
+function socRowName(r) { return [r.arrFlt, r.depFlt].filter(Boolean).join(" / ") || r.reg; }
+function socPlaces(rows) {                                            // "9M-LRV SOC 1655-1950" -> the row it is written on
+  const m = new Map();
+  for (const r of rows) for (const part of String(r.remark || "").split(" / ")) if (/^SOC\b/.test(part.trim())) m.set(`${r.reg} ${part.trim()}`, r);
+  return m;
+}
+function markSocMoves(shown, prevRows, socRecords, baseDate, sinceLabel) {
+  const prevCopy = prevRows.map(r => Object.assign({}, r, { remark: "" }));
+  mergeSocIntoBoard(prevCopy, socRecords, baseDate);
+  const before = socPlaces(prevCopy), now = socPlaces(shown.filter(r => !r.cancelled));
+  const REMARK = OUTPUT_COLUMNS.indexOf("REMARK"), moved = [];
+  for (const [soc, r] of now) {
+    const p = before.get(soc);
+    if (p && socRowKey(p) === socRowKey(r)) continue;                  // same flight as before: nothing to rewrite
+    r.revRed = (r.revRed || []).filter(c => c !== REMARK).concat([REMARK]).sort((a, b) => a - b);
+    const why = p ? `${soc} moved here from ${socRowName(p)}` : `${soc} written here, it was not on the board in ${sinceLabel}`;
+    r.revWhy = (r.revWhy ? r.revWhy + "; " : `Changed since ${sinceLabel}: `) + why;
+    moved.push(p ? `${soc}: now on ${socRowName(r)}, was on ${socRowName(p)}` : `${soc}: now on ${socRowName(r)}, not on the board in ${sinceLabel}`);
+  }
+  // and the other way: written in the compared plan, nowhere now (its aircraft lost the flight it followed). There is
+  // no row to colour, so the report says where to erase it; the SOC box below offers where it could go now.
+  for (const [soc, p] of before) if (!now.has(soc)) moved.push(`${soc}: was on ${socRowName(p)} in ${sinceLabel}, not written now (erase it there, place it from the SOC box)`);
+  return moved;
+}
+
 function markRevisionChangesByFlight(shownRows, det, sinceLabel) {
   let rowsMarked = 0;
   for (const r of shownRows) {
@@ -1520,6 +1554,7 @@ function runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, un
     if (socNotes.offGround.length) todo(`${socNotes.offGround.length} SOC time(s) differ from the board`, socNotes.offGround);
     if (socNotes.notWritten.length) todo(`${socNotes.notWritten.length} SOC not written (no arrival to follow)`, socNotes.notWritten);
     if (socNotes.fltMissing.length) todo(`${socNotes.fltMissing.length} SOC: arrival flight not on the board, placed by time`, socNotes.fltMissing);
+    if (socNotes.moved && socNotes.moved.length) todo(`${socNotes.moved.length} SOC moved to another flight (aircraft swap or retime): rewrite on the whiteboard`, socNotes.moved);
     if (socNotes.noTime.length) todo(`SOC without a time, nothing written: ${socNotes.noTime.join(", ")}`);
   }
   if (eobNotes) {
@@ -2000,6 +2035,7 @@ function runPipeline() {
     revDet.prevRows = pr;
   }
   const revRowsMarked = markRevisionChanges(shown, revDet, revSince);
+  if (socNotes && revDet && revDet.prevRows) socNotes.moved = markSocMoves(shown, revDet.prevRows, parseSocList(socText), baseDate, revSince);
   if (revNotes) { revNotes.since = revSince; revNotes.rowsMarked = revRowsMarked; }
   const rowClasses = shown.map(r => {
     if (r.cancelled) return "cancelled";

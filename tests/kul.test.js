@@ -551,3 +551,50 @@ test('revision with the compared plan\'s rows: only the cells that differ turn r
   assert.deepEqual(J(rows.map(r => r.revRed)), [[0, 6], [0, 1, 2, 5]], 'reg + STD only; then reg + the new arrival, departure untouched');
   assert.match(rows[0].revWhy, /REG 9M-LRM→9M-LRV, STD 1230→1305/);
 });
+
+// 6 Dec 2026: an SOC that ends up on another flight after an aircraft swap turns its REMARK cell red, like any change.
+test('SOC moved to another flight by an aircraft swap: REMARK turns red and the report says where it was', () => {
+  const js = read('public/kul/kul-board.js');
+  const fn = n => { const i = js.indexOf('function ' + n + '('); return js.slice(i, js.indexOf('\n}\n', i) + 3); };
+  const ctx = vm.createContext({});
+  const a = js.indexOf('function socDayMin('), b = js.indexOf('\n}\n', js.indexOf('function mergeSocIntoBoard(')) + 3;
+  const cols = js.slice(js.indexOf('const OUTPUT_COLUMNS'), js.indexOf('\n', js.indexOf('const OUTPUT_COLUMNS')) + 1);
+  vm.runInContext(['const KUL = "KUL";', cols, fn('dateISO'), fn('socStation'), fn('parseSocList'), js.slice(a, b),
+    fn('socRowKey'), fn('socRowName'), fn('socPlaces'), fn('markSocMoves')].join('\n') +
+    '\nthis.merge = mergeSocIntoBoard; this.p = parseSocList; this.moves = markSocMoves;', ctx);
+  const D = { y: 2026, m: 12, d: 5 }, REMARK = 11;
+  // compared plan: 9M-LRV arrives on OD615 and leaves on OD1636. Today: 9M-LRV is swapped onto OD401 / OD402.
+  const prev = [{ reg: '9M-LRV', arrFlt: 'OD615', sta: '1635', arrDate: D, depFlt: 'OD1636', std: '2000', depDate: D, remark: '' },
+                { reg: '9M-LRM', arrFlt: 'OD401', sta: '1630', arrDate: D, depFlt: 'OD402', std: '2010', depDate: D, remark: '' }];
+  const now = [{ reg: '9M-LRM', arrFlt: 'OD615', sta: '1635', arrDate: D, depFlt: 'OD1636', std: '2000', depDate: D, remark: '' },
+               { reg: '9M-LRV', arrFlt: 'OD401', sta: '1630', arrDate: D, depFlt: 'OD402', std: '2010', depDate: D, remark: '', revRed: [0] }];
+  const socs = ctx.p('9M-LRV SOC 1655-1950 D0');
+  ctx.merge(now, socs, D);
+  assert.equal(now[1].remark, 'SOC 1655-1950', 'the SOC stays with the aircraft');
+  const moved = JSON.parse(JSON.stringify(ctx.moves(now, prev, socs, D, 'Rev A')));
+  assert.deepEqual(JSON.parse(JSON.stringify(now[1].revRed)), [0, REMARK], 'REMARK red, the earlier red REG kept');
+  assert.match(now[1].revWhy, /9M-LRV SOC 1655-1950 moved here from OD615 \/ OD1636/);
+  assert.equal(now[0].revRed, undefined, 'the other aircraft is not touched by this');
+  assert.deepEqual(moved, ['9M-LRV SOC 1655-1950: now on OD401 / OD402, was on OD615 / OD1636']);
+
+  // same flight as before: nothing red
+  const same = [{ reg: '9M-LRV', arrFlt: 'OD615', sta: '1635', arrDate: D, depFlt: 'OD1636', std: '2000', depDate: D, remark: '' }];
+  ctx.merge(same, socs, D);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.moves(same, prev, socs, D, 'Rev A'))), []);
+  assert.ok(!same[0].revRed);
+
+  // the aircraft was not on the compared plan at all: the SOC is new on the board, red too
+  const fresh = [{ reg: '9M-LRV', arrFlt: 'OD401', sta: '1630', arrDate: D, depFlt: 'OD402', std: '2010', depDate: D, remark: '' }];
+  ctx.merge(fresh, socs, D);
+  const m3 = ctx.moves(fresh, [prev[1]], socs, D, 'Rev A');
+  assert.deepEqual(JSON.parse(JSON.stringify(fresh[0].revRed)), [REMARK]);
+  assert.match(m3[0], /not on the board in Rev A/);
+  // written in the compared plan, nowhere now: the report says where to erase it
+  const gone = [{ reg: '9M-LRV', arrFlt: 'OD401', sta: '2100', arrDate: D, depFlt: 'OD402', std: '2300', depDate: D, remark: '' }];
+  ctx.merge(gone, socs, D);
+  assert.deepEqual(JSON.parse(JSON.stringify(ctx.moves(gone, prev, socs, D, 'Rev A'))), ['9M-LRV SOC 1655-1950: was on OD615 / OD1636 in Rev A, not written now (erase it there, place it from the SOC box)']);
+
+  // wired into the build and the report
+  assert.match(js, /if \(socNotes && revDet && revDet\.prevRows\) socNotes\.moved = markSocMoves\(shown, revDet\.prevRows, parseSocList\(socText\), baseDate, revSince\);/);
+  assert.match(js, /SOC moved to another flight \(aircraft swap or retime\)/);
+});
