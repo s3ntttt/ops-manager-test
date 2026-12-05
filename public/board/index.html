@@ -38,7 +38,9 @@
     <section class="bd-stage-wrap">
       <div id="boardTabs" class="bd-tabs" role="tablist" aria-label="Boards"></div>
       <div class="bd-tools">
-        <label class="bd-sec">Name size <input type="range" id="sizeRange" min="1" max="4" step="0.1" value="1.7" /></label>
+        <label class="bd-sec">Size of all names <input type="range" id="sizeRange" min="1" max="4" step="0.1" value="1.7" /></label>
+        <button id="smallBtn" class="bd-btn" type="button" hidden title="Make the selected name smaller">A&minus;</button>
+        <button id="bigBtn" class="bd-btn" type="button" hidden title="Make the selected name bigger">A+</button>
         <button id="delBtn" class="bd-sec bd-btn" type="button" disabled>Delete selected</button>
         <button id="arrBtn" class="bd-sec bd-btn" type="button" disabled>Arrival / normal</button>
         <button id="rmPhotoBtn" class="bd-sec bd-btn" type="button">Remove photo</button>

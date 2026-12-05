@@ -97,7 +97,7 @@
   function stageW() { return $("stage").clientWidth || 1; }
   function paintLabel(l, el) {
     el.style.left = l.x + "%"; el.style.top = l.y + "%";
-    el.style.fontSize = (stageW() * B().size / 100) + "px";
+    el.style.fontSize = (stageW() * B().size * (l.s || 1) / 100) + "px";   // board size x this name's own size
     el.className = "bd-label " + colourOf(l) + (st.sel === l.id ? " sel" : "") + (isEdit() ? "" : " view");
   }
   function renderLabels() {
@@ -106,6 +106,7 @@
       var el = document.createElement("div"); el.textContent = l.n; el.dataset.id = l.id; paintLabel(l, el); box.appendChild(el);
     });
     $("delBtn").disabled = !(isEdit() && st.sel); $("arrBtn").disabled = !(isEdit() && st.sel);
+    $("smallBtn").hidden = $("bigBtn").hidden = !(isEdit() && st.sel);   // only while a name is selected (keeps the phone row short)
     $("undoBtn").disabled = !(isEdit() && st.hist[st.cur].length);
     $("view").classList.toggle("has-sel", !!(isEdit() && st.sel));
     moveHint(); renderChips(); renderTabs();
@@ -128,7 +129,7 @@
 
   /* ---------- saving (edit logins only; names only; one cloud path per board) ---------- */
   function payload(b) {
-    return { labels: b.labels.map(function (l) { return { n: l.n, c: l.c, a: l.a ? 1 : 0, x: l.x, y: l.y }; }), size: b.size, aspect: b.aspect || 0, by: host.userName || "", savedAt: Date.now() };
+    return { labels: b.labels.map(function (l) { var o = { n: l.n, c: l.c, a: l.a ? 1 : 0, x: l.x, y: l.y }; if (l.s && l.s !== 1) o.s = l.s; return o; }), size: b.size, aspect: b.aspect || 0, by: host.userName || "", savedAt: Date.now() };
   }
   function changed() {
     if (!isEdit()) return;
@@ -234,7 +235,7 @@
       if (key !== st.key || !p) return;
       st.boards.forEach(function (b, i) {
         var o = p["b" + (i + 1)]; if (!o) return;
-        b.labels = (o.labels || []).map(function (l) { return { id: st.seq++, n: l.n, c: l.c || "tech", a: !!l.a, x: l.x, y: l.y }; });
+        b.labels = (o.labels || []).map(function (l) { return { id: st.seq++, n: l.n, c: l.c || "tech", a: !!l.a, x: l.x, y: l.y, s: +l.s || 1 }; });
         b.size = o.size || 1.7; b.aspect = o.aspect || b.aspect;
       });
       $("sizeRange").value = B().size; renderLabels(); relayout();
@@ -284,7 +285,7 @@
   $("labels").addEventListener("pointerdown", function (e) {
     var el = e.target.closest && e.target.closest(".bd-label"); if (!el) return;
     var l = byId(el.dataset.id); if (!l) return;
-    st.sel = l.id; $("delBtn").disabled = !isEdit(); $("arrBtn").disabled = !isEdit(); $("view").classList.toggle("has-sel", isEdit()); moveHint();
+    st.sel = l.id; $("delBtn").disabled = !isEdit(); $("arrBtn").disabled = !isEdit(); $("smallBtn").hidden = $("bigBtn").hidden = !isEdit(); $("view").classList.toggle("has-sel", isEdit()); moveHint();
     Array.prototype.forEach.call($("labels").children, function (x) { x.classList.toggle("sel", x === el); });
     if (!isEdit()) return;
     e.preventDefault();
@@ -426,6 +427,14 @@
   $("delBtn").addEventListener("click", function () { if (st.sel) delLabel(st.sel); });
   $("arrBtn").addEventListener("click", function () { var l = st.sel && byId(st.sel); if (l && isEdit()) { snap(); l.a = !l.a; changed(); renderLabels(); } });
   $("clearBtn").addEventListener("click", function () { var b = B(); if (!isEdit() || !b.labels.length) return; if (window.confirm("Remove all names from Board " + (st.cur + 1) + "?")) { snap(); b.labels = []; st.sel = null; changed(); renderLabels(); } });
+  // one name bigger or smaller (Wilsent, 5 Dec 2026): A- / A+ change only the selected name, from half to 2.5 times the board size
+  function sizeSel(f) {
+    var l = isEdit() && st.sel ? byId(st.sel) : null; if (!l) return;
+    var s = Math.round(Math.min(2.5, Math.max(0.5, (l.s || 1) * f)) * 100) / 100; if (s === (l.s || 1)) return;
+    snap(); l.s = s; changed(); renderLabels();
+  }
+  $("smallBtn").addEventListener("click", function () { sizeSel(1 / 1.15); });
+  $("bigBtn").addEventListener("click", function () { sizeSel(1.15); });
   $("sizeRange").addEventListener("input", function () { B().size = parseFloat(this.value) || 1.7; relayout(); changed(); });
   window.addEventListener("resize", relayout);
   window.addEventListener("storage", function (e) { if (e.key === LIST_KEY) refreshList(); });
@@ -436,8 +445,9 @@
     var W = img.naturalWidth, H = img.naturalHeight, c = document.createElement("canvas");
     c.width = W; c.height = H;
     var g = c.getContext("2d"); g.drawImage(img, 0, 0, W, H);
-    var fs = W * b.size / 100; g.font = "700 " + fs + "px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    var base = W * b.size / 100; g.textAlign = "center"; g.textBaseline = "middle";
     b.labels.forEach(function (l) {
+      var fs = base * (l.s || 1); g.font = "700 " + fs + "px Arial, Helvetica, sans-serif";
       var w = g.measureText(l.n).width + fs * 1.1, h = fs * 1.35, x = l.x / 100 * W - w / 2, y = l.y / 100 * H - h / 2, r = h / 2, col = colourOf(l);
       g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
       g.fillStyle = col === "arr" ? "#1D4ED8" : col === "cert" ? "#15803D" : "#fff"; g.fill();

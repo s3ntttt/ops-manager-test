@@ -95,6 +95,8 @@ main { padding:10px 16px 40px; }
   display:flex; align-items:center; justify-content:center; font-size:24px; line-height:1; background:rgba(255,255,255,.92); border:2px dashed #DC2626;
   box-shadow:0 3px 10px rgba(0,0,0,.3); pointer-events:none; transition:transform .1s; }
 .bd-bin[hidden] { display:none; }
+/* a button hidden with the hidden attribute must really hide (display:inline-block above beat it: view logins still saw Clear / Delete / Undo) */
+.bd-btn[hidden], .bd-sec[hidden], .bd-tools [hidden] { display:none !important; }
 .bd-bin.hot { background:#DC2626; border-style:solid; transform:scale(1.25); }
 @media (max-width:800px) {
   .bd-stage-wrap > .bd-side { margin:0 -6px 6px; padding:6px 8px; }

@@ -229,3 +229,14 @@ test('board.css: on tablet landscape and PC the names list stays in view while s
   const css = read('public/board/board.css');
   assert.match(css, /@media \(min-width:801px\) \{ \.bd-side \{ position:sticky; top:8px; max-height:calc\(100vh - 16px\); overflow-y:auto;/);
 });
+
+test('board.js: one name can be made bigger or smaller (A- / A+ on the selected name), saved with the name, used in the picture', () => {
+  const js = read('public/board/board.js'), html = read('public/board/index.html'), css = read('public/board/board.css');
+  assert.match(html, /id="smallBtn"[^>]*hidden/); assert.match(html, /id="bigBtn"[^>]*hidden/);
+  assert.match(js, /stageW\(\) \* B\(\)\.size \* \(l\.s \|\| 1\) \/ 100/);        // on screen
+  assert.match(js, /var fs = base \* \(l\.s \|\| 1\);/);                           // in the downloaded picture
+  assert.match(js, /if \(l\.s && l\.s !== 1\) o\.s = l\.s;/);                       // saved only when changed
+  assert.match(js, /s: \+l\.s \|\| 1 \}/);                                          // loaded back
+  assert.match(js, /Math\.min\(2\.5, Math\.max\(0\.5,/);
+  assert.match(css, /\.bd-btn\[hidden\], \.bd-sec\[hidden\], \.bd-tools \[hidden\] \{ display:none !important; \}/);
+});
