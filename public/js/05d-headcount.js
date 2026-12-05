@@ -66,6 +66,11 @@ function allocationOf(){
   Object.entries(S.actingGL||{}).forEach(([k,n])=>add(n,'Acting GL '+k.toUpperCase()));
   (S.soc||[]).forEach(x=>add(x&&x.name,'SOC '+((x&&x.flight)||'').trim()));
   (S.pdsc||[]).forEach(x=>add(x&&x.certifier,'PDSC '+((x&&x.reg)||'').trim()));
+  // swaps and transfers made in the app are part of the plan too (Wilsent, 6 Dec 2026: TINA LO swapped with ROY IRR, then one goes MC)
+  const byId=id=>(S.staff||[]).find(x=>x.id===id), nm=s=>s?displayName(s):'';
+  (S.swaps||[]).forEach(w=>{ const a=byId(w&&w.id1), b=byId(w&&w.id2); if(!a||!b) return;
+    add(nm(a),'swap with '+nm(b)+' ('+(a.team||'?')+'→'+(b.team||'?')+')'); add(nm(b),'swap with '+nm(a)+' ('+(b.team||'?')+'→'+(a.team||'?')+')'); });
+  (S.transfers||[]).forEach(t=>{ const a=byId(t&&t.id); if(a&&t.toDept) add(nm(a),'transfer '+(a.team||'?')+'→'+t.toDept); });
   return m;
 }
 

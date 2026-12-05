@@ -208,3 +208,21 @@ test('manpower: Self-check test posts a red sample to each channel with its role
   assert.match(require('fs').readFileSync(require('path').join(__dirname, '../public/admin/index.html'), 'utf8'), /id="scMpTest"/);
   assert.match(require('fs').readFileSync(require('path').join(__dirname, '../lib/admin.js'), 'utf8'), /\/api\/admin\/manpower\/test', aiLimiter, requireAuth, requireAdmin/);
 });
+
+test('manpower: people swapped or transferred in the app are in the plan, so an MC or course for them pings', () => {
+  const app = loadApp({ shift: 'NIGHT', group: 'C' });
+  app.run(`S.staff = [
+    {id:'1', shortName:'TINA', team:'LO', category:'TECH', schedVal:'NIGHT', avail:{st:'WORKING'}},
+    {id:'2', shortName:'ROY', team:'IRR', category:'TECH', schedVal:'NIGHT', avail:{st:'WORKING'}},
+    {id:'3', shortName:'SAM', team:'LO', category:'TECH', schedVal:'NIGHT', avail:{st:'WORKING'}}];
+    S.swaps = [{id1:'1', id2:'2'}]; S.transfers = [{id:'3', toDept:'IRR'}];`);
+  const alloc = Object.fromEntries(JSON.parse(app.run('JSON.stringify([...allocationOf()])')));
+  assert.deepEqual(alloc.TINA, ['swap with ROY (LO→IRR)']);
+  assert.deepEqual(alloc.ROY, ['swap with TINA (IRR→LO)']);
+  assert.deepEqual(alloc.SAM, ['transfer LO→IRR']);
+  const a = snap([['2', 'ROY', 1, 'NIGHT']], 12, [...Object.entries(alloc)]);
+  const b = snap([['2', 'ROY', 0, '(C1)']], 12, [...Object.entries(alloc)]);
+  const m = mp.step(mp.step({ base: a }, b, L).state, b, L).msg;
+  assert.match(m.body, /ROY\*\*: NIGHT → \(C1\)\. Was on swap with TINA \(IRR→LO\)/);
+  assert.equal(m.ping, true);
+});
