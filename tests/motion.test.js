@@ -24,7 +24,27 @@ test('motion: everything is skipped when the device asks for reduced motion', ()
 
 test('motion: saving shows a spinner then a tick; the online chip gets a dot only when others are here; loading shows card shapes', () => {
   assert.match(read('public/js/01-core-auth-sync.js'), /el\.innerHTML='<span class="sv-spin"><\/span>Saving…'[\s\S]*?el\.innerHTML='<span class="sv-tick">✓<\/span>Saved '/);
-  assert.match(read('public/js/08-tools.js'), /if\(count>1 && typeof document\.createElement==='function'\)\{ const d=document\.createElement\('span'\); d\.className='pres-dot'/);
+  assert.match(read('public/js/08-tools.js'), /if\(multi && typeof document\.createElement==='function'\)\{ const d=document\.createElement\('span'\); d\.className='pres-dot'/);
   assert.match(read('public/js/06-actions-modals.js'), /class="skel-grid"/);
   assert.match(read('public/js/06-actions-modals.js'), /Fetching from Google Sheets\.\.\./);
+});
+
+test('online chip: entries with no name are never shown as "?"; the same person on two devices counts once', () => {
+  const app = loadApp();
+  const chip = { style: {}, textContent: '', title: '', cls: new Set(), classList: { toggle(c, on) { on ? chip.cls.add(c) : chip.cls.delete(c); } }, insertBefore() {} };
+  app.els['presence-chip'] = chip;
+  app.run(`_presData = { a: { name: 'WILSENT', mode: 'edit' }, b: { sec: 'SOC', secAt: 1 }, c: { name: 'WILSENT', mode: 'edit' } }; renderPresence();`);
+  assert.equal(chip.textContent, '👁 Only you');
+  assert.ok(!chip.cls.has('multi'));
+  app.run(`_presData = { a: { name: 'WILSENT', mode: 'edit' }, b: { sec: 'SOC', secAt: 1 }, d: { name: 'NAJMIE', mode: 'view' } }; renderPresence();`);
+  assert.equal(chip.textContent, 'NAJMIE (view), WILSENT');
+  assert.ok(chip.cls.has('multi'));
+  assert.doesNotMatch(chip.textContent, /\?/);
+});
+
+test('presence: every write carries the name, and it is written again after the connection comes back', () => {
+  const js = read('public/js/08-tools.js');
+  assert.match(js, /function presenceWrite\(\)\{[\s\S]*?_presRef\.onDisconnect\(\)\.remove\(\);[\s\S]*?name:/);
+  assert.doesNotMatch(js, /_presRef\.update\(/);
+  assert.match(js, /fbDb\.ref\('\.info\/connected'\)\.on\('value',s=>\{ if\(s\.val\(\)===true&&_presRef\) presenceWrite\(\); \}\)/);
 });

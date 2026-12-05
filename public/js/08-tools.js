@@ -382,41 +382,63 @@ document.addEventListener('visibilitychange', ()=>{
 // ═══════════════════════════════════════════════════════
 const _presId=Math.random().toString(36).slice(2,10);
 let _presRef=null, _presKey=null, _presListener=null, _presData={};
+// This person's entry: always written whole (name and mode included), and re-armed to vanish when the connection drops.
+// (An entry that only had the "✎ section" part showed up as "?" after a phone lost and regained its connection, 5 Dec 2026.)
+let _presSec='', _presSecAt=0, _presConnWatch=false;
+function presenceWrite(){
+  if(!_presRef) return;
+  _presRef.onDisconnect().remove();
+  const me={at:firebase.database.ServerValue.TIMESTAMP,name:(typeof _user!=='undefined'&&_user&&_user.name)||'?',mode:(typeof _user!=='undefined'&&_user&&_user.mode)||'edit'};
+  if(_presSec){ me.sec=_presSec; me.secAt=_presSecAt; }
+  _presRef.set(me).catch(()=>{});
+}
 // After a save, tell the others which sections this person just changed ("NAME ✎ SOC" next to the name for 20 seconds)
 function presenceEditing(fields){
   if(!_presRef||!fields||!fields.length) return;
-  _presRef.update({sec:fieldLabels(fields),secAt:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{});
+  _presSec=fieldLabels(fields); _presSecAt=firebase.database.ServerValue.TIMESTAMP;
+  presenceWrite();
 }
 
 function setupPresence(){
   if(!fbReady) return;
   const key=fbKey(); if(!key||key===_presKey) return;
-  _presKey=key;
-  // Remove old ref
+  // Stop listening to the old page's list and take this device off it
+  if(_presListener&&_presKey){ fbDb.ref(`presence/${_presKey}`).off('value',_presListener); }
   if(_presRef){ _presRef.onDisconnect().cancel(); _presRef.remove().catch(()=>{}); }
-  if(_presListener){ fbDb.ref(`presence/${_presKey}`).off('value',_presListener); }
+  _presKey=key; _presSec=''; _presSecAt=0;
   _presRef=fbDb.ref(`presence/${key}/${_presId}`);
-  _presRef.onDisconnect().remove();
-  _presRef.set({at:firebase.database.ServerValue.TIMESTAMP,name:(typeof _user!=='undefined'&&_user&&_user.name)||'?',mode:(typeof _user!=='undefined'&&_user&&_user.mode)||'edit'}).catch(()=>{});
-  // Listen to count
+  presenceWrite();
+  if(!_presConnWatch){    // back online after a drop: the server already removed this entry, so write it again
+    _presConnWatch=true;
+    fbDb.ref('.info/connected').on('value',s=>{ if(s.val()===true&&_presRef) presenceWrite(); });
+  }
   _presListener=fbDb.ref(`presence/${key}`).on('value',snap=>{ _presData=snap.exists()?snap.val():{}; renderPresence(); });
 }
 function renderPresence(){
   const v=_presData||{}, now=Date.now();
-  const list=Object.keys(v).map(id=>({id,name:(v[id]&&v[id].name)||'?',mode:v[id]&&v[id].mode,sec:(v[id]&&v[id].sec)||'',secAt:(v[id]&&v[id].secAt)||0}));
-  const count=Math.max(list.length,1);
-  // names sorted alphabetically; same person on 2 devices shown once; someone who saved a section in the last 20 s shows what it was
+  const list=[];
+  Object.keys(v).forEach(id=>{
+    const e=v[id]||{};
+    if(!e.name){   // a broken entry with no name (left by an older version): never shown, and tidied away
+      if(id!==_presId&&_presKey&&fbReady) fbDb.ref(`presence/${_presKey}/${id}`).remove().catch(()=>{});
+      return;
+    }
+    list.push({id,name:cleanText(String(e.name)),mode:e.mode,sec:e.sec||'',secAt:e.secAt||0});
+  });
+  // names sorted alphabetically; the same person on 2 devices shown once; someone who saved a section in the last 20 s shows what it was
   const editing=l=>(l.id!==_presId && l.sec && now-l.secAt<20000) ? ' ✎ '+cleanText(String(l.sec)) : '';
   const label=l=>l.name+(l.mode==='view'?' (view)':'')+editing(l);
   const uniq=[...new Set(list.map(label))].sort();
+  const people=new Set(list.map(l=>l.name)).size;              // how many different people, not devices
+  const multi=people>1;
   const chip=document.getElementById('presence-chip');
   if(chip){
     chip.style.display='inline-block';
     const shown=uniq.slice(0,3).join(', ')+(uniq.length>3?` +${uniq.length-3}`:'');
-    chip.textContent=count===1?'👁 Only you':shown;
-    if(count>1 && typeof document.createElement==='function'){ const d=document.createElement('span'); d.className='pres-dot'; chip.insertBefore(d,chip.firstChild); }   // a soft pulsing dot: others are here
-    chip.classList.toggle('multi',count>1);
-    chip.title=count===1?'Only you are viewing':`Online now (${count}): ${uniq.join(', ')}`;
+    chip.textContent=multi?shown:'👁 Only you';
+    if(multi && typeof document.createElement==='function'){ const d=document.createElement('span'); d.className='pres-dot'; chip.insertBefore(d,chip.firstChild); }   // a soft pulsing dot: others are here
+    chip.classList.toggle('multi',multi);
+    chip.title=multi?`Online now (${people}): ${uniq.join(', ')}`:'Only you are viewing';
   }
 }
 setInterval(()=>{ try{ renderPresence(); }catch(e){} },5000);   // the "✎ section" note fades after 20 s
