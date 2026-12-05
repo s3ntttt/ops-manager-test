@@ -18,6 +18,40 @@ function shiftStartHour(shType, iso){ const ss=slipShiftOn(iso); return shType==
 
 // Returns the fraction of the 12-hour shift a manual backup covers based on their RPT time.
 // DAY shift = 0600-1800, NIGHT shift = 1800-0600. Returns 1 if no time set or time is invalid.
+// Who counts for one team and category on this shift: own staff on shift, cross-shift backups and manual backups, each with
+// _fraction set for a partial shift. Used by the summary page and by the server's manpower watch (lib/manpower.js), so both agree.
+function staffOnShiftByCat(teamKey, cat, manualBk, shift){
+  const xsBk = S.staff.filter(s=>s.isBackup&&isActive(effAvail(s)));
+  const isOnShift = s => { const a=effAvail(s); if(a.st==='WORKING'||a.st==='BACKUP_SHIFT') return true; if(S.overrides[s.id]) return false; const raw=(s.schedVal||'').toUpperCase().trim(); return raw.startsWith(String(shift).toUpperCase()); };
+  const own = S.staff.filter(s=>!s.isBackup&&effectiveDept(s)===teamKey&&s.category===cat&&isOnShift(s));
+  const xs  = xsBk.filter(s=>effectiveDept(s)===teamKey&&s.category===cat);
+  // A bounded window in the schedule cell (e.g. "(0000-0700)") counts as partial
+  // headcount too, same as a manual backup's RPT range, not a full 1.
+  own.forEach(s=>{ s._fraction=schedValFraction(s.schedVal); });
+  xs.forEach(s=>{ s._fraction=schedValFraction(s.schedVal); });
+  const mb  = (manualBk||[]).filter(b=>normCat(b.pos)===cat&&!b.mcEl);
+  return [...own, ...xs, ...mb.map(b=>({id:'mb_'+b.name, shortName:b.name, fullName:b.name, desigCode:b.pos, acType:b.type||'', fleet:'', isManualBk:true, _bkTime:b.time||null, _fraction:bkFraction(b)}))];
+}
+// Line Ops technicians on this shift, as a number (partial shifts as fractions). Everyone, allocated or not.
+function loTechCount(shift){
+  const t=staffOnShiftByCat('LO','TECH',(S.backups&&S.backups.lo)||[],shift).reduce((n,s)=>n+((s._fraction!==undefined)?s._fraction:1),0);
+  return Math.round(t*100)/100;
+}
+// Where each person is allocated in the saved plan: display name -> ["MOJO", "SOC 9M-LRM", ...].
+function allocationOf(){
+  const m=new Map(), add=(n,what)=>{ n=String(n||'').trim(); if(!n) return; if(!m.has(n)) m.set(n,[]); m.get(n).push(what); };
+  const r=S.roles||{};
+  add(r.mocChaser,'MOC chaser');
+  (r.mojo||[]).forEach(n=>add(n,'MOJO'));
+  (r.wc||[]).forEach((w,i)=>{ add(w&&w.primary,'WC '+(i+1)); add(w&&w.asst,'WC '+(i+1)+' asst'); });
+  (r.runners||[]).forEach(x=>add(x&&x.name,'Runner '+((x&&x.timing)||'')));
+  (r.towerSlots||[]).forEach((t,i)=>{ add(t&&t.a,'Tower '+(i+1)); add(t&&t.b,'Tower '+(i+1)); add(t&&t.backup,'Tower '+(i+1)+' backup'); });
+  Object.entries(S.actingGL||{}).forEach(([k,n])=>add(n,'Acting GL '+k.toUpperCase()));
+  (S.soc||[]).forEach(x=>add(x&&x.name,'SOC '+((x&&x.flight)||'').trim()));
+  (S.pdsc||[]).forEach(x=>add(x&&x.certifier,'PDSC '+((x&&x.reg)||'').trim()));
+  return m;
+}
+
 // Sum headcount for a staff list: each person counts 1, or their _fraction when they only cover
 // part of the shift (manual backup RPT / bounded window / half-shift). People already assigned
 // to a role (their displayName is in `assigned`) are excluded. Returns a tidy string: "6", "5.5", "5.42".

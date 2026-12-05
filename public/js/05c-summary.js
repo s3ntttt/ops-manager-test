@@ -68,20 +68,8 @@ function _renderSummaryInner(el){
   };
   const mocNames   = mocActiveNames().join(' / ')||'—';
 
-  // Staff lists, own + cross-shift backups + manual backups
-  const xsBk = S.staff.filter(s=>s.isBackup&&isActive(effAvail(s)));
-
-  const bycat = (teamKey, cat, manualBk=[]) => {
-    const isOnShift = s => { const a=effAvail(s); if(a.st==='WORKING'||a.st==='BACKUP_SHIFT') return true; if(S.overrides[s.id]) return false; const raw=(s.schedVal||'').toUpperCase().trim(); return raw.startsWith(shift.toUpperCase()); };
-    const own = S.staff.filter(s=>!s.isBackup&&effectiveDept(s)===teamKey&&s.category===cat&&isOnShift(s));
-    const xs  = xsBk.filter(s=>effectiveDept(s)===teamKey&&s.category===cat);
-    // A bounded window in the schedule cell (e.g. "(0000-0700)") counts as partial
-    // headcount too, same as a manual backup's RPT range, not a full 1.
-    own.forEach(s=>{ s._fraction=schedValFraction(s.schedVal); });
-    xs.forEach(s=>{ s._fraction=schedValFraction(s.schedVal); });
-    const mb  = manualBk.filter(b=>normCat(b.pos)===cat&&!b.mcEl);
-    return [...own, ...xs, ...mb.map(b=>({id:'mb_'+b.name, shortName:b.name, fullName:b.name, desigCode:b.pos, acType:b.type||'', fleet:'', isManualBk:true, _bkTime:b.time||null, _fraction:bkFraction(b)}))];
-  };
+  // Staff lists, own + cross-shift backups + manual backups (staffOnShiftByCat in 05d-headcount.js, shared with the server's manpower watch)
+  const bycat = (teamKey, cat, manualBk=[]) => staffOnShiftByCat(teamKey, cat, manualBk, shift);
 
   const loTech=bycat('LO','TECH', lo.bk), loLat=bycat('LO','LAT', lo.bk);
   const irTech=bycat('IRR','TECH', irr.bk), irB1=bycat('IRR','LAE B1', irr.bk), irB2=bycat('IRR','LAE B2', irr.bk);
