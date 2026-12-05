@@ -1296,7 +1296,7 @@ function markRevisionChangesByFlight(shownRows, det, sinceLabel) {
 // at the bottom" (Wilsent, 5 Dec 2026): rows with a departure first, by STD; then the aircraft that stay (arrival with
 // no departure after it), by STA. The switch is remembered on this device (localStorage kul_ns_last).
 let NS_LAST = false;
-try { NS_LAST = typeof localStorage !== "undefined" && localStorage.getItem("kul_ns_last") === "1"; } catch (e) { /* off */ }
+try { NS_LAST = typeof localStorage !== "undefined" && localStorage.getItem("kul_ns_last") === "1"; } catch (e) { /* storage blocked: the switch starts off */ }
 function sortKeyStr(row) {
   const primary = (row.depDate && row.std) ? `0${dateISO(row.depDate)}${row.std}` : null;
   if (primary) return primary;
@@ -2246,14 +2246,14 @@ ARR ID501 DEP ID502 -C27`;
 function defaultKulHost() {
   const P_IN = "kulBoard.day.", P_BD = "kulBoard.board.";
   const get = k => { try { const r = localStorage.getItem(k); return r ? JSON.parse(r) : null; } catch (e) { return null; } };
-  const keysOf = p => { const ks = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(p)) ks.push(k); } } catch (e) { /* ignore */ } return ks.sort(); };
+  const keysOf = p => { const ks = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith(p)) ks.push(k); } } catch (e) { /* storage blocked: nothing to tidy */ } return ks.sort(); };
   const put = (p, iso, o) => { try { localStorage.setItem(p + iso, JSON.stringify(o)); keysOf(p).slice(0, Math.max(0, keysOf(p).length - 14)).forEach(k => localStorage.removeItem(k)); } catch (e) { /* storage blocked */ } };
   return {
     mode: "edit", userName: "",
     loadInputs: async iso => get(P_IN + iso), saveInputs: async (iso, o) => put(P_IN, iso, o),
     loadBoard: async iso => get(P_BD + iso), saveBoard: async (iso, o) => put(P_BD, iso, o),
     listBoardDates: async () => keysOf(P_BD).map(k => k.slice(P_BD.length)).reverse(),
-    forgetInputs: async iso => { try { localStorage.removeItem(P_IN + iso); } catch (e) { /* ignore */ } },
+    forgetInputs: async iso => { try { localStorage.removeItem(P_IN + iso); } catch (e) { /* storage blocked: nothing kept to forget */ } },
     loadNicknames: async () => get("ops_nicknames"),
     loadRosterNames: async () => null,                             // no database: only nicknames
     loadFgsList: async () => get("ops_fgs"),
@@ -2383,7 +2383,7 @@ function applyMode() {
 }
 
 document.getElementById("baseDate").addEventListener("change", async () => {
-  try { const v = document.getElementById("baseDate").value; if (v) { sessionStorage.setItem("ops_date", v); sessionStorage.removeItem("ops_date_from"); } } catch (e) { /* ignore */ }
+  try { const v = document.getElementById("baseDate").value; if (v) { sessionStorage.setItem("ops_date", v); sessionStorage.removeItem("ops_date_from"); } } catch (e) { /* storage blocked: the roster keeps its own date */ }
   await restoreDay();
   await showSavedBoard(document.getElementById("baseDate").value, !isViewMode());
 });
@@ -2401,7 +2401,7 @@ document.getElementById("baseDate").addEventListener("change", async () => {
 })();
 document.getElementById("forgetDayBtn").addEventListener("click", async () => {
   const iso = document.getElementById("baseDate").value;
-  try { if (iso && HOST.forgetInputs) await HOST.forgetInputs(iso); } catch (e) { /* ignore */ }
+  try { if (iso && HOST.forgetInputs) await HOST.forgetInputs(iso); } catch (e) { (window.opsQuiet ? window.opsQuiet : function () { return function () {}; })("Saved inputs could not be forgotten")(e); }
   REV_STATE = { iso };                                               // the next build starts the revision chain again
   document.getElementById("dayMemo").textContent = iso ? "Forgot the saved inputs for this date (and which revision was built last)." : "";
 });
@@ -2532,12 +2532,12 @@ const within5s = p => Promise.race([p, new Promise((_, no) => setTimeout(() => n
 async function loadRosterNicknames() {
   ROSTER_NICKS = null; ROSTER_NAMES = null;
   if (typeof HOST.loadNicknames === "function") {
-    try { const v = await within5s(HOST.loadNicknames()); if (v && typeof v === "object") ROSTER_NICKS = v; } catch (e) { /* fall back below */ }
+    try { const v = await within5s(HOST.loadNicknames()); if (v && typeof v === "object") ROSTER_NICKS = v; } catch (e) { (window.opsQuiet ? window.opsQuiet : function () { return function () {}; })("Nicknames could not be read for the EOB names")(e); /* then the copy on this device, below */ }
   }
-  if (!ROSTER_NICKS) { try { const raw = localStorage.getItem("ops_nicknames"); if (raw) ROSTER_NICKS = JSON.parse(raw) || null; } catch (e) { /* ignore */ } }
+  if (!ROSTER_NICKS) { try { const raw = localStorage.getItem("ops_nicknames"); if (raw) ROSTER_NICKS = JSON.parse(raw) || null; } catch (e) { /* no copy on this device: the names stay as on the plan */ } }
   const iso = document.getElementById("baseDate").value;
   if (iso && typeof HOST.loadRosterNames === "function") {
-    try { const v = await within5s(HOST.loadRosterNames(iso)); if (v && typeof v === "object") ROSTER_NAMES = v; } catch (e) { /* only nicknames then */ }
+    try { const v = await within5s(HOST.loadRosterNames(iso)); if (v && typeof v === "object") ROSTER_NAMES = v; } catch (e) { (window.opsQuiet ? window.opsQuiet : function () { return function () {}; })("Roster names could not be read for the EOB names")(e); /* only nicknames then */ }
   }
 }
 
@@ -2631,9 +2631,9 @@ let FGS_LIST = null;
 async function loadFgsList() {
   FGS_LIST = null;
   if (typeof HOST.loadFgsList === "function") {
-    try { const v = await within5s(HOST.loadFgsList()); if (Array.isArray(v)) { FGS_LIST = v; return; } } catch (e) { /* fall back below */ }
+    try { const v = await within5s(HOST.loadFgsList()); if (Array.isArray(v)) { FGS_LIST = v; return; } } catch (e) { (window.opsQuiet ? window.opsQuiet : function () { return function () {}; })("The FGS list could not be read")(e); /* then the copy on this device, below */ }
   }
-  try { const raw = localStorage.getItem("ops_fgs"); if (raw) FGS_LIST = JSON.parse(raw) || null; } catch (e) { /* ignore */ }
+  try { const raw = localStorage.getItem("ops_fgs"); if (raw) FGS_LIST = JSON.parse(raw) || null; } catch (e) { /* no copy on this device: the report says the FGS list could not be read */ }
 }
 
 document.getElementById("buildBtn").addEventListener("click", async (ev) => {
@@ -2666,14 +2666,14 @@ document.getElementById("printBtn").addEventListener("click", () => window.print
   try { applyMode(); } catch (e) { return; }
   await refreshSavedDates();
   let dates = [];
-  try { dates = (await HOST.listBoardDates()) || []; } catch (e) { /* ignore */ }
+  try { dates = (await HOST.listBoardDates()) || []; } catch (e) { (window.opsQuiet ? window.opsQuiet : function () { return function () {}; })("Saved board dates could not be listed")(e); }
   const el = document.getElementById("baseDate");
   // the roster page's date (Wilsent, 5 Dec 2026): open on the same day as the roster, saved board or not
   let rosterDate = "";
-  try { rosterDate = sessionStorage.getItem("ops_date") || ""; } catch (e) { /* ignore */ }
+  try { rosterDate = sessionStorage.getItem("ops_date") || ""; } catch (e) { /* storage blocked: the date is picked by hand */ }
   if (/^\d{4}-\d{2}-\d{2}$/.test(rosterDate) && !el.value) {
     el.value = rosterDate;
-    let from = ""; try { from = sessionStorage.getItem("ops_date_from") || ""; } catch (e) { /* ignore */ }
+    let from = ""; try { from = sessionStorage.getItem("ops_date_from") || ""; } catch (e) { /* storage blocked: only the date is shown */ }
     if (from) document.getElementById("status").textContent = `Roster ${from.trim()}: board for ${rosterDate}.`;
     if (isViewMode()) { if (!(await showSavedBoard(rosterDate, false))) document.getElementById("status").textContent = `No saved board for ${rosterDate} (${from ? "roster " + from.trim() : "the roster's date"}). Pick another date above.`; }
     else el.dispatchEvent(new Event("change"));

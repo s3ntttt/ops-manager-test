@@ -123,7 +123,7 @@ if(typeof document.addEventListener==='function'){
     const go=_pull.d>70; _pull=null; const el=_pullInd; if(!el) return;
     if(go&&typeof loadRoster==='function'){
       el.classList.add('spin'); el.style.transform='translate(-50%,24px)';
-      Promise.resolve(loadRoster()).catch(()=>{}).then(()=>{ el.classList.remove('spin','show','ready'); el.style.transform=''; });
+      Promise.resolve(loadRoster()).catch(()=>{ /* loadRoster shows its own error on the page */ }).then(()=>{ el.classList.remove('spin','show','ready'); el.style.transform=''; });
     } else { el.classList.remove('show','ready'); el.style.transform=''; }
   },{passive:true});
 }

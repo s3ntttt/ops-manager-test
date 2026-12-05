@@ -76,10 +76,10 @@ function applyUser(u){
 // Log out: save anything pending, leave the live session, forget the token, and return to the code screen.
 async function logout(){
   if(!confirm('Log out'+(_user.name?' '+_user.name:'')+'?')) return;
-  try{ if(pendingSave && fbReady && !isViewOnly()){ clearTimeout(saveTimer); fbSave(); } }catch(e){}
-  try{ if(_fbLiveRef){ _fbLiveRef.off('value'); _fbLiveRef=null; } }catch(e){}
-  try{ if(typeof _presRef!=='undefined' && _presRef) await _presRef.remove(); }catch(e){}
-  try{ if(fbAuth) await fbAuth.signOut(); }catch(e){}
+  try{ if(pendingSave && fbReady && !isViewOnly()){ clearTimeout(saveTimer); fbSave(); } }catch(e){ /* saving on sign-out is best effort: the page may already be closing */ }
+  try{ if(_fbLiveRef){ _fbLiveRef.off('value'); _fbLiveRef=null; } }catch(e){ /* the live link may already be closed */ }
+  try{ if(typeof _presRef!=='undefined' && _presRef) await _presRef.remove(); }catch(e){ /* the online name clears itself when the connection drops */ }
+  try{ if(fbAuth) await fbAuth.signOut(); }catch(e){ /* signed out anyway: the token is dropped below */ }
   sessionStorage.removeItem('ops_token'); sessionStorage.removeItem('ops_access');
   location.reload();   // fresh start: shows the access-code screen with no data left on screen
 }
@@ -173,7 +173,7 @@ function fbSignIn(customToken){
   // The default keeps it in IndexedDB, and iPhone Safari breaks that connection when the app sleeps:
   // "Attempt to get records from database without an in-progress transaction" (Self-check, 5 Dec 2026).
   const keepInMemory=(fbAuth.setPersistence && firebase.auth.Auth && firebase.auth.Auth.Persistence)
-    ? fbAuth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(()=>{}) : Promise.resolve();
+    ? fbAuth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(()=>{ /* keeping the sign-in in memory is a preference: signing in works without it */ }) : Promise.resolve();
   keepInMemory.then(()=>customToken
       ? fbAuth.signInWithCustomToken(customToken).catch(e=>{ console.warn('Custom sign-in failed, using anonymous:',e.code||e); return fbAuth.signInAnonymously(); })
       : fbAuth.signInAnonymously())
@@ -217,6 +217,8 @@ function fbSignIn(customToken){
 }
 
 // ── Save / Load key ──
+// Report a background step that failed quietly (see /shared/errlog.js). Safe when errlog.js is not on the page.
+function quiet(what){ return function(e){ try{ if(window.opsQuiet) window.opsQuiet(what)(e); }catch(_){ /* reporting must never break the page */ } }; }
 function fbKey(){
   const date  = document.getElementById('dp')?.value||'';
   const group = document.getElementById('shift-group-sel')?.value||'';
@@ -239,7 +241,7 @@ function cleanOldLocalCopies(store=localStorage, now=new Date(), keepDays=14){
       if(m && m[1]<cutoff) old.push(k);
     }
     old.forEach(k=>store.removeItem(k));
-  }catch(e){}
+  }catch(e){ /* storage blocked: old local copies stay until the next visit */ }
   return old.length;
 }
 
@@ -255,7 +257,7 @@ let _syncBase={};
 const FIELD_LABEL={overrides:'status changes',swaps:'swaps',transfers:'transfers',backups:'backups',ssTechs:'SS',soc:'SOC',pdsc:'PDSC',ops:'OPS',roles:'roles',actingGL:'acting GL',exclusions:'hidden staff'};
 function fieldJsonMap(src){
   const o={};
-  SAVE_FIELDS.forEach(f=>{ if(src[f]!==undefined) try{ o[f]=JSON.parse(JSON.stringify(src[f])); }catch(e){} });
+  SAVE_FIELDS.forEach(f=>{ if(src[f]!==undefined) try{ o[f]=JSON.parse(JSON.stringify(src[f])); }catch(e){ /* a value that cannot be copied is left out of the backup */ } });
   const d=sanitizeState(o), m={};
   SAVE_FIELDS.forEach(f=>{ if(d[f]!==undefined) m[f]=JSON.stringify(d[f]); });
   return m;
@@ -277,8 +279,8 @@ function saveUserPage(){
   const date=document.getElementById('dp')?.value, shift=document.getElementById('shift-sel')?.value, shiftGroup=document.getElementById('shift-group-sel')?.value;
   if(!date||!shift||!shiftGroup) return;
   const pref={date,shift,shiftGroup};
-  try{ localStorage.setItem('ops_last_page_'+userPrefKey(),JSON.stringify(pref)); }catch(e){}
-  if(fbReady) fbDb.ref('settings/userPrefs/'+userPrefKey()).set(pref).catch(()=>{});
+  try{ localStorage.setItem('ops_last_page_'+userPrefKey(),JSON.stringify(pref)); }catch(e){ /* storage blocked: the cloud copy on the next line still works */ }
+  if(fbReady) fbDb.ref('settings/userPrefs/'+userPrefKey()).set(pref).catch(quiet("Your last page was not saved to the cloud"));
 }
 const saveGroupPref=saveUserPage;   // (the Group dropdown calls this)
 
@@ -295,7 +297,7 @@ function saveLastDate(){
   const d =document.getElementById('dp')?.value;
   const sh=document.getElementById('shift-sel')?.value;
   const sg=document.getElementById('shift-group-sel')?.value;
-  if(d&&sh) fbDb.ref('settings/lastDate').set({date:d,shift:sh,shiftGroup:sg||'C'}).catch(()=>{});
+  if(d&&sh) fbDb.ref('settings/lastDate').set({date:d,shift:sh,shiftGroup:sg||'C'}).catch(quiet("The last date and shift were not saved to the cloud"));
 }
 
 function fbSave(){
@@ -308,10 +310,10 @@ function fbSave(){
   if(_loadedKey!==key){ pendingSave=true; return; }
   const payload={_savedAt:Date.now(),_key:key,_clientId:_myClientId};
   SAVE_FIELDS.forEach(f=>{
-    try{ payload[f]=JSON.parse(JSON.stringify(S[f])); }catch(e){}
+    try{ payload[f]=JSON.parse(JSON.stringify(S[f])); }catch(e){ /* a value that cannot be copied is left out of the local copy */ }
   });
   // Synchronous localStorage backup, survives async Firebase timing issues
-  try{ localStorage.setItem('ops_ls_'+key, JSON.stringify(payload)); }catch(e){}
+  try{ localStorage.setItem('ops_ls_'+key, JSON.stringify(payload)); }catch(e){ /* storage full or blocked: the cloud copy is what counts */ }
   // Only the sections that changed since the cloud copy we know are sent (a stale screen can no longer wipe someone else's change)
   const loc=fieldJsonMap(S), fields=SAVE_FIELDS.filter(f=>payload[f]!==undefined && loc[f]!==undefined && loc[f]!==_syncBase[f]);
   if(!fields.length) return;
@@ -338,7 +340,7 @@ async function fbLoad(){
     if(snap.exists()){
       const raw=snap.val();
       const d=sanitizeState(raw);
-      SAVE_FIELDS.forEach(f=>{ if(d[f]!=null) try{ S[f]=JSON.parse(JSON.stringify(d[f])); }catch(e){} });
+      SAVE_FIELDS.forEach(f=>{ if(d[f]!=null) try{ S[f]=JSON.parse(JSON.stringify(d[f])); }catch(e){ /* a value that cannot be copied keeps what is on screen */ } });
       adoptLegacyFgs(raw);
       if(el) el.textContent='☁ Synced '+new Date(d._savedAt||Date.now()).toLocaleTimeString(); showToast('Synced from cloud','ok',1800);
     } else {
@@ -386,7 +388,7 @@ function captureFocusSnapshot(){
     if(sig){
       snap.sig=sig;
       if(a.type==='checkbox'||a.type==='radio') snap.checked=a.checked;
-      else { snap.value=a.value; try{ snap.selStart=a.selectionStart; snap.selEnd=a.selectionEnd; }catch(e){} }
+      else { snap.value=a.value; try{ snap.selStart=a.selectionStart; snap.selEnd=a.selectionEnd; }catch(e){ /* some inputs have no cursor position */ } }
     }
   }
   return snap;
@@ -414,7 +416,7 @@ function restoreFocusSnapshot(snap){
     else if(hasOnchange) el.dispatchEvent(new Event('change',{bubbles:true}));
   }
   el.focus();
-  if(snap.selStart!=null && el.setSelectionRange){ try{ el.setSelectionRange(snap.selStart, snap.selEnd); }catch(e){} }
+  if(snap.selStart!=null && el.setSelectionRange){ try{ el.setSelectionRange(snap.selStart, snap.selEnd); }catch(e){ /* some inputs have no cursor position */ } }
 }
 
 // Merge a remote payload into local state and re-render, live, immediately -
@@ -438,7 +440,7 @@ function applyRemoteData(raw){
     const focusSnap=captureFocusSnapshot();
     logSectionChanges(); // log our own pending SOC/PDSC/FGS edits before the other user's version replaces them
     _applyingRemote=true;
-    took.forEach(f=>{ try{ S[f]=JSON.parse(JSON.stringify(d[f])); }catch(e){} _syncBase[f]=rem[f]; });
+    took.forEach(f=>{ try{ S[f]=JSON.parse(JSON.stringify(d[f])); }catch(e){ /* a value that cannot be copied keeps what is on screen */ } _syncBase[f]=rem[f]; });
     secBaselineReset(); // their changes are logged by them, not by us
     renderAll();
     _applyingRemote=false;
@@ -485,7 +487,7 @@ async function clearDateData(){
     try{ await fbDb.ref(key).remove(); }catch(e){ console.warn('FB delete error:',e); }
   }
   // 2. Wipe localStorage backup
-  try{ localStorage.removeItem('ops_ls_'+key); }catch(e){}
+  try{ localStorage.removeItem('ops_ls_'+key); }catch(e){ /* storage blocked: nothing to remove */ }
   // 3. Reset state fields to defaults
   S.overrides  = {};
   S.swaps      = [];
@@ -541,16 +543,16 @@ async function loadLastDate(){
     const ss=document.getElementById('shift-sel');
     const sg=document.getElementById('shift-group-sel');
     let pref=null;
-    try{ const s1=await fbDb.ref('settings/userPrefs/'+userPrefKey()).get(); if(s1.exists()) pref=cleanDeep(s1.val()); }catch(e){}
-    if(!pref || !pref.date){ try{ pref=JSON.parse(localStorage.getItem('ops_last_page_'+userPrefKey())||'null'); }catch(e){} }
+    try{ const s1=await fbDb.ref('settings/userPrefs/'+userPrefKey()).get(); if(s1.exists()) pref=cleanDeep(s1.val()); }catch(e){ quiet("Could not read your last page from the cloud")(e); }
+    if(!pref || !pref.date){ try{ pref=JSON.parse(localStorage.getItem('ops_last_page_'+userPrefKey())||'null'); }catch(e){ /* storage blocked: it opens on today instead */ } }
     if(!pref || !pref.shiftGroup){                   // nothing saved for this person yet → group last used by anyone
-      try{ const snap=await fbDb.ref('settings/lastDate').get(); if(snap.exists()) pref={...(pref||{}), shiftGroup:cleanText((snap.val()||{}).shiftGroup||'')}; }catch(e){}
+      try{ const snap=await fbDb.ref('settings/lastDate').get(); if(snap.exists()) pref={...(pref||{}), shiftGroup:cleanText((snap.val()||{}).shiftGroup||'')}; }catch(e){ /* the last group is only a starting choice */ }
     }
     const start=pickStartPage(pref);
     if(dp) dp.value=start.date;
     if(ss) ss.value=start.shift;
     if(sg&&start.group){ sg.value=start.group; updateLogoShift(); loadEngSpecialists(); }
-  } catch(e){}
+  } catch(e){ quiet("Could not open your last page")(e); /* it opens on today instead */ }
 }
 
 

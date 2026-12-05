@@ -123,7 +123,7 @@
       undo.push(function () { if (typeof win.closeMenu === "function") win.closeMenu(); });
     }
   };
-  function putBack() { while (undo.length) { try { undo.pop()(); } catch (e) { /* ignore */ } } }
+  function putBack() { while (undo.length) { try { undo.pop()(); } catch (e) { /* one step's clean-up failing must not stop the others */ } } }
 
   /* ---------- helpers ---------- */
   function visible(el) {
@@ -268,7 +268,7 @@
     try {                                                          // drop ?tour= so a refresh does not start it again
       var u = new URL(win.location.href);
       if (u.searchParams.has("tour")) { u.searchParams.delete("tour"); win.history.replaceState(null, "", u.pathname + u.search + u.hash); }
-    } catch (e) { /* ignore */ }
+    } catch (e) { /* an odd address: the tour simply starts again on refresh */ }
   }
 
   /* the tour for the page you are on (used by ▶ TOUR THIS PAGE in the menu) */
@@ -286,7 +286,7 @@
   /* ?tour=name in the address: start once the page (and, on the roster page, the login) is ready */
   function autoStart() {
     var name = null;
-    try { name = new URL(win.location.href).searchParams.get("tour"); } catch (e) { /* ignore */ }
+    try { name = new URL(win.location.href).searchParams.get("tour"); } catch (e) { /* an odd address: no tour starts */ }
     if (!name || !TOURS[name]) return;
     var tries = 0;
     (function wait() {

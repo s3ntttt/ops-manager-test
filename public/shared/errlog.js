@@ -22,7 +22,7 @@
       win.fetch("/api/errors", { method: "POST", keepalive: true,
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + t }, body: JSON.stringify(item) })
         .catch(function () { /* the report itself failed: say nothing */ });
-    } catch (e) { /* ignore */ }
+    } catch (e) { /* the report itself failed: say nothing, never report a report */ }
     inPost = false;
   }
   function report(kind, msg, extra) {
@@ -53,7 +53,7 @@
   if (win.console && typeof win.console.error === "function") {
     var orig = win.console.error;
     win.console.error = function () {
-      try { report("console", Array.prototype.map.call(arguments, text).join(" "), { stack: (arguments[1] && arguments[1].stack) || "" }); } catch (e) { /* ignore */ }
+      try { report("console", Array.prototype.map.call(arguments, text).join(" "), { stack: (arguments[1] && arguments[1].stack) || "" }); } catch (e) { /* reporting must never break the page */ }
       return orig.apply(this, arguments);
     };
   }
@@ -78,4 +78,12 @@
   // under "Needs a look" and alerts like an error. Keep `what` the same each time so repeats are counted, not sent
   // again; `details` (sizes, counts, the step's own notes) shows under it and goes to Claude's explanation.
   win.opsGlitch = function (what, details) { report("glitch", what, { stack: text(details) }); };
+  // A background step that failed quietly: the page carried on (a fallback, a retry), but something was lost or not
+  // saved, such as an activity-log entry or the last page. opsQuiet(what) returns a handler for .catch() or a catch
+  // block; it reports under "Worth knowing" (no alert), with the error's own text as the details.
+  win.opsQuiet = function (what) {
+    return function (err) {
+      try { report("quiet", what, { stack: text((err && (err.code || err.message)) || err) }); } catch (e) { /* reporting must never break the page */ }
+    };
+  };
 })();

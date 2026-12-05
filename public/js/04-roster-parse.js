@@ -53,7 +53,7 @@ async function loadRoster(){
   // the NEXT day's movement board (4 Dec NIGHT -> the 5 Dec plan), a day shift uses its own day's board (5 Dec DAY ->
   // 5 Dec, built the night before). So 5 Dec NIGHT opens the 6 Dec board: a fresh one.
   try{ const d=document.getElementById('dp').value, sh=(document.getElementById('shift-sel')||{}).value;
-    if(d){ sessionStorage.setItem('ops_date', kulBoardDateFor(d, sh)); sessionStorage.setItem('ops_date_from', fmtDate(d)+' '+(sh||'')); } }catch(_){}
+    if(d){ sessionStorage.setItem('ops_date', kulBoardDateFor(d, sh)); sessionStorage.setItem('ops_date_from', fmtDate(d)+' '+(sh||'')); } }catch(_){ /* storage blocked: the KUL board keeps its own date */ }
   const dateStr = fmtDate(document.getElementById('dp').value);
   const shift   = document.getElementById('shift-sel').value;
   setSt(`Fetching ${dateStr}...`);
@@ -104,9 +104,9 @@ async function loadRoster(){
         const _lsRaw = localStorage.getItem('ops_ls_'+_lsKey);
         if(_lsRaw){
           const _lsD = sanitizeState(JSON.parse(_lsRaw));
-          SAVE_FIELDS.forEach(f=>{ if(_lsD[f]!=null) try{ S[f]=JSON.parse(JSON.stringify(_lsD[f])); }catch(e){} });
+          SAVE_FIELDS.forEach(f=>{ if(_lsD[f]!=null) try{ S[f]=JSON.parse(JSON.stringify(_lsD[f])); }catch(e){ /* a value that cannot be copied keeps what is on screen */ } });
         }
-      }catch(e){}
+      }catch(e){ /* a broken copy on this device: the cloud copy loads next */ }
     }
     secBaselineReset();
     _restoringFromFb = true; // block scheduleSave until fbLoad finishes (Firebase overrides localStorage)
@@ -134,7 +134,7 @@ async function fetchSheet(){
   if(r.status===401 && await refreshSession()) r = await doFetch(); // token lapsed, renew once and retry
   if(!r.ok){
     let msg = `HTTP ${r.status}`;
-    try{ const j=await r.json(); msg=j.error||msg; }catch(_){}
+    try{ const j=await r.json(); msg=j.error||msg; }catch(_){ /* the error reply had no text: the HTTP status is shown instead */ }
     throw new Error(msg);
   }
   const d = await r.json();

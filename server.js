@@ -192,7 +192,7 @@ admin.mount(app, { requireAuth, users: USERS, watcherStatus: () => require('./li
 const cspLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, message: { error: 'Too many reports' } });
 app.post('/api/csp', cspLimiter, (req, res) => {
   const c = security.cspLine(req.body);
-  admin.record({ kind: 'csp', msg: c.msg, page: c.page, ua: req.get('user-agent') }, { name: '(browser)', mode: '' }).catch(() => {});
+  admin.record({ kind: 'csp', msg: c.msg, page: c.page, ua: req.get('user-agent') }, { name: '(browser)', mode: '' }).catch(e => console.error('[CSP] report not kept:', e.message));
   res.status(204).end();
 });
 

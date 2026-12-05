@@ -57,7 +57,7 @@
   win.opsLogout = function () {
     if (typeof win.logout === "function") { win.logout(); return; }
     if (!win.confirm("Log out?")) return;
-    try { win.sessionStorage.removeItem("ops_token"); win.sessionStorage.removeItem("ops_access"); } catch (e) { /* ignore */ }
+    try { win.sessionStorage.removeItem("ops_token"); win.sessionStorage.removeItem("ops_access"); } catch (e) { /* storage blocked: signing out still ends the session */ }
     win.location.href = "/";
   };
 
@@ -107,7 +107,7 @@
   // LOG OUT is shown whenever this tab has a session (on the roster page the app's own login code also keeps it up to date)
   function showLogout() {
     var lo = doc.getElementById("logout-btn"), has = false;
-    try { has = !!win.sessionStorage.getItem("ops_token"); } catch (e) { /* ignore */ }
+    try { has = !!win.sessionStorage.getItem("ops_token"); } catch (e) { /* storage blocked: treated as signed out */ }
     if (lo) lo.style.display = has ? "block" : "none";
   }
   function refresh() {
@@ -124,7 +124,7 @@
   var dot = { on: false, why: "" }, dotData = null;
   function applyDot() {
     var seen = 0;
-    try { seen = Number(win.localStorage.getItem("ops_admin_seen")) || 0; } catch (e) { /* ignore */ }
+    try { seen = Number(win.localStorage.getItem("ops_admin_seen")) || 0; } catch (e) { /* storage blocked: the red dot stays until Self-check is opened */ }
     var d = dotData, why = [];
     if (d && d.fails && d.fails.length) why.push("Failing: " + d.fails.join(", "));
     if (d && d.highLast > seen) why.push("New errors to look at");
@@ -135,12 +135,12 @@
   win.opsMenuDot = applyDot;
   function checkDot() {
     if (!isAdminLogin() || !win.fetch) { dotData = null; applyDot(); return; }
-    try { var c = JSON.parse(win.sessionStorage.getItem("ops_admin_status") || "null"); if (c && Date.now() - c.t < 5 * 60000) { dotData = c.d; applyDot(); return; } } catch (e) { /* ask again */ }
-    var tok = ""; try { tok = win.sessionStorage.getItem("ops_token") || ""; } catch (e) { /* ignore */ }
+    try { var c = JSON.parse(win.sessionStorage.getItem("ops_admin_status") || "null"); if (c && Date.now() - c.t < 5 * 60000) { dotData = c.d; applyDot(); return; } } catch (e) { /* no copy on this device: the server is asked again below */ }
+    var tok = ""; try { tok = win.sessionStorage.getItem("ops_token") || ""; } catch (e) { /* storage blocked: no login, so no red dot */ }
     win.fetch("/api/admin/status", { headers: { "Authorization": "Bearer " + tok } })
       .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (d) { if (!d) return; dotData = d; try { win.sessionStorage.setItem("ops_admin_status", JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* ignore */ } applyDot(); })
-      .catch(function () { /* no dot */ });
+      .then(function (d) { if (!d) return; dotData = d; try { win.sessionStorage.setItem("ops_admin_status", JSON.stringify({ t: Date.now(), d: d })); } catch (e) { /* storage blocked: it is fetched again next time */ } applyDot(); })
+      .catch(function () { /* offline or signed out: the red dot is checked again on the next page */ });
   }
 
   /* ---- build the button + drawer ---- */

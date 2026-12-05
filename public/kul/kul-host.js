@@ -50,7 +50,7 @@
       el.innerHTML = "";
       el.appendChild(document.createTextNode(msg + " "));
       var a = document.createElement("a"); a.href = "/"; a.textContent = "Open the OPS Manager"; el.appendChild(a);
-    } catch (e) { /* no page yet */ }
+    } catch (e) { /* the page is not built yet: the login message is shown by the page itself */ }
   }
 
   var host = { mode: MODE, userName: NAME };
@@ -72,13 +72,13 @@
           return res.json();
         })
         .then(function (d) {
-          if (d.token) { try { window.sessionStorage.setItem(TOKEN_KEY, d.token); } catch (e) { /* ignore */ } }
+          if (d.token) { try { window.sessionStorage.setItem(TOKEN_KEY, d.token); } catch (e) { /* a private window blocks storage: the login is kept for this page only */ } }
           if (d.user) { host.mode = d.user.mode === "edit" ? "edit" : "view"; host.userName = d.user.name ? String(d.user.name) : host.userName; }
           else host.mode = "view";
           if (!window.firebase.apps.length) window.firebase.initializeApp(d.firebaseConfig);
           // sign-in kept in memory only: every page load signs in again, and iPhone Safari breaks the default IndexedDB copy
           var a = window.firebase.auth(), P = window.firebase.auth.Auth && window.firebase.auth.Auth.Persistence;
-          return (a.setPersistence && P ? a.setPersistence(P.NONE).catch(function () {}) : Promise.resolve())
+          return (a.setPersistence && P ? a.setPersistence(P.NONE).catch(function () { /* keeping the sign-in in memory is a preference: signing in works without it */ }) : Promise.resolve())
             .then(function () { return a.signInWithCustomToken(d.firebaseToken); });
         })
         .then(function () { return window.firebase.database(); });

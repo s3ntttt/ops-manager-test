@@ -201,7 +201,7 @@ function logActivity(staffId, action){
   const entry={ts:Date.now(), name, action, by:_user.name||''};
   _actLog.unshift(entry);
   if(_actLog.length>200) _actLog.length=200;
-  if(fbReady){ const key=fbKey(); if(key) fbDb.ref(`activityLog/${key}`).push(entry).catch(()=>{}); }
+  if(fbReady){ const key=fbKey(); if(key) fbDb.ref(`activityLog/${key}`).push(entry).catch(quiet("An activity log entry was not saved")); }
   _renderActLog();
 }
 
@@ -209,7 +209,7 @@ function logEvent(category, detail){
   const entry={ts:Date.now(), name:'['+category+']', action:detail, _evt:true, by:_user.name||''};
   _actLog.unshift(entry);
   if(_actLog.length>200) _actLog.length=200;
-  if(fbReady){ const key=S._fbKey||fbKey(); if(key) fbDb.ref(`activityLog/${key}`).push(entry).catch(()=>{}); }
+  if(fbReady){ const key=S._fbKey||fbKey(); if(key) fbDb.ref(`activityLog/${key}`).push(entry).catch(quiet("An activity log entry was not saved")); }
   _renderActLog();
 }
 
@@ -344,7 +344,7 @@ function _logRosterEntry(key, detail, sig){
   fbDb.ref(`activityLog/${key}/${rosterLogKey(sig)}`).transaction(cur=>{
     if(cur && Date.now()-cur.ts<60*60*1000) return; // someone else just logged it
     return entry;
-  }).catch(()=>{});
+  }).catch(quiet("A roster change was not written to the activity log"));
 }
 
 async function pollRoster(){
@@ -390,7 +390,7 @@ function presenceWrite(){
   _presRef.onDisconnect().remove();
   const me={at:firebase.database.ServerValue.TIMESTAMP,name:(typeof _user!=='undefined'&&_user&&_user.name)||'?',mode:(typeof _user!=='undefined'&&_user&&_user.mode)||'edit'};
   if(_presSec){ me.sec=_presSec; me.secAt=_presSecAt; }
-  _presRef.set(me).catch(()=>{});
+  _presRef.set(me).catch(()=>{ /* the online names are cosmetic: the next heartbeat tries again */ });
 }
 // After a save, tell the others which sections this person just changed ("NAME ✎ SOC" next to the name for 20 seconds)
 function presenceEditing(fields){
@@ -404,7 +404,7 @@ function setupPresence(){
   const key=fbKey(); if(!key||key===_presKey) return;
   // Stop listening to the old page's list and take this device off it
   if(_presListener&&_presKey){ fbDb.ref(`presence/${_presKey}`).off('value',_presListener); }
-  if(_presRef){ _presRef.onDisconnect().cancel(); _presRef.remove().catch(()=>{}); }
+  if(_presRef){ _presRef.onDisconnect().cancel(); _presRef.remove().catch(()=>{ /* the online name clears itself when the connection drops */ }); }
   _presKey=key; _presSec=''; _presSecAt=0;
   _presRef=fbDb.ref(`presence/${key}/${_presId}`);
   presenceWrite();
@@ -420,7 +420,7 @@ function renderPresence(){
   Object.keys(v).forEach(id=>{
     const e=v[id]||{};
     if(!e.name){   // a broken entry with no name (left by an older version): never shown, and tidied away
-      if(id!==_presId&&_presKey&&fbReady) fbDb.ref(`presence/${_presKey}/${id}`).remove().catch(()=>{});
+      if(id!==_presId&&_presKey&&fbReady) fbDb.ref(`presence/${_presKey}/${id}`).remove().catch(()=>{ /* a stale online name is cleared by its owner or the next sweep */ });
       return;
     }
     list.push({id,name:cleanText(String(e.name)),mode:e.mode,sec:e.sec||'',secAt:e.secAt||0});
@@ -441,8 +441,8 @@ function renderPresence(){
     chip.title=multi?`Online now (${people}): ${uniq.join(', ')}`:'Only you are viewing';
   }
 }
-setInterval(()=>{ try{ renderPresence(); }catch(e){} },5000);   // the "✎ section" note fades after 20 s
+setInterval(()=>{ try{ renderPresence(); }catch(e){ /* the online names are cosmetic: the next tick redraws them */ } },5000);   // the "✎ section" note fades after 20 s
 
-window.addEventListener('beforeunload',()=>{ if(_presRef) _presRef.remove().catch(()=>{}); });
+window.addEventListener('beforeunload',()=>{ if(_presRef) _presRef.remove().catch(()=>{ /* the page is closing: the dropped connection clears it anyway */ }); });
 
 

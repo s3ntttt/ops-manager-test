@@ -19,7 +19,7 @@ function saveFgsIfChanged(){
   const clean=fgsRowsClean(S.fgs), j=JSON.stringify(clean);
   if(j===_fgsSavedJson) return;
   _fgsSavedJson=j; _fgsUnset=false;
-  try{ localStorage.setItem('ops_fgs', j); }catch(e){}
+  try{ localStorage.setItem('ops_fgs', j); }catch(e){ /* storage blocked: the cloud FGS list is what counts */ }
   fbDb.ref('settings/fgs').set(clean.length?clean:null).catch(e=>{ _fgsSavedJson=null; console.warn('FGS save error:',e); showToast('FGS list not saved: '+(e.code||e.message),'err'); });
 }
 // Reads the list once and then follows changes made on other devices.
@@ -35,7 +35,7 @@ function loadFgsList(){
     const localEdits=!first && JSON.stringify(fgsRowsClean(S.fgs))!==_fgsSavedJson;
     _fgsSavedJson=j; _fgsUnset=false;
     if(localEdits) return;                                                      // our unsaved edit is about to be saved over it
-    try{ localStorage.setItem('ops_fgs', j); }catch(e){}
+    try{ localStorage.setItem('ops_fgs', j); }catch(e){ /* storage blocked: the cloud FGS list is what counts */ }
     S.fgs=fgsForGrid(clean);
     if(S.loaded){ const f=(typeof captureFocusSnapshot==='function')?captureFocusSnapshot():null; _applyingRemote=true; renderSummary(); _applyingRemote=false; if(f) restoreFocusSnapshot(f); }
   }, e=>console.warn('FGS load error:',e));
@@ -79,7 +79,7 @@ function getSheetConfigForDate(dateStr){
 
 async function loadSheetConfigs(){
   // Load from localStorage first (fast)
-  try{ const lc=JSON.parse(localStorage.getItem('ops_sheetConfigs')||'{}'); if(lc) S.sheetConfigs=lc; }catch(_){}
+  try{ const lc=JSON.parse(localStorage.getItem('ops_sheetConfigs')||'{}'); if(lc) S.sheetConfigs=lc; }catch(_){ /* storage blocked or broken: the cloud CONFIG is used */ }
   // Then sync from Firebase (authoritative)
   if(!fbReady) return;
   try{

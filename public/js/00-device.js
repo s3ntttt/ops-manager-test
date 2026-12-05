@@ -47,7 +47,7 @@ function applyDeviceMode(){
 
 function toggleViewMode(){
   const next = _viewPref() === 'desktop' ? 'auto' : 'desktop';
-  try{ localStorage.setItem(VIEW_KEY, next); }catch(_){}
+  try{ localStorage.setItem(VIEW_KEY, next); }catch(_){ /* storage blocked: the view choice lasts for this visit */ }
   applyDeviceMode();
   // Re-run after the browser applies the new viewport so widths are re-read correctly
   setTimeout(applyDeviceMode, 250);

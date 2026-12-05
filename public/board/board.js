@@ -32,7 +32,7 @@
   function readList() { try { var o = JSON.parse(window.localStorage.getItem(LIST_KEY) || "null"); return o && o.groups ? o : null; } catch (e) { return null; } }
   function keyOf(l) { return l ? l.date + "_" + l.shift + "_" + l.group : null; }
   function loadShow() { try { st.show = JSON.parse(window.localStorage.getItem(SHOW_KEY) || "{}") || {}; } catch (e) { st.show = {}; } }
-  function saveShow() { try { window.localStorage.setItem(SHOW_KEY, JSON.stringify(st.show)); } catch (e) { /* ignore */ } }
+  function saveShow() { try { window.localStorage.setItem(SHOW_KEY, JSON.stringify(st.show)); } catch (e) { /* storage blocked: the department ticks reset on the next visit */ } }
   function isShown(id) { return st.show[id] !== false; }
 
   // how many times a name is placed, over ALL boards of this shift (Wilsent, 5 Dec 2026), so you see who is already used anywhere
@@ -160,7 +160,7 @@
     });
   }
   function photoPut(key, data) { return idb().then(function (db) { return new Promise(function (res) { var t = db.transaction("p", "readwrite"); t.objectStore("p").put(data, key); t.oncomplete = function () { res(); }; t.onerror = function () { res(); }; }); }).catch(function () { /* the photo just will not be remembered */ }); }
-  function photoDel(key) { return idb().then(function (db) { return new Promise(function (res) { var t = db.transaction("p", "readwrite"); t.objectStore("p").delete(key); t.oncomplete = function () { res(); }; t.onerror = function () { res(); }; }); }).catch(function () { /* ignore */ }); }
+  function photoDel(key) { return idb().then(function (db) { return new Promise(function (res) { var t = db.transaction("p", "readwrite"); t.objectStore("p").delete(key); t.oncomplete = function () { res(); }; t.onerror = function () { res(); }; }); }).catch(function () { /* the copy on this device is only a backup: the cloud copy is what counts */ }); }
   function photoGet(key) { return idb().then(function (db) { return new Promise(function (res) { var q = db.transaction("p").objectStore("p").get(key); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; }); }).catch(function () { return null; }); }
   function pkey(i) { return "photo:" + (st.key || "_") + ":" + (i === undefined ? st.cur : i); }
 
@@ -175,7 +175,7 @@
   function shiftEnded(key) { var e = shiftEndMs(key); return e !== null && Date.now() >= e; }
   // "this device has seen this shift's photos in the cloud": after that, a photo missing from the cloud was removed by someone
   function cloudSeen(key) { try { return !!window.localStorage.getItem("ops_plot_cloud:" + key); } catch (e) { return false; } }
-  function markCloud(key) { try { window.localStorage.setItem("ops_plot_cloud:" + key, "1"); } catch (e) { /* ignore */ } }
+  function markCloud(key) { try { window.localStorage.setItem("ops_plot_cloud:" + key, "1"); } catch (e) { /* storage blocked: an old photo may be offered to the cloud again, which is harmless */ } }
   function applyCloud(key, snap) {
     if (key !== st.key || snap === null) return;                 // offline or refused: keep this device's photos
     var first = !st.cloudDone; st.cloudDone = true;
@@ -183,7 +183,7 @@
       var c = snap["b" + (i + 1)], d = c && c.d;
       if (d) { if (b.photo !== d) { b.photo = d; photoPut(pkey(i), d); if (i === st.cur) showPhoto(); } return; }
       if (!b.photo || !isEdit()) return;                          // a view login keeps a photo it uploaded for itself
-      if (first && !cloudSeen(key) && !shiftEnded(key)) { host.savePhoto(key, i + 1, b.photo).catch(function () { /* stays on this device */ }); return; }   // from before photos went to the cloud
+      if (first && !cloudSeen(key) && !shiftEnded(key)) { host.savePhoto(key, i + 1, b.photo).catch((window.opsQuiet ? window.opsQuiet : function () { return function () {}; })("An earlier photo could not be moved to the cloud")); return; }   // from before photos went to the cloud
       b.photo = null; photoDel(pkey(i)); if (i === st.cur) showPhoto();
     });
     markCloud(key); renderTabs();
@@ -502,7 +502,7 @@
   function hoNote(id, msg, done) { var n = $(id); n.textContent = msg; n.className = "bd-ho-note" + (done ? " done" : ""); }
   function copyText(t) {
     if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(t);
-    return new Promise(function (res, rej) { var ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* ignore */ } ta.remove(); ok ? res() : rej(new Error("copy failed")); });
+    return new Promise(function (res, rej) { var ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand("copy"); } catch (e) { /* copying is not allowed here: the old way is tried, then sharing still works */ } ta.remove(); ok ? res() : rej(new Error("copy failed")); });
   }
   $("handoverBtn").addEventListener("click", function () {
     var t = briefText();
@@ -536,7 +536,7 @@
     var de = document.documentElement;
     try {
       if (on && de.requestFullscreen && !document.fullscreenElement) de.requestFullscreen().catch(function () { /* not allowed here: the page view is enough */ });
-      if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+      if (!on && document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () { /* leaving full screen can be refused: the page works either way */ });
     } catch (e) { /* older browsers */ }
     setTimeout(relayout, 60);
   }

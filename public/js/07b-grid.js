@@ -45,7 +45,7 @@ const _gHasData=(name,i)=>{ const r=GRIDS[name].get()[i]; return !!(r && GRIDS[n
 function _gOf(el){ const t=el && el.closest && el.closest('table[data-grid]'); return t?t.dataset.grid:null; }
 function _gFocus(name,r,c){
   const el=document.querySelector(`table[data-grid="${name}"] input[data-g-r="${r}"][data-g-c="${c}"]`);
-  if(el){ el.focus(); try{ el.select(); }catch(e){} }
+  if(el){ el.focus(); try{ el.select(); }catch(e){ /* some cells cannot be selected */ } }
   return !!el;
 }
 function _gChanged(name, focusRC){ renderSummary(); scheduleSave(); logSectionChanges(); if(focusRC) _gFocus(name,focusRC[0],focusRC[1]); }
