@@ -1571,7 +1571,19 @@ function runValidation(allLegs, allIndependentLegs, rows, unmatchedBoardRows, un
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = "/kul/vendor/pdf.worker.min.js";
 
+// Every PDF box goes through here, so a PDF that fails, or gives no text at all (a scanned picture of a plan), is
+// reported to Self-check once, from one place.
 async function extractPdfText(file) {
+  let text;
+  try { text = await extractPdfTextRaw(file); }
+  catch (err) {
+    if (window.opsGlitch) window.opsGlitch("A PDF could not be read", `${file && file.name}, ${Math.round(((file && file.size) || 0) / 1024)} KB: ${err.message}`);
+    throw err;
+  }
+  if (!String(text || "").trim() && window.opsGlitch) window.opsGlitch("A PDF gave no text", `${file.name}, ${Math.round(file.size / 1024)} KB: probably a scanned picture, not a text PDF`);
+  return text;
+}
+async function extractPdfTextRaw(file) {
   const buf = await file.arrayBuffer();
   const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
   let fullText = "";
@@ -1913,6 +1925,10 @@ function runPipeline() {
 
   const { legs, independentLegs, warnings } = parseMovementPlan(movementText, baseDate);
   const charterLegs = parseCharterSection(movementText, baseDate);
+  // a plan with real text in it that gives no flights at all means the plan's layout changed under the reader
+  const planLines = movementText.split(/\r?\n/).filter(l => l.trim()).length;
+  if (!legs.length && !charterLegs.length && planLines >= 15 && window.opsGlitch)
+    window.opsGlitch("Movement plan read but no flights found", `${planLines} lines of text, base date ${baseDate}. First lines: ` + movementText.split(/\r?\n/).filter(l => l.trim()).slice(0, 4).join(" / ").slice(0, 300));
   let allLegs = legs.concat(charterLegs);
   let allIndependentLegs = independentLegs.concat(charterLegs);
   // box 1 ticked as newer than today's base: its changes to flights that started yesterday come first (see mergePrevDayLegs)
@@ -2453,9 +2469,14 @@ document.getElementById("socImgInput").addEventListener("change", async (e) => {
   try {
     for (const f of files) {
       st.textContent = `Reading "${f.name}" — the first picture takes longer (loading the text reader)…`;
-      const { socs, warn } = await socReadChart(await socImageFromFile(f), socOcr);
+      const img = await socImageFromFile(f);
+      const { socs, warn } = await socReadChart(img, socOcr);
       socs.forEach(s => lines.push(s.text));
       warn.forEach(w => warns.push(`${f.name}: ${w}`));
+      // tell Self-check when the reader comes back empty-handed: an MCC chart always has SOC boxes on it
+      const about = `${f.name}, ${img.width}x${img.height} px, ${Math.round(f.size / 1024)} KB. Reader notes: ${warn.join(" | ") || "none"}`;
+      if (!socs.length && window.opsGlitch) window.opsGlitch("SOC reader found no SOC in a chart picture", about);
+      else if (warn.some(w => /aircraft name could not be read/.test(w)) && window.opsGlitch) window.opsGlitch("SOC reader could not read an aircraft name", about);
     }
     const have = new Set(box.value.split(/\r?\n/).map(l => l.trim()));
     const fresh = lines.filter(l => !have.has(l));
@@ -2464,6 +2485,7 @@ document.getElementById("socImgInput").addEventListener("change", async (e) => {
     st.textContent = `Found ${lines.length} SOC box(es) (${away} at other stations — kept in the list but ignored). Check the list below against MCC before building.` + (warns.length ? " Notes: " + warns.join(" | ") : "");
   } catch (err) {
     st.textContent = "Could not read the picture: " + err.message + ". You can still type the SOC list by hand.";
+    if (window.opsGlitch) window.opsGlitch("SOC reader could not read a chart picture", err.message + " · " + files.map(f => f.name + " " + Math.round(f.size / 1024) + " KB").join(", "));
   }
 });
 

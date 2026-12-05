@@ -64,6 +64,13 @@ async function loadRoster(){
     const group = document.getElementById('shift-group-sel')?.value || 'C';
     const staff = buildStaff(rows, dateStr, shift, group);
     S.staff = staff;
+    // tell Self-check when the sheet reads but the roster comes out wrong without any error (6 Dec 2026)
+    if (window.opsGlitch && rows && rows.length > 5) {
+      const where = `${dateStr} ${shift} group ${group}, ${rows.length} sheet rows`;
+      if (!staff.length) window.opsGlitch('Roster read but no staff found', where + ' (the sheet layout or the date column may have changed)');
+      else { const blank = staff.filter(s => !String(s.fullName || '').trim()).length;
+        if (blank) window.opsGlitch('Roster has staff without a name', `${blank} of ${staff.length} · ${where}`); }
+    }
     // Reset shift-specific state before loading saved data
     // Flush any unsaved changes from the PREVIOUS roster before switching date
     if(S.loaded) logSectionChanges(); // (still the old date's key at this point)

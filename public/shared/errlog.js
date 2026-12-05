@@ -73,4 +73,9 @@
   setInterval(tick, 15000);
 
   win.opsReportError = function (msg, kind) { report(kind || "app", msg); };
+  // A glitch: nothing crashed, but a step that should have produced something produced nothing. The first one
+  // (6 Dec 2026): the SOC reader found no boxes in a chart picture, which no error ever showed. Self-check lists it
+  // under "Needs a look" and alerts like an error. Keep `what` the same each time so repeats are counted, not sent
+  // again; `details` (sizes, counts, the step's own notes) shows under it and goes to Claude's explanation.
+  win.opsGlitch = function (what, details) { report("glitch", what, { stack: text(details) }); };
 })();

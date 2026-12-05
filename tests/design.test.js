@@ -152,3 +152,24 @@ test('readable in daylight: amber buttons carry black text and status green is d
     assert.match(rule, /color: ?#000/, f + ' ' + sel + ' should use black text on amber');
   }
 });
+
+// 6 Dec 2026: the SOC reader found no boxes in a chart picture and nothing told anyone, because nothing crashed.
+test('glitches (a step that silently produced nothing) reach Self-check as "needs a look"', () => {
+  const log = read('public/shared/errlog.js');
+  assert.match(log, /win\.opsGlitch = function \(what, details\) \{ report\("glitch", what, \{ stack: text\(details\) \}\); \};/);
+  const { priority } = require('../lib/admin');
+  assert.equal(priority({ kind: 'glitch', msg: 'SOC reader found no SOC in a chart picture' }), 'high');
+  const kul = read('public/kul/kul-board.js');
+  assert.match(kul, /opsGlitch\("SOC reader found no SOC in a chart picture"/);
+  assert.match(kul, /opsGlitch\("SOC reader could not read an aircraft name"/);
+  assert.match(kul, /opsGlitch\("SOC reader could not read a chart picture"/);
+  assert.match(kul, /opsGlitch\("A PDF could not be read"/);
+  assert.match(kul, /opsGlitch\("A PDF gave no text"/);
+  assert.match(kul, /opsGlitch\("Movement plan read but no flights found"/);
+  assert.match(kul, /async function extractPdfText\(file\) \{\s*let text;\s*try \{ text = await extractPdfTextRaw\(file\); \}/);
+  const roster = read('public/js/04-roster-parse.js');
+  assert.match(roster, /opsGlitch\('Roster read but no staff found'/);
+  assert.match(roster, /opsGlitch\('Roster has staff without a name'/);
+  // the message stays the same each time (no file names in it), so a repeat is counted instead of alerting again
+  for (const m of kul.matchAll(/opsGlitch\("([^"]+)"/g)) assert.doesNotMatch(m[1], /\$\{/);
+});
