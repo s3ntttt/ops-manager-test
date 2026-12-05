@@ -29,6 +29,13 @@
       <p id="scPushState" class="sc-muted">A notification when an error that needs a look comes in (the same message at most once an hour).</p>
     </div>
     <div class="sc-card">
+      <div class="sc-head"><h2>Logins <span id="scLoginCount" class="sc-muted"></span></h2>
+        <label class="sc-muted"><input type="checkbox" id="scLoginBad" /> wrong passcodes only</label>
+        <button id="scLoginRefresh" class="sc-btn" type="button">Refresh</button></div>
+      <p id="scLoginSource" class="sc-muted"></p>
+      <div id="scLogins" class="sc-logins"></div>
+    </div>
+    <div class="sc-card">
       <div class="sc-head"><h2>Errors <span id="scErrCount" class="sc-muted"></span></h2>
         <select id="scFilter" aria-label="Which errors"><option value="">All pages</option></select>
         <button id="scRefresh" class="sc-btn" type="button">Refresh</button>

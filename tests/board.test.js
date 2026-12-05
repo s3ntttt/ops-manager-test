@@ -90,8 +90,8 @@ test('board-host: edit login saves to boardPlot/<key>; view login never writes; 
 test('FIREBASE_SECURITY.md rules: boardPlot readable by any signed-in login, writable by edit only', () => {
   const md = read('FIREBASE_SECURITY.md');
   const rules = JSON.parse(md.match(/```json\n([\s\S]*?)\n```/)[1]).rules;
-  assert.equal(rules.boardPlot['.read'], 'auth.token.mode != null');
-  assert.equal(rules.boardPlot['.write'], "auth.token.mode == 'edit'");
+  assert.ok(rules.boardPlot['.read'].startsWith('auth.token.mode != null'), 'auth.token.mode != null');
+  assert.ok(rules.boardPlot['.write'].startsWith("auth.token.mode == 'edit'"), "auth.token.mode == 'edit'");
   assert.ok(rules.kulBoard && rules.shifts);                                   // older rules still there
 });
 

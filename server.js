@@ -14,6 +14,7 @@ const path       = require('path');
 const crypto     = require('crypto');
 const { createFirebaseToken } = require('./lib/firebase-token');
 const admin = require('./lib/admin');
+const security = require('./lib/security');
 
 const app  = express();
 const PORT = process.env.PORT || 3000;
@@ -26,7 +27,8 @@ const TOKEN_TTL = '12h'; // each renewal restarts this clock
 app.set('trust proxy', 1);
 
 // No CORS middleware needed: the frontend is served by this same server (same origin).
-app.use(express.json());
+app.use(security.headers());   // protective headers on every response (see lib/security.js)
+app.use(express.json({ type: ['application/json', 'application/csp-report', 'application/reports+json'] }));
 
 // Serve the frontend from the "public" subfolder (index.html lives there)
 app.use(express.static(path.join(__dirname, 'public')));
@@ -53,10 +55,14 @@ function requireAuth(req, res, next) {
   if (!token) return res.status(401).json({ error: 'Missing token' });
   try {
     req.user = jwt.verify(token, process.env.JWT_SECRET);
-    next();
   } catch {
-    res.status(401).json({ error: 'Invalid or expired token' });
+    return res.status(401).json({ error: 'Invalid or expired token' });
   }
+  // The passcode list is checked on every request: a removed person is out at once, a changed mode applies at once.
+  const cur = currentUser(req.user && req.user.name);
+  if (!cur) return res.status(401).json({ error: 'This login has been removed.' });
+  req.user = { ...req.user, mode: cur.mode, admin: admin.isAdmin(cur.name) || undefined };
+  next();
 }
 
 // ─── Users / passcodes ────────────────────────────────────────────────────────
@@ -81,6 +87,7 @@ function loadUsers() {
 }
 const USERS = loadUsers();
 const sha = s => crypto.createHash('sha256').update(String(s)).digest();
+const currentUser = name => USERS.find(u => u.name === String(name || '')) || null;
 function findUser(code) {
   const given = sha((code || '').trim().toUpperCase());
   let found = null;
@@ -90,7 +97,7 @@ function findUser(code) {
   return found;
 }
 // Firebase sign-in token carrying the person's mode, so the database rules can allow writes for "edit" logins only.
-const fbTokenFor = user => createFirebaseToken('u_' + user.name, { mode: user.mode, name: user.name, ...(admin.isAdmin(user.name) ? { admin: true } : {}) });   // admin: only the admin may write the Config list (database rules)
+const fbTokenFor = user => createFirebaseToken(security.fbUid(user.name), { mode: user.mode, name: user.name, ...(admin.isAdmin(user.name) ? { admin: true } : {}) });   // admin: only the admin may write the Config list (database rules)
 const signFor = user => jwt.sign({ role: 'ops', name: user.name, mode: user.mode, ...(admin.isAdmin(user.name) ? { admin: true } : {}) }, process.env.JWT_SECRET, { expiresIn: TOKEN_TTL });
 const publicUser = user => ({ name: user.name, mode: user.mode, ...(admin.isAdmin(user.name) ? { admin: true } : {}) });
 
@@ -116,7 +123,8 @@ app.post('/api/auth', authLimiter, (req, res) => {
   if (existingToken) {
     try {
       const old = jwt.verify(existingToken, process.env.JWT_SECRET);
-      const user = { name: old.name || 'TEAM', mode: old.mode === 'view' ? 'view' : 'edit' };
+      const user = currentUser(old.name || 'TEAM');       // still in USER_CODES? (removed: out; mode changed: the new mode)
+      if (!user) return res.status(401).json({ error: 'This login has been removed. Ask the admin for a passcode.' });
       return res.json({ token: signFor(user), firebaseConfig, firebaseToken: fbTokenFor(user), user: publicUser(user) });
     } catch {
       return res.status(401).json({ error: 'Session expired. Please log in again.' });
@@ -129,6 +137,7 @@ app.post('/api/auth', authLimiter, (req, res) => {
     return res.status(500).json({ error: 'Server misconfiguration: no passcodes set.' });
   }
   const user = findUser(code);
+  admin.noteLogin({ ok: !!user, name: user && user.name, mode: user && user.mode, ip: req.ip, ua: req.get('user-agent') });
   if (!user) return res.status(401).json({ error: 'Incorrect access code.' });
   console.log(`Login: ${user.name} (${user.mode})`);
 
@@ -179,6 +188,14 @@ app.get('/api/health', (req, res) => {
 // Self-check for the admin (ADMIN_USERS): error reports from every page + health checks. See lib/admin.js.
 admin.mount(app, { requireAuth, users: USERS, watcherStatus: () => require('./lib/watcher').getStatus() });
 
+// What the Content-Security-Policy (report-only for now) would have blocked: kept with the Self-check errors
+const cspLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, message: { error: 'Too many reports' } });
+app.post('/api/csp', cspLimiter, (req, res) => {
+  const c = security.cspLine(req.body);
+  admin.record({ kind: 'csp', msg: c.msg, page: c.page, ua: req.get('user-agent') }, { name: '(browser)', mode: '' }).catch(() => {});
+  res.status(204).end();
+});
+
 // Fallback, serve index.html for any unknown route (SPA behaviour)
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
@@ -213,5 +230,7 @@ app.listen(PORT, () => {
   console.log(`\n  OPS MANAGER server running`);
   console.log(`  → http://localhost:${PORT}`);
   require('./lib/watcher').start();
+  setTimeout(() => admin.syncAccess(security.accessMap(USERS, admin.isAdmin)), 3000);        // who may use the database (opsAccess)
+  setInterval(() => admin.syncAccess(security.accessMap(USERS, admin.isAdmin)), 30 * 60 * 1000);
   console.log('');
 });

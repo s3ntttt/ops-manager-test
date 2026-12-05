@@ -1,0 +1,13 @@
+# GitHub checks the app's packages every week and opens a pull request when one has an update, security fixes first.
+# The "check" workflow runs on each of those pull requests, so a broken update shows a red cross before anyone merges it.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

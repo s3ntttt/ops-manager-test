@@ -119,7 +119,35 @@
     if (!window.confirm("Clear all errors? They are deleted for good.")) return;
     api("DELETE", "/api/admin/errors").then(loadErrors).catch(function (e) { if (e && e.gate) gate(e.gate); });
   });
-  runChecks(); loadErrors();
+  /* ---------- logins: every passcode login, right or wrong ---------- */
+  var loginRows = [];
+  function showLogins() {
+    var box = $("scLogins"), bad = $("scLoginBad").checked; box.textContent = "";
+    var rows = loginRows.filter(function (l) { return !bad || !l.ok; }).slice(0, 100);
+    var wrong = loginRows.filter(function (l) { return !l.ok && l.at > Date.now() - 86400000; }).length;
+    $("scLoginCount").textContent = "(" + loginRows.length + (wrong ? ", " + wrong + " wrong in 24 h" : "") + ")";
+    if (!rows.length) { box.appendChild(el("p", "sc-muted", bad ? "No wrong passcodes." : "No logins yet.")); return; }
+    rows.forEach(function (l) {
+      var r = el("div", "sc-login" + (l.ok ? "" : " sc-bad"));
+      r.appendChild(el("span", null, when(l.at)));
+      r.appendChild(el("span", null, l.ok ? (l.name || "?") + (l.mode ? " (" + l.mode + ")" : "") : "✗ wrong passcode"));
+      r.appendChild(el("span", null, device(l.ua)));
+      r.appendChild(el("span", "sc-muted", l.ip || ""));
+      r.title = l.ua || "";
+      box.appendChild(r);
+    });
+  }
+  function loadLogins() {
+    return api("GET", "/api/admin/logins").then(function (d) {
+      loginRows = d.logins || [];
+      $("scLoginSource").textContent = d.source === "memory" ? "Kept since the server last started (publish the rules to keep them in the database)." : "";
+      showLogins();
+    }).catch(function (e) { if (e && e.gate) gate(e.gate); else $("scLoginSource").textContent = "Could not load the logins: " + (e.message || e); });
+  }
+  $("scLoginRefresh").addEventListener("click", loadLogins);
+  $("scLoginBad").addEventListener("change", showLogins);
+
+  runChecks(); loadErrors(); loadLogins();
   setInterval(loadErrors, 60000);
 
   /* ---------- phone notifications: this device subscribes to web push through the service worker ---------- */

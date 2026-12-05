@@ -107,6 +107,14 @@ seen one green run, otherwise a problem in the check itself would hold every dep
 
 When the Railway variable `FIREBASE_SERVICE_ACCOUNT` is set, `lib/firebase-token.js` signs a Firebase sign-in token for every login, with a `mode` claim of `edit` or `view`. With the rules in `FIREBASE_SECURITY.md`, only edit logins can write. Without the variable the app signs in anonymously, so you can set it up at your own pace.
 
+
+### Security upgrade (Dec 2026)
+
+- Every request checks the current `USER_CODES`: removing a passcode logs that person out everywhere at the next request, and changing edit/view applies straight away. The server also writes `opsAccess` (who may use the database) on every start, and the rules check it, so the database follows too.
+- Protective headers on every page (no framing by other sites, no file-type guessing, no address leaks, HTTPS forced). A Content-Security-Policy runs in report-only mode: what it would block shows in Self-check as "csp" errors, nothing is blocked yet.
+- Self-check lists every login, right or wrong (IP shortened, passcodes never logged), and sends a phone alert when there are 8 or more wrong passcodes in 10 minutes.
+- GitHub Dependabot (`.github/dependabot.yml`) opens a pull request when a package has an update or a security fix.
+
 ## Phone, tablet and installable app
 
 - `public/js/00-device.js` sets `<html class="mode-phone|mode-tablet|mode-desktop">`: phone up to 640px wide, tablet for touch screens up to 1100px, desktop otherwise. The DESKTOP VIEW / PHONE VIEW button in the header forces the desktop layout on a phone, and the choice is remembered per device.

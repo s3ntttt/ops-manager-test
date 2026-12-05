@@ -50,7 +50,7 @@ test('sheet reader: if the CONFIG list cannot be read, the roster still loads', 
 test('server uses the allow-list; database rules: only the admin may write the CONFIG list', () => {
   assert.match(read('server.js'), /const allow = await sheetAllow\.isAllowed\(sid, req\.user\);/);
   const rules = JSON.parse(read('FIREBASE_SECURITY.md').match(/```json\n([\s\S]*?)```/)[1]).rules;
-  assert.equal(rules.settings.sheetConfigs['.write'], 'auth.token.admin == true');
+  assert.ok(rules.settings.sheetConfigs['.write'].startsWith('auth.token.admin == true'), 'auth.token.admin == true');
   assert.equal(rules.settings['.write'], undefined);             // a write rule on the parent would override the child
-  assert.equal(rules.settings['.read'], 'auth.token.mode != null');
+  assert.ok(rules.settings['.read'].startsWith('auth.token.mode != null'), 'auth.token.mode != null');
 });

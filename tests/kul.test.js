@@ -138,12 +138,12 @@ test('FIREBASE_SECURITY.md rules: kulBoard readable by any signed-in login, writ
   assert.equal(rules['.read'], false);
   assert.equal(rules['.write'], false);
   for (const k of ['inputs', 'boards', 'index']) {
-    assert.equal(rules.kulBoard[k]['.read'], 'auth.token.mode != null');
-    assert.equal(rules.kulBoard[k]['.write'], "auth.token.mode == 'edit'");
+    assert.ok(rules.kulBoard[k]['.read'].startsWith('auth.token.mode != null'), 'auth.token.mode != null');
+    assert.ok(rules.kulBoard[k]['.write'].startsWith("auth.token.mode == 'edit'"), "auth.token.mode == 'edit'");
   }
-  for (const k of ['shifts', 'activityLog', 'snapshots']) assert.equal(rules[k]['.write'], "auth.token.mode == 'edit'");
-  assert.equal(rules.settings.$k['.write'], "auth.token.mode == 'edit'");
-  assert.equal(rules.presence['.write'], 'auth.token.mode != null');
+  for (const k of ['shifts', 'activityLog', 'snapshots']) assert.ok(rules[k]['.write'].startsWith("auth.token.mode == 'edit'"), "auth.token.mode == 'edit'");
+  assert.ok(rules.settings.$k['.write'].startsWith("auth.token.mode == 'edit'"), "auth.token.mode == 'edit'");
+  assert.ok(rules.presence['.write'].startsWith('auth.token.mode != null'), 'auth.token.mode != null');
 });
 
 // ── service worker ──

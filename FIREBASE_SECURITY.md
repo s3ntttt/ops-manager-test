@@ -29,22 +29,57 @@ In the Firebase Console, open Realtime Database, then Rules. Replace everything 
   "rules": {
     ".read": false,
     ".write": false,
-    "shifts":      { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
+    "shifts": {
+      ".read": "auth.token.mode != null && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).exists())",
+      ".write": "auth.token.mode == 'edit' && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).val() == 'edit' || root.child('opsAccess').child(auth.uid).val() == 'admin')"
+    },
     "settings": {
-      ".read": "auth.token.mode != null",
-      "$k":           { ".write": "auth.token.mode == 'edit'" },
-      "sheetConfigs": { ".write": "auth.token.admin == true" }
+      ".read": "auth.token.mode != null && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).exists())",
+      "$k": {
+        ".write": "auth.token.mode == 'edit' && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).val() == 'edit' || root.child('opsAccess').child(auth.uid).val() == 'admin')"
+      },
+      "sheetConfigs": {
+        ".write": "auth.token.admin == true && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).val() == 'admin')"
+      }
     },
-    "activityLog": { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
-    "snapshots":   { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
-    "presence":    { ".read": "auth.token.mode != null", ".write": "auth.token.mode != null" },
+    "activityLog": {
+      ".read": "auth.token.mode != null && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).exists())",
+      ".write": "auth.token.mode == 'edit' && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).val() == 'edit' || root.child('opsAccess').child(auth.uid).val() == 'admin')"
+    },
+    "snapshots": {
+      ".read": "auth.token.mode != null && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).exists())",
+      ".write": "auth.token.mode == 'edit' && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).val() == 'edit' || root.child('opsAccess').child(auth.uid).val() == 'admin')"
+    },
+    "presence": {
+      ".read": "auth.token.mode != null && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).exists())",
+      ".write": "auth.token.mode != null && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).exists())"
+    },
     "kulBoard": {
-      "inputs": { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
-      "boards": { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
-      "index":  { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" }
+      "inputs": {
+        ".read": "auth.token.mode != null && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).exists())",
+        ".write": "auth.token.mode == 'edit' && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).val() == 'edit' || root.child('opsAccess').child(auth.uid).val() == 'admin')"
+      },
+      "boards": {
+        ".read": "auth.token.mode != null && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).exists())",
+        ".write": "auth.token.mode == 'edit' && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).val() == 'edit' || root.child('opsAccess').child(auth.uid).val() == 'admin')"
+      },
+      "index": {
+        ".read": "auth.token.mode != null && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).exists())",
+        ".write": "auth.token.mode == 'edit' && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).val() == 'edit' || root.child('opsAccess').child(auth.uid).val() == 'admin')"
+      }
     },
-    "boardPlot":   { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
-    "opsAdmin":    { ".read": "auth.token.server == true", ".write": "auth.token.server == true" }
+    "boardPlot": {
+      ".read": "auth.token.mode != null && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).exists())",
+      ".write": "auth.token.mode == 'edit' && (!root.child('opsAccess').exists() || root.child('opsAccess').child(auth.uid).val() == 'edit' || root.child('opsAccess').child(auth.uid).val() == 'admin')"
+    },
+    "opsAdmin": {
+      ".read": "auth.token.server == true",
+      ".write": "auth.token.server == true"
+    },
+    "opsAccess": {
+      ".read": "auth.token.server == true",
+      ".write": "auth.token.server == true"
+    }
   }
 }
 ```
@@ -71,6 +106,16 @@ for the names in `ADMIN_USERS` (default WILSENT). Order matters: deploy the code
 Test after publishing: log in with a non-admin edit passcode, open the browser console and run
 `firebase.database().ref('settings/sheetConfigs/9999').set({sid:'x',tab:'x'})`. It must fail with `PERMISSION_DENIED`.
 The same login must still save other things (a SOC row, a nickname).
+
+### Added 5 Dec 2026: removed passcodes lose database access (opsAccess)
+The server writes `opsAccess` (who may use the database: view, edit or admin) every time it starts. Railway restarts it
+whenever you change `USER_CODES`, so removing someone's passcode, or changing them from edit to view, now also applies in the
+database, not only in the app. Every rule above checks that list; until the server has written it the rules work as before
+(the `!root.child('opsAccess').exists()` part), so publishing them can never lock anyone out. Self-check shows
+"Database access list" once it is written.
+Test after publishing: Self-check shows "Database access list: N sign-in(s) allowed". Remove a test passcode from USER_CODES
+in Railway; after the restart that login is logged out and, in the browser console,
+`firebase.database().ref('shifts/2000-01-01_C_DAY').set({x:1})` gives `PERMISSION_DENIED`.
 
 ## 4. Check it worked
 - Log in with an edit passcode, change something and refresh. The change should still be there.
