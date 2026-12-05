@@ -69,7 +69,9 @@ function switchTab(t){
 // ═══════════════════════════════════
 function setSt(m){ document.getElementById('fetch-st').textContent=m; }
 function showLoading(){
-  document.getElementById('content').innerHTML=`<div class="loading-wrap"><div class="spinner"></div>Fetching from Google Sheets...</div>`;
+  // grey card shapes while the roster loads (the real cards then fade in one by one, see staggerCards)
+  const skel='<div class="skel-grid">'+Array.from({length:12},()=>'<div class="skel-card"><span></span><span></span><span></span></div>').join('')+'</div>';
+  document.getElementById('content').innerHTML=`<div class="loading-wrap"><div class="spinner"></div>Fetching from Google Sheets...</div>`+skel;
 }
 function hideLoading(){
   document.getElementById('content').innerHTML=`

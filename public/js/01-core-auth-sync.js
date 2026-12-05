@@ -313,8 +313,9 @@ function fbSave(){
   const who=(_user&&_user.name)||'?', now=Date.now(), upd={_savedAt:now,_key:key,_clientId:_myClientId}, prev={};
   fields.forEach(f=>{ upd[f]=payload[f]; upd['_by/'+f]={n:who,c:_myClientId,at:now}; prev[f]=_syncBase[f]; _syncBase[f]=loc[f]; });
   const el=document.getElementById('save-ts');
+  if(el) el.innerHTML='<span class="sv-spin"></span>Saving…';      // spinner while it goes, then a tick
   fbDb.ref(key).update(upd)
-    .then(()=>{ if(el) el.textContent='☁ Saved '+new Date().toLocaleTimeString(); saveLastDate(); showToast('Saved','ok',1500); presenceEditing(fields); })
+    .then(()=>{ if(el) el.innerHTML='<span class="sv-tick">✓</span>Saved '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}); saveLastDate(); showToast('Saved','ok',1500); presenceEditing(fields); })
     .catch(e=>{ fields.forEach(f=>{ if(prev[f]===undefined) delete _syncBase[f]; else _syncBase[f]=prev[f]; }); pendingSave=true; if(el) el.textContent='⚠ Save failed: '+e.code; console.error('fbSave:',e); showToast('Save failed: '+e.code,'err'); });
 }
 

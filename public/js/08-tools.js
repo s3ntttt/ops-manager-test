@@ -413,7 +413,8 @@ function renderPresence(){
   if(chip){
     chip.style.display='inline-block';
     const shown=uniq.slice(0,3).join(', ')+(uniq.length>3?` +${uniq.length-3}`:'');
-    chip.textContent=count===1?'👁 Only you':`👁 ${shown}`;
+    chip.textContent=count===1?'👁 Only you':shown;
+    if(count>1 && typeof document.createElement==='function'){ const d=document.createElement('span'); d.className='pres-dot'; chip.insertBefore(d,chip.firstChild); }   // a soft pulsing dot: others are here
     chip.classList.toggle('multi',count>1);
     chip.title=count===1?'Only you are viewing':`Online now (${count}): ${uniq.join(', ')}`;
   }

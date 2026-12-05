@@ -421,3 +421,34 @@ html.mode-phone #cs > div:first-child{gap:6px}
 /* live merge: the Summary glows for a moment when another person's change has just been applied */
 @keyframes liveFlash{ 0%{box-shadow:inset 0 0 0 3px var(--amber,#D97706)} 100%{box-shadow:inset 0 0 0 3px transparent} }
 #cs.live-flash{ animation:liveFlash 1.5s ease-out }
+
+/* ── motion (Dec 2026, picked from the demo): see js/08c-motion.js ── */
+.card.card-changed{animation:cardChanged 1.4s ease}
+@keyframes cardChanged{0%{box-shadow:0 0 0 3px var(--amber)}100%{box-shadow:0 1px 3px rgba(0,0,0,.04)}}
+.rip-wrap{position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none}
+.rip{position:absolute;border-radius:50%;background:currentColor;opacity:.22;transform:scale(0);animation:ripple .5s ease-out forwards}
+@keyframes ripple{to{transform:scale(2.6);opacity:0}}
+@media (hover:none){ .card:active{transform:scale(.97)} .btn:active{transform:scale(.94)} .tab:active{transform:scale(.97)} }
+#tabs{position:relative}
+#tabs.glide .tab.active{border-bottom-color:transparent}
+#tab-bar{position:absolute;bottom:-2px;height:3px;background:var(--amber);border-radius:2px;transition:left .28s cubic-bezier(.3,.8,.3,1),width .28s cubic-bezier(.3,.8,.3,1);pointer-events:none}
+.panel.active.from-r{animation:panelInR .25s ease forwards}
+.panel.active.from-l{animation:panelInL .25s ease forwards}
+@keyframes panelInR{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+@keyframes panelInL{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+#save-ts{display:inline-flex;align-items:center;gap:5px}
+.sv-spin{width:11px;height:11px;border:2px solid var(--b2);border-top-color:var(--amber);border-radius:50%;animation:spin .7s linear infinite;display:inline-block}
+.sv-tick{width:15px;height:15px;border-radius:50%;background:var(--green);color:#fff;font-size:9px;display:inline-flex;align-items:center;justify-content:center;animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(0)}100%{transform:scale(1)}}
+.pres-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);position:relative;margin-right:6px;vertical-align:middle}
+.pres-dot::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--green);animation:presPulse 1.8s ease-out infinite}
+@keyframes presPulse{0%{transform:scale(1);opacity:.7}100%{transform:scale(2.8);opacity:0}}
+.skel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:8px;margin-top:6px}
+.skel-card{height:84px;border-radius:8px;border:1px solid var(--b);padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--surf)}
+.skel-card span{display:block;height:10px;border-radius:5px;background:linear-gradient(90deg,var(--surf3) 0%,var(--surf2) 40%,var(--surf3) 80%);background-size:300% 100%;animation:shimmer 1.2s linear infinite}
+.skel-card span:nth-child(1){width:70%;height:14px}.skel-card span:nth-child(2){width:50%}.skel-card span:nth-child(3){width:35%}
+@keyframes shimmer{from{background-position:100% 0}to{background-position:-100% 0}}
+@media (prefers-reduced-motion: reduce){
+  .card-changed,.rip,.sv-spin,.sv-tick,.pres-dot::after,.skel-card span,.panel.active.from-r,.panel.active.from-l{animation:none!important}
+  #tab-bar{transition:none!important}
+}
