@@ -240,3 +240,12 @@ test('board.js: one name can be made bigger or smaller (A- / A+ on the selected 
   assert.match(js, /Math\.min\(2\.5, Math\.max\(0\.5,/);
   assert.match(css, /\.bd-btn\[hidden\], \.bd-sec\[hidden\], \.bd-tools \[hidden\] \{ display:none !important; \}/);
 });
+
+test('board.js: with a name selected, two fingers resize that name (not the photo); A- / A+ sit next to Undo in the names panel', () => {
+  const js = read('public/board/board.js'), html = read('public/board/index.html');
+  assert.match(js, /if \(pl\) pin0\.label = \{ l: pl, s0: pl\.s \|\| 1,/);
+  assert.match(js, /pl2\.s = Math\.round\(Math\.min\(2\.5, Math\.max\(0\.5, pin0\.label\.s0 \* dd \/ pin0\.d\)\) \* 100\) \/ 100/);
+  assert.match(js, /pin0\.label && pin0\.label\.changed\) \{ var hh = st\.hist\[st\.cur\]; hh\.push\(pin0\.label\.before\)/);   // undo-able, saved
+  const top = html.slice(html.indexOf('class="bd-toprow"'), html.indexOf('class="bd-h"'));
+  assert.match(top, /id="undoBtn"[\s\S]*id="smallBtn"[\s\S]*id="bigBtn"/);
+});

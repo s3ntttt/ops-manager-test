@@ -91,7 +91,7 @@
         { sel: "#chips", title: "Names", text: "PC: drag a name onto the aircraft row. Phone: tap a name, then tap the photo where it goes, or drag it down onto the photo. Technicians white, certifiers green.", edit: true },
         { sel: "#arrChk", box: "label", title: "ARRIVAL (blue)", text: "Tick before placing a name to mark it as an arrival (blue).", edit: true },
         { sel: "#undoBtn", title: "Undo", text: "Takes back the last change.", edit: true },
-        { sel: "#delBtn", box: ".bd-tools", title: "Change placed names", text: "Select a placed name, then: Delete selected, or Arrival / normal to switch its colour. Drag it to move it, or onto the 🗑 bin to remove it. Clear all names empties this board. A− / A+ make only the selected name smaller or bigger; Size of all names changes every name on the board.", edit: true },
+        { sel: "#delBtn", box: ".bd-tools", title: "Change placed names", text: "Select a placed name, then: Delete selected, or Arrival / normal to switch its colour. Drag it to move it, or onto the 🗑 bin to remove it. Clear all names empties this board. Pinch (or A− / A+ next to Undo) makes only the selected name smaller or bigger; Size of all names changes every name on the board.", edit: true },
         { sel: "#handoverBtn", title: "Handover", text: "Sends in the right order: 1 · the briefing text, then 2 · every board picture." },
         { sel: "#dlBtn", title: "Download / Share", text: "Download or Share this board. Download all and Share all do every board that has a photo." },
         { sel: ".bd-zoombar", title: "Zoom", text: "+ and − zoom, Fit shows the whole photo. On a phone, use two fingers to zoom and move the photo." },

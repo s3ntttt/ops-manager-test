@@ -92,7 +92,7 @@
   function moveHint() {
     var a = $("armedNote"); if (st.armed) return;
     var l = isEdit() && st.sel ? byId(st.sel) : null;
-    a.hidden = !l; if (l) a.textContent = l.n + " selected: drag anywhere on the photo to move it. Tap an empty spot when done.";
+    a.hidden = !l; if (l) a.textContent = l.n + " selected: drag anywhere on the photo to move it, pinch with two fingers to make it bigger or smaller (or A\u2212 / A+). Tap an empty spot when done.";
   }
   function stageW() { return $("stage").clientWidth || 1; }
   function paintLabel(l, el) {
@@ -336,7 +336,11 @@
     var two = twoPtrs();
     if (two) {
       var r0 = $("view").getBoundingClientRect(), cx0 = (two[0].x + two[1].x) / 2 - r0.left, cy0 = (two[0].y + two[1].y) / 2 - r0.top;
-      pin0 = { d: Math.hypot(two[0].x - two[1].x, two[0].y - two[1].y) || 1, s: z.s, u: (cx0 - z.x) / z.s, w: (cy0 - z.y) / z.s }; pan0 = null;
+      pin0 = { d: Math.hypot(two[0].x - two[1].x, two[0].y - two[1].y) || 1, s: z.s, u: (cx0 - z.x) / z.s, w: (cy0 - z.y) / z.s };
+      // a name is selected: two fingers resize that name instead of zooming the photo (Wilsent, 5 Dec 2026)
+      var pl = isEdit() && st.sel ? byId(st.sel) : null;
+      if (pl) pin0.label = { l: pl, s0: pl.s || 1, before: pan0 && pan0.drag ? pan0.drag.before : JSON.stringify(B().labels) };
+      pan0 = null;
     }
     else {
       pan0 = { x: e.clientX, y: e.clientY, zx: z.x, zy: z.y, moved: false }; panned = false;
@@ -348,7 +352,11 @@
     if (!ptrs[e.pointerId]) return;
     ptrs[e.pointerId] = { x: e.clientX, y: e.clientY };
     var two = twoPtrs(), r = $("view").getBoundingClientRect();
-    if (pin0 && two) {
+    if (pin0 && two && pin0.label) {
+      var dd = Math.hypot(two[0].x - two[1].x, two[0].y - two[1].y), pl2 = pin0.label.l;
+      pl2.s = Math.round(Math.min(2.5, Math.max(0.5, pin0.label.s0 * dd / pin0.d)) * 100) / 100; pin0.label.changed = true; panned = true;
+      var pe = $("labels").querySelector('[data-id="' + pl2.id + '"]'); if (pe) paintLabel(pl2, pe);
+    } else if (pin0 && two) {
       var d = Math.hypot(two[0].x - two[1].x, two[0].y - two[1].y);
       var ns = Math.max(1, Math.min(5, pin0.s * d / pin0.d));      // two fingers: zoom, and the photo follows the fingers' centre
       z.s = ns; z.x = (two[0].x + two[1].x) / 2 - r.left - pin0.u * ns; z.y = (two[0].y + two[1].y) / 2 - r.top - pin0.w * ns; clampZoom(); applyZoom(); panned = true;
@@ -384,7 +392,9 @@
       if (binned) { dg.l.x = dg.lx; dg.l.y = dg.ly; delLabel(dg.l.id); pan0.drag = null; }
       else if (e.type === "pointerup") { var h = st.hist[st.cur]; h.push(dg.before); if (h.length > 40) h.shift(); $("undoBtn").disabled = false; changed(); }
     }
-    delete ptrs[e.pointerId]; var n = Object.keys(ptrs).length; if (n < 2) pin0 = null; if (!n) pan0 = null;
+    delete ptrs[e.pointerId]; var n = Object.keys(ptrs).length;
+    if (n < 2 && pin0 && pin0.label && pin0.label.changed) { var hh = st.hist[st.cur]; hh.push(pin0.label.before); if (hh.length > 40) hh.shift(); $("undoBtn").disabled = false; changed(); }
+    if (n < 2) pin0 = null; if (!n) pan0 = null;
   }
   document.addEventListener("pointerup", endPtr); document.addEventListener("pointercancel", endPtr);
   $("view").addEventListener("wheel", function (e) { if (!e.ctrlKey) return; e.preventDefault(); var r = $("view").getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, z.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2)); }, { passive: false });
