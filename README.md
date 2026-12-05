@@ -89,6 +89,16 @@ npm test
 
 The tests cover roster parsing, headcount maths, login, the KUL page, the side menu, the How to page and the guided tours. They need Node 18 or newer. When a roster quirk causes a bug, add a test for it so it stays fixed. The DEBUG panel is hidden by default; open the site with `?debug=1` to show it.
 
+### Automatic check on every push
+
+`.github/workflows/check.yml` runs on every push to `main`: first `npm test`, then `e2e/smoke.mjs`, which opens every page
+(roster, KUL board, Plot Board, How to, Self-check) in a real Chromium at desktop and phone size and fails on a script error,
+a missing file, or a page that did not finish setting up. The result shows as a green tick or red cross next to the commit on GitHub.
+
+To stop a failing commit from going live, turn on Railway's "Wait for CI": Railway, your service, Settings, the GitHub source
+section, switch on "Wait for CI". Railway then deploys a commit only after the check has passed. Turn it on only after you have
+seen one green run, otherwise a problem in the check itself would hold every deploy.
+
 ## Sheet watcher
 
 `lib/watcher.js` runs inside the server every `WATCH_INTERVAL_MIN` minutes (5 by default). It re-reads the roster sheet for yesterday, today and tomorrow (day and night) and compares it with the last copy it stored in Firebase (`settings/rosterSnap/...`). Changes to who is on duty go into the activity log as `[ROSTER]` lines, so they appear even when nobody has the app open.

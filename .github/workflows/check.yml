@@ -1,0 +1,27 @@
+# Runs on every push to main (and on pull requests): the unit tests, then a quick check in a real browser that every page
+# loads without a script error and every file it asks for exists. With Railway's "Wait for CI" switched on, Railway only
+# deploys a commit after this passes, so a broken push never goes live.
+name: check
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Unit tests
+        run: npm test
+      - name: Install a browser (for this check only, not part of the app)
+        run: |
+          npm i --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Browser smoke test
+        run: node e2e/smoke.mjs
