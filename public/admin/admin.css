@@ -17,7 +17,7 @@ main { padding-bottom:40px; }
 .sc-head { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; }
 .sc-head h2 { margin:0; font-size:15px; flex:1 1 auto; }
 .sc-btn { padding:7px 12px; border-radius:8px; border:1px solid var(--sc-b); background:var(--sc-surf); color:var(--sc-txt); font:600 12px inherit; cursor:pointer; }
-.sc-primary { background:var(--sc-amber); border-color:var(--sc-amber); color:#fff; }
+.sc-primary { background:var(--sc-amber); border-color:var(--sc-amber); color:#000; }
 .sc-danger { color:var(--sc-red); border-color:var(--sc-red); }
 select { padding:6px 8px; border-radius:8px; border:1px solid var(--sc-b); background:var(--sc-surf); color:var(--sc-txt); }
 .sc-check { display:grid; grid-template-columns:22px minmax(150px, 240px) 1fr; gap:8px; padding:7px 4px; border-top:1px solid var(--sc-b); align-items:start; }

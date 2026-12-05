@@ -135,3 +135,20 @@ test('KUL: a validation line finds its flight or registration, and ordinary word
   assert.match(js2, /l\.classList\.toggle\("report-link", on\)/);
   assert.match(js2, /linkReport\(\);\s*foldInputs\(true\);/);
 });
+
+test('readable in daylight: amber buttons carry black text and status green is dark enough (both pass 4.5:1)', () => {
+  const lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  const L = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b); };
+  const ratio = (a, b) => (Math.max(L(a), L(b)) + 0.05) / (Math.min(L(a), L(b)) + 0.05);
+  const base = read('public/shared/base.css');
+  const green = base.match(/:root \{[\s\S]*?--green:(#[0-9A-Fa-f]{6})/)[1];
+  const amber = base.match(/:root \{[\s\S]*?--amber:(#[0-9A-Fa-f]{6})/)[1];
+  assert.ok(ratio(green, '#FFFFFF') >= 4.5, 'green text on white: ' + ratio(green, '#FFFFFF').toFixed(2));
+  assert.ok(ratio('#000000', amber) >= 4.5);
+  for (const [f, sel] of [['public/board/board.css', '.bd-primary'], ['public/board/board.css', '.bd-tab.on'], ['public/board/board.css', '.bd-chip.armed'],
+                          ['public/admin/admin.css', '.sc-primary'], ['public/help/help.css', '.hp-tour, .hp-show'], ['public/kul/kul.css', '.btn-primary']]) {
+    const css = read(f), i = css.indexOf(sel + ' {'), rule = css.slice(i, css.indexOf('}', i));
+    assert.ok(i >= 0, f + ' ' + sel);
+    assert.match(rule, /color: ?#000/, f + ' ' + sel + ' should use black text on amber');
+  }
+});

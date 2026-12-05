@@ -24,8 +24,9 @@
   /* the app's accent: amber, on every page */
   --amber:#D97706; --amber2:#F59E0B;
 
-  /* status, the same meaning on every page */
-  --green:#059669; --gbg:#ECFDF5;
+  /* status, the same meaning on every page. Green is a shade darker than before (5 Dec 2026): #059669 was 3.8:1
+     on white, too faint to read as text in daylight; #047857 is 5.5:1. Amber buttons use black text for the same reason. */
+  --green:#047857; --gbg:#ECFDF5;
   --blue:#2563EB;  --bbg:#EFF6FF;
   --orange:#EA580C;--obg:#FFF7ED;
   --red:#DC2626;   --rbg:#FEF2F2;
@@ -66,7 +67,7 @@ html[data-dark-mode="invert"] body.dark {
   --b:#D1DCE8; --b2:#B8C8D8;
   --amber:#D97706; --amber2:#F59E0B;
   --txt:#0D1B2A; --txt2:#2D4A6B; --txt3:#4A6E8A;
-  --green:#059669; --gbg:#ECFDF5;
+  --green:#047857; --gbg:#ECFDF5;
   --blue:#2563EB;  --bbg:#EFF6FF;
   --orange:#EA580C;--obg:#FFF7ED;
   --red:#DC2626;   --rbg:#FEF2F2;
