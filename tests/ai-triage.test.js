@@ -63,7 +63,7 @@ test('admin: Claude explains an alert in Discord only when it was really sent an
   assert.equal(posts.length, 0);
   assert.equal(await explainInDiscord(ERR, { sent: 0, devices: 0, discord: 'sent' }, { aiMod, dc }), 'Likely cause: y');
   assert.equal(posts[0][0], 'Claude: about this error');
-  assert.match(read('lib/admin.js'), /push\.notifyError\(entry\)\.then\(r => explainInDiscord\(entry, r\)\)/);
+  assert.match(read('lib/admin.js'), /push\.notifyError\(shown\)\.then\(r => explainInDiscord\(shown, r\)\)/);
   assert.match(read('lib/admin.js'), /add\('Claude explanations'/);
 });
 

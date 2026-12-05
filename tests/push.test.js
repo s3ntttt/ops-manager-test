@@ -44,9 +44,9 @@ test('an error that needs a look notifies; the same message at most once an hour
   assert.deepEqual(await p.notifyError({ kind: 'error', msg: 'one too many' }), { skipped: 'hourly limit' });
 });
 
-test('wiring: only new "needs a look" errors notify; admin-only routes; the service worker shows it and opens Self-check', () => {
+test('wiring: only new "needs a look" errors (and quiet ones that lose data or repeat) notify; admin-only routes; the service worker shows it and opens Self-check', () => {
   const admin = fs.readFileSync(path.join(__dirname, '..', 'lib', 'admin.js'), 'utf8');
-  assert.match(admin, /if \(entry && entry\.count === 1 && priority\(entry\) === 'high'\) push\.notifyError\(entry\)/);
+  assert.match(admin, /const why = shouldAlert\(entry\);\s*if \(why\) \{[\s\S]*?push\.notifyError\(shown\)/);
   for (const r of ["get\\('/api/admin/push'", "post\\('/api/admin/push/subscribe'", "post\\('/api/admin/push/unsubscribe'", "post\\('/api/admin/push/test'"])
     assert.match(admin, new RegExp('app\\.' + r + ', requireAuth, requireAdmin,'));
   const sw = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');

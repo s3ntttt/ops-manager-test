@@ -69,3 +69,20 @@ test('server: a failed alert is kept as a quiet error (so a broken alert path ca
   assert.match(a, /record\(\{ kind: 'quiet', msg,/);
   assert.equal((a.match(/\.catch\(alertFailed\)/g) || []).length, 3, 'wrong-passcode alert, health alert, error alert');
 });
+
+test('Silent errors reach the phone/Discord: data lost at once, others when they keep coming back', () => {
+  const { shouldAlert } = require('../lib/admin');
+  const t = 1e12;
+  assert.equal(shouldAlert({ kind: 'error', msg: 'boom', count: 1 }, t), 'new');
+  assert.equal(shouldAlert({ kind: 'error', msg: 'boom', count: 2 }, t), null);
+  assert.equal(shouldAlert({ kind: 'quiet', msg: 'A roster change was not written to the activity log', count: 1 }, t), 'data lost');
+  const q = { kind: 'quiet', msg: 'Nicknames could not be read for the EOB names', count: 1 };
+  assert.equal(shouldAlert(q, t), null, 'one weak-signal failure: Self-check only');
+  assert.equal(shouldAlert(q, t + 1000), null);
+  assert.equal(shouldAlert(q, t + 2000), 'repeating', 'third within the hour: ping');
+  assert.equal(shouldAlert(q, t + 3000), null, 'pinged once, not every time after');
+  const old = { kind: 'quiet', msg: 'Saved board dates could not be listed', count: 1 };
+  shouldAlert(old, t); shouldAlert(old, t + 1000);
+  assert.equal(shouldAlert(old, t + 2 * 3600000), null, 'spread over hours: not a repeating bug');
+  assert.equal(shouldAlert({ kind: 'quiet', msg: 'Your last page was not saved to the cloud', count: 1 }, t), null, 'late, not lost');
+});
