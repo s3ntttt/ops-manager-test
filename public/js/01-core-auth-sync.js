@@ -169,7 +169,12 @@ document.addEventListener('visibilitychange', ()=>{
 function fbSignIn(customToken){
   const el=document.getElementById('save-ts');
   if(el) el.textContent='☁ Connecting…';
-  (customToken
+  // Every page load signs in again with a fresh token from the server, so the sign-in is kept in memory only (NONE).
+  // The default keeps it in IndexedDB, and iPhone Safari breaks that connection when the app sleeps:
+  // "Attempt to get records from database without an in-progress transaction" (Self-check, 5 Dec 2026).
+  const keepInMemory=(fbAuth.setPersistence && firebase.auth.Auth && firebase.auth.Auth.Persistence)
+    ? fbAuth.setPersistence(firebase.auth.Auth.Persistence.NONE).catch(()=>{}) : Promise.resolve();
+  keepInMemory.then(()=>customToken
       ? fbAuth.signInWithCustomToken(customToken).catch(e=>{ console.warn('Custom sign-in failed, using anonymous:',e.code||e); return fbAuth.signInAnonymously(); })
       : fbAuth.signInAnonymously())
     .then(()=>{

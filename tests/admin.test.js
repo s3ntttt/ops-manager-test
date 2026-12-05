@@ -205,3 +205,19 @@ test('no page uses class or id names that ad blockers hide (ad-..., adXyz): the 
   walk(path.join(__dirname, '..', 'public'));
   assert.deepEqual(bad, []);
 });
+
+test('Self-check: iPhone Safari dropping its database connection while asleep is low priority, not "needs a look"', () => {
+  const { priority } = require('../lib/admin');
+  assert.equal(priority({ kind: 'promise', msg: 'Attempt to get records from database without an in-progress transaction' }), 'low');
+  assert.equal(priority({ kind: 'error', msg: 'Connection to Indexed Database server lost. Refresh the page to try again' }), 'low');
+  assert.equal(priority({ kind: 'promise', msg: 'Something else broke' }), 'high');
+});
+
+test('every page keeps the Firebase sign-in in memory (NONE): no IndexedDB for iPhone Safari to break', () => {
+  assert.match(read('public/js/01-core-auth-sync.js'), /fbAuth\.setPersistence\(firebase\.auth\.Auth\.Persistence\.NONE\)/);
+  for (const f of ['public/kul/kul-host.js', 'public/board/board-host.js']) {
+    const s = read(f);
+    assert.match(s, /a\.setPersistence\(P\.NONE\)/, f);
+    assert.ok(s.indexOf('setPersistence') < s.indexOf('signInWithCustomToken(d.firebaseToken)'), f + ': before signing in');
+  }
+});
