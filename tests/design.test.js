@@ -173,3 +173,8 @@ test('glitches (a step that silently produced nothing) reach Self-check as "need
   // the message stays the same each time (no file names in it), so a repeat is counted instead of alerting again
   for (const m of kul.matchAll(/opsGlitch\("([^"]+)"/g)) assert.doesNotMatch(m[1], /\$\{/);
 });
+
+test('design: hidden buttons stay hidden (the tap-size rule must not override the hidden attribute)', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '../public/shared/base.css'), 'utf8');
+  assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
+});

@@ -188,3 +188,19 @@ test('manpower: only the red "below 11" post @-pings, each shift its own role', 
   const st = mp.status(env);
   assert.match(st.pingC, /pings role:1/); assert.match(mp.status({ DISCORD_MANPOWER_D_PING: 'bob' }).pingD, /not understood/);
 });
+
+test('manpower: Self-check test posts a red sample to each channel with its role ping, outside the daily limit', async () => {
+  const env = { DISCORD_MANPOWER_C_WEBHOOK_URL: 'https://discord.com/api/webhooks/1/c', DISCORD_MANPOWER_C_PING: 'role:111111111111111111' };
+  const sent = [], fetchFn = async (u, o) => { sent.push([u, JSON.parse(o.body)]); return { ok: true, status: 204 }; };
+  const r = await mp.sendTest({ env, fetchFn });
+  assert.equal(r.C, 'sent'); assert.equal(r.Cping, 'with the role ping');
+  assert.equal(r.D, 'sent', 'D shares the C channel'); assert.equal(r.Dping, 'no ping role set');
+  assert.equal(sent[0][1].content, '<@&111111111111111111>');
+  assert.match(sent[0][1].embeds[0].title, /Shift C: TEST/);
+  assert.match(sent[1][1].embeds[0].description, /posts here/);
+  assert.equal((await mp.sendTest({ env: {}, fetchFn })).C, 'off (no webhook set)');
+  const fail = await mp.sendTest({ env, fetchFn: async () => ({ ok: false, status: 404 }) });
+  assert.match(fail.C, /failed: HTTP 404 \(the webhook was deleted/);
+  assert.match(require('fs').readFileSync(require('path').join(__dirname, '../public/admin/index.html'), 'utf8'), /id="scMpTest"/);
+  assert.match(require('fs').readFileSync(require('path').join(__dirname, '../lib/admin.js'), 'utf8'), /\/api\/admin\/manpower\/test', aiLimiter, requireAuth, requireAdmin/);
+});

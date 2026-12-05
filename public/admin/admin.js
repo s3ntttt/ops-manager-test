@@ -200,6 +200,17 @@
     }).catch(function (e) { $("scAiState").textContent = "Test failed: " + e.message; })
       .then(function () { stopAi(); b.disabled = false; });
   });
+  $("scMpTest").addEventListener("click", function () {
+    var b = $("scMpTest"), stopMp = window.opsBusy ? window.opsBusy(b) : function () {};
+    b.disabled = true; $("scMpState").textContent = "Posting…";
+    post("/api/admin/manpower/test").then(function (r) {
+      $("scMpState").textContent = ["C", "D"].map(function (g) {
+        return "Shift " + g + ": " + r[g] + (r[g] === "sent" ? " (" + r[g + "ping"] + ")" : "");
+      }).join(" · ") + ". Check both Discord channels.";
+      runChecks();
+    }).catch(function (e) { $("scMpState").textContent = "Test failed: " + e.message; })
+      .then(function () { stopMp(); b.disabled = false; });
+  });
   $("scPushTest").addEventListener("click", function (ev) {
     var stopPt = window.opsBusy ? window.opsBusy(ev.currentTarget) : function () {};
     post("/api/admin/push/test").then(function (r) {
