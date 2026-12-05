@@ -135,3 +135,10 @@ test('manpower: the sheet watcher posts once a roster change hits an allocated t
     assert.equal(posts.length, 1, 'no repeat');
   } finally { global.fetch = realFetch; delete process.env.DISCORD_MANPOWER_C_WEBHOOK_URL; }
 });
+
+test('manpower: only shifts the group works are watched (read from the roster, any rotation)', () => {
+  const on = n => Array.from({ length: n }, (_, i) => ({ id: String(i), avail: { st: 'WORKING' } }));
+  assert.equal(mp.groupWorks(on(5)), true);
+  assert.equal(mp.groupWorks([...on(3), ...on(4).map(s => ({ ...s, isBackup: true }))]), false, 'off day: only backups called in');
+  assert.equal(mp.groupWorks([...on(2), { id: 'x', avail: { st: 'OFF' } }]), false);
+});
