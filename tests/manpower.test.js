@@ -18,6 +18,7 @@ test('manpower: first copy is a baseline; a change waits one more check; a chang
   assert.ok(r.msg, 'seen twice: posted');
   assert.match(r.msg.title, /Shift C NIGHT 6 Dec: allocated staff off/);
   assert.match(r.msg.body, /AMIR\*\*: NIGHT → MC\. Was on SOC 9M-LRM/);
+  assert.equal(r.msg.ping, true, 'someone in the plan went off: pings the shift role');
   assert.equal(mp.step(r.state, b, L).msg, null, 'posted once only');
 });
 
@@ -28,6 +29,7 @@ test('manpower: a swap shows out and in; one unallocated change stays in the log
   assert.match(r.msg.title, /swap/);
   assert.match(r.msg.body, /Out: AMIR \(NIGHT → MC\)/);
   assert.match(r.msg.body, /In: HAFIZ \(OFF → NIGHT\)/);
+  assert.equal(r.msg.ping, false, 'a swap of people not in the plan does not ping');
   const one = snap([['1', 'AMIR', 1, 'NIGHT'], ['2', 'HAFIZ', 0, 'OFF'], ['3', 'ALI', 0, 'AL']], 12);
   r = mp.step(mp.step({ base: a }, one, L).state, one, L);
   assert.equal(r.msg, null, 'ALI on AL, not allocated, technicians still 12: no post');
@@ -181,10 +183,12 @@ test('manpower: only the red "below 11" post @-pings, each shift its own role', 
   await mp.post('C', { title: 'low', body: 'x', red: true }, { env, fetchFn, day: 'P1' });
   await mp.post('D', { title: 'low', body: 'x', red: true }, { env, fetchFn, day: 'P1' });
   await mp.post('C', { title: 'swap', body: 'x' }, { env, fetchFn, day: 'P1' });
+  await mp.post('C', { title: 'allocated off', body: 'x', ping: true }, { env, fetchFn, day: 'P1' });
   assert.equal(sent[0].content, '<@&111111111111111111>');
   assert.deepEqual(sent[0].allowed_mentions, { parse: [], roles: ['111111111111111111'] });
   assert.equal(sent[1].content, '<@&222222222222222222>', 'Shift D pings its own role (on the shared channel too)');
   assert.equal(sent[2].content, undefined, 'a swap does not ping');
+  assert.equal(sent[3].content, '<@&111111111111111111>', 'allocated staff off pings');
   const st = mp.status(env);
   assert.match(st.pingC, /pings role:1/); assert.match(mp.status({ DISCORD_MANPOWER_D_PING: 'bob' }).pingD, /not understood/);
 });
