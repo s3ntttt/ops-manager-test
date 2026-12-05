@@ -6,11 +6,23 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Actions → check → Run workflow: tick "fail on purpose" to test the Discord post for a failed check (nothing else changes)
+  workflow_dispatch:
+    inputs:
+      fail_test:
+        description: 'Fail on purpose (to test the Discord alert)'
+        type: boolean
+        default: false
 jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - name: Fail on purpose (only when asked from the Actions tab)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.fail_test }}
+        run: |
+          echo "Failing on purpose to test the Discord alert."
+          exit 1
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
@@ -25,3 +37,22 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Browser smoke test
         run: node e2e/smoke.mjs
+      # A failed check on main means Railway (Wait for CI) does NOT deploy, and Railway posts nothing about a skipped deploy.
+      # So the failure is posted to Discord here. The channel's webhook link is the repository secret DISCORD_DEPLOY_WEBHOOK
+      # (Settings → Secrets and variables → Actions), the plain link without /github. Without the secret this step does nothing.
+      - name: Tell Discord the check failed
+        if: ${{ failure() && github.event_name != 'pull_request' }}
+        env:
+          HOOK: ${{ secrets.DISCORD_DEPLOY_WEBHOOK }}
+          SHA: ${{ github.sha }}
+          MSG: ${{ github.event.head_commit.message }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WHY: ${{ github.event_name == 'workflow_dispatch' && inputs.fail_test && 'TEST - failed on purpose from the Actions tab' || 'tests or the browser check failed' }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "DISCORD_DEPLOY_WEBHOOK is not set: no Discord post"; exit 0; fi
+          FIRST=$(printf '%s' "$MSG" | head -n1 | cut -c1-200)
+          jq -n --arg sha "${SHA:0:7}" --arg msg "$FIRST" --arg run "$RUN" --arg why "$WHY" '{
+            username: "GitHub check", allowed_mentions: {parse: []},
+            embeds: [{ title: "❌ Check failed: NOT deployed", url: $run, color: 14427686,
+              description: ("**" + $sha + "** " + $msg + "\n" + $why + "\nRailway did not deploy it: the site still runs the last good version.\nTap the title to see what failed.") }] }' \
+          | curl -sS -f -X POST -H 'content-type: application/json' --data @- "$HOOK"
