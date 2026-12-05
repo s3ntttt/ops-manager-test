@@ -1,0 +1,102 @@
+/* One set of colours, type and motion for every page (Wilsent, 5 Dec 2026).
+   Before this, the Roster, KUL board, Plot Board and Self-check each had their own: three greens, three blues, two
+   backgrounds, an amber accent everywhere except the KUL board (blue), and Inter on the Roster against the system font
+   on the other three. Moving between pages felt like three different apps. Every page now loads this file FIRST, and its
+   own stylesheet only points its old variable names at the tokens below, so no page's layout had to change.
+   The values are the Roster's, which was the most worked-out palette, so that page looks exactly as it did.
+
+   What is deliberately NOT in here: colours that carry meaning and are matched elsewhere in code.
+     - Plot Board name colours (white technician / green certifier / blue arrival) are also drawn into the downloaded
+       picture by board.js, so the CSS and the canvas must keep the same hex.
+     - KUL board row colours (charter yellow, MY purple, revision red) are read at a glance by the team.
+
+   Dark mode is body.dark. The KUL board does dark differently (html.kul-dark inverts the whole page, see kul.css), so the
+   dark tokens below skip any page marked data-dark-mode="invert", or it would be darkened twice and come out washed out. */
+
+:root {
+  /* surfaces and lines */
+  --bg:#F0F4F8; --surf:#FFFFFF; --surf2:#F8FAFC; --surf3:#EEF2F6;
+  --b:#D1DCE8; --b2:#B8C8D8;
+
+  /* text */
+  --txt:#0D1B2A; --txt2:#2D4A6B; --txt3:#4A6E8A;
+
+  /* the app's accent: amber, on every page */
+  --amber:#D97706; --amber2:#F59E0B;
+
+  /* status, the same meaning on every page */
+  --green:#059669; --gbg:#ECFDF5;
+  --blue:#2563EB;  --bbg:#EFF6FF;
+  --orange:#EA580C;--obg:#FFF7ED;
+  --red:#DC2626;   --rbg:#FEF2F2;
+  --purple:#7C3AED;--pbg:#F5F3FF;
+  --yellow:#D97706;--ybg:#FFFBEB;
+  --teal:#0D9488;  --tbg:#F0FDFA;
+  --gray:#6B7280;
+
+  /* shape and type */
+  --r:6px;
+  --r2:10px;
+  --shadow:0 1px 2px rgba(13,27,42,.06);
+  --shadow2:0 4px 16px rgba(13,27,42,.10);
+  --mono:'Inter',sans-serif;                                  /* the app's text font (the Roster's name for it) */
+  --cond:'Inter Tight',sans-serif;                            /* headings and the logo */
+  --ui:'Inter',-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;   /* same font, with the
+          system font behind it, for the pages that load Inter but must still look right if it does not arrive */
+}
+
+body.dark {
+  --bg:#0D1117; --surf:#161B22; --surf2:#1C2128; --surf3:#21262D;
+  --b:#30363D; --b2:#444C56;
+  --amber:#F59E0B; --amber2:#FCD34D;
+  --txt:#E6EDF3; --txt2:#8B949E; --txt3:#6E7681;
+  --green:#3FB950; --gbg:#122120;
+  --blue:#58A6FF;  --bbg:#0D2137;
+  --orange:#FFA657;--obg:#2D1900;
+  --red:#F85149;   --rbg:#2D1117;
+  --purple:#BC8CFF;--pbg:#1E1435;
+  --yellow:#E3B341;--ybg:#2B2100;
+  --teal:#2DD4BF;  --tbg:#0A2520;
+  --shadow:0 1px 2px rgba(0,0,0,.4);
+  --shadow2:0 4px 16px rgba(0,0,0,.5);
+}
+/* the KUL board inverts itself instead, so it must keep the light values */
+html[data-dark-mode="invert"] body.dark {
+  --bg:#F0F4F8; --surf:#FFFFFF; --surf2:#F8FAFC; --surf3:#EEF2F6;
+  --b:#D1DCE8; --b2:#B8C8D8;
+  --amber:#D97706; --amber2:#F59E0B;
+  --txt:#0D1B2A; --txt2:#2D4A6B; --txt3:#4A6E8A;
+  --green:#059669; --gbg:#ECFDF5;
+  --blue:#2563EB;  --bbg:#EFF6FF;
+  --orange:#EA580C;--obg:#FFF7ED;
+  --red:#DC2626;   --rbg:#FEF2F2;
+  --purple:#7C3AED;--pbg:#F5F3FF;
+  --yellow:#D97706;--ybg:#FFFBEB;
+  --teal:#0D9488;  --tbg:#F0FDFA;
+  --shadow:0 1px 2px rgba(13,27,42,.06);
+  --shadow2:0 4px 16px rgba(13,27,42,.10);
+}
+
+/* ─────────────── motion every page shares (public/shared/motion.js adds the behaviour) ───────────────
+   Anyone whose phone or PC asks for less movement gets none of it (the block at the end). */
+
+/* a ripple where you tap a button, card or tab */
+.rip-wrap { position:absolute; inset:0; overflow:hidden; border-radius:inherit; pointer-events:none; }
+.rip { position:absolute; border-radius:50%; background:currentColor; opacity:.18; transform:scale(0); animation:ripGo .5s ease-out forwards; }
+@keyframes ripGo { to { transform:scale(2.2); opacity:0; } }
+
+/* a button goes down a little while held, the same on every page (the Roster already did this for .btn) */
+.btn-primary,.btn-secondary,.bd-btn,.sc-btn,.bd-tab,.bd-chip,.hp-show { transition:transform .09s ease, border-color .15s ease, background .15s ease; }
+.btn-primary:active,.btn-secondary:active,.bd-btn:active,.sc-btn:active,.bd-tab:active,.bd-chip:active,.hp-show:active { transform:scale(.97); }
+@media (hover:none){ .btn-primary:active,.btn-secondary:active,.bd-btn:active,.sc-btn:active { transform:scale(.94); } }
+
+/* things that rise in as you scroll to them */
+.rv { opacity:0; transform:translateY(10px); transition:opacity .34s ease, transform .34s cubic-bezier(.3,.8,.3,1); }
+.rv-seen { opacity:1; transform:none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .rip-wrap { display:none; }
+  .btn-primary,.btn-secondary,.bd-btn,.sc-btn,.bd-tab,.bd-chip,.hp-show { transition:none; }
+  .btn-primary:active,.btn-secondary:active,.bd-btn:active,.sc-btn:active,.bd-tab:active,.bd-chip:active,.hp-show:active { transform:none; }
+  .rv { opacity:1; transform:none; transition:none; }
+}

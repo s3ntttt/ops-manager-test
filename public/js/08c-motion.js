@@ -1,6 +1,6 @@
 // Motion (Wilsent picked these from the demo, Dec 2026): small movements that show what just happened.
 //   - cards that react: a card whose status changes flashes amber, and cards glide to their new place instead of jumping
-//   - touch feedback: a ripple where you tap a button, card or tab (the deeper press is in style.css)
+//   - touch feedback for the Roster's own cards and tabs (the ripple itself is shared: /shared/motion.js)
 //   - tabs: an amber bar glides to the chosen tab, and the new tab's content slides in from that side
 // The saving spinner/tick (01-core-auth-sync.js), the online dot (08-tools.js) and the loading placeholders
 // (06-actions-modals.js) live next to the code they belong to. Everything is skipped when the phone or PC
@@ -48,20 +48,7 @@ function motionBumpCounts(before){
   });
 }
 
-// ── touch feedback: ripple ──
-function motionRipple(e){
-  if(!MOTION_OK||!e.target||!e.target.closest) return;
-  const host=e.target.closest('.btn,.card,.tab,#side-menu .side-item');
-  if(!host||host.disabled) return;
-  if(getComputedStyle(host).position==='static') host.style.position='relative';
-  const r=host.getBoundingClientRect(), s=Math.max(r.width,r.height);
-  const wrap=document.createElement('span'); wrap.className='rip-wrap';
-  const d=document.createElement('span'); d.className='rip';
-  d.style.width=d.style.height=s+'px'; d.style.left=(e.clientX-r.left-s/2)+'px'; d.style.top=(e.clientY-r.top-s/2)+'px';
-  wrap.appendChild(d); host.appendChild(wrap);
-  setTimeout(()=>wrap.remove(),550);
-}
-if(typeof document.addEventListener==='function') document.addEventListener('pointerdown',motionRipple,{passive:true});
+// The tap ripple used to live here. It is in /shared/motion.js now, so every page has the same touch feedback.
 
 // ── tabs: gliding bar + content from the side you move to ──
 const TAB_ORDER=['lo','irreg','wo','cim','summary'];

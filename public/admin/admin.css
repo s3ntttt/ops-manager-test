@@ -1,9 +1,12 @@
 /* Self-check page. Same palette as the Plot Board / How to; body.dark is set by the shared menu.
    Class and id names start with "sc" (self-check), never "ad": ad blockers hide anything called ad-card, ad-title, ... (seen 5 Dec 2026). */
-:root { --sc-bg:#f7f8fa; --sc-surf:#fff; --sc-b:#D1DCE8; --sc-txt:#0D1B2A; --sc-txt2:#2D4A6B; --sc-amber:#D97706; --sc-red:#DC2626; --sc-green:#15803D; }
-body.dark { --sc-bg:#0b1220; --sc-surf:#111a2b; --sc-b:#26364d; --sc-txt:#e6edf6; --sc-txt2:#9db3cf; }
+/* Every colour below comes from /shared/base.css, so this page matches the rest of the app (dark mode too). */
+body {
+  --sc-bg:var(--bg); --sc-surf:var(--surf); --sc-b:var(--b); --sc-txt:var(--txt); --sc-txt2:var(--txt2);
+  --sc-amber:var(--amber); --sc-red:var(--red); --sc-green:var(--green);
+}
 * { box-sizing:border-box; }
-body { margin:0; background:var(--sc-bg); color:var(--sc-txt); font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+body { margin:0; background:var(--sc-bg); color:var(--sc-txt); font:14px/1.45 var(--ui); }
 header, main { max-width:1000px; margin:0 auto; padding:12px 16px 4px; }
 main { padding-bottom:40px; }
 .sc-title { display:flex; align-items:center; gap:12px; }

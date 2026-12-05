@@ -44,7 +44,7 @@ async function main() {
   else if ((await ok.json()).user?.mode !== 'edit') fail('/api/auth', 'edit passcode did not give an edit login');
   if ((await auth('wrong-code')).ok) fail('/api/auth', 'a wrong passcode was accepted');
 
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.SMOKE_CHROME ? { executablePath: process.env.SMOKE_CHROME } : {});
   for (const [path, check] of PAGES) {
     for (const size of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {   // desktop and phone
       const where = `${path} (${size.width}px)`;

@@ -16,9 +16,12 @@ test('motion: renderAll and switchTab are wrapped (and still work in the sandbox
 
 test('motion: everything is skipped when the device asks for reduced motion', () => {
   const js = read('public/js/08c-motion.js'), css = read('public/css/style.css');
+  const shared = read('public/shared/motion.js'), base = read('public/shared/base.css');
   assert.match(js, /prefers-reduced-motion: reduce/);
   assert.match(js, /if\(!before\|\|!MOTION_OK\) return;/);
-  assert.match(js, /if\(!MOTION_OK\|\|!e\.target/);
+  assert.match(shared, /prefers-reduced-motion: reduce/);          // the shared ripple and reveal stop too
+  assert.match(shared, /if \(!OK\) return;/);
+  assert.match(base, /@media \(prefers-reduced-motion: reduce\)/);
   assert.match(css, /@media \(prefers-reduced-motion: reduce\)\{\s*\.card-changed/);
 });
 
