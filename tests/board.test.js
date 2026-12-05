@@ -214,3 +214,13 @@ test('board phone polish: one row of tools (rest behind More), full screen with 
   assert.match(js, /if \(z\.s > 1\.05\) resetZoom\(\); else zoomAt\(e\.clientX - r\.left, e\.clientY - r\.top, 2\.5\);/);
   assert.match(js, /st\.armed/);                                  // a tap while placing a name is never taken as a double tap
 });
+
+test('board.js: a name\'s count on its chip is the total over all boards of the shift, not just the open board', () => {
+  const js = read('public/board/board.js');
+  const src = js.slice(js.indexOf('function placedCount('), js.indexOf('function renderToggles('));
+  const ctx = vm.createContext({ st: { cur: 0, boards: [{ labels: [{ n: 'AMIR' }] }, { labels: [{ n: 'AMIR' }, { n: 'ZAID' }] }, { labels: [] }, { labels: [{ n: 'AMIR' }] }, { labels: [] }] } });
+  vm.runInContext(src, ctx);
+  assert.equal(ctx.placedCount('AMIR'), 3);
+  assert.equal(ctx.placedCount('ZAID'), 1);
+  assert.equal(ctx.placedCount('NOBODY'), 0);
+});

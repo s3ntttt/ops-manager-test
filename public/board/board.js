@@ -35,7 +35,8 @@
   function saveShow() { try { window.localStorage.setItem(SHOW_KEY, JSON.stringify(st.show)); } catch (e) { /* ignore */ } }
   function isShown(id) { return st.show[id] !== false; }
 
-  function placedCount(n) { return B().labels.filter(function (l) { return l.n === n; }).length; }
+  // how many times a name is placed, over ALL boards of this shift (Wilsent, 5 Dec 2026), so you see who is already used anywhere
+  function placedCount(n) { var k = 0; st.boards.forEach(function (b) { b.labels.forEach(function (l) { if (l.n === n) k++; }); }); return k; }
 
   function renderToggles() {
     var box = $("deptToggles"); box.innerHTML = "";
