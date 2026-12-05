@@ -117,3 +117,29 @@ test('board.js: uploads and removals go to the cloud for edit logins; the cloud 
   assert.match(js, /1600 \/ im\.naturalWidth/);
   assert.match(js, /"image\/jpeg", 0\.8/);
 });
+
+test('plot photos: Self-check status records each run, removals and a refused database (rule not published)', async () => {
+  const ok = { configured: () => true, get: async () => ({ '2026-12-05_DAY_C': true, '2026-12-05_NIGHT_C': true }), del: async () => {} };
+  await plot.runOnce(ok, at('2026-12-05T19:10:00+08:00'));
+  let s = plot.status();
+  assert.equal(s.lastError, '');
+  assert.deepEqual(s.lastRemoved, ['2026-12-05_DAY_C']);
+  assert.equal(s.shiftsWithPhotos, 1);
+  const refused = { configured: () => true, get: async () => { const e = new Error('DB GET boardPhoto: HTTP 401'); e.status = 401; throw e; }, del: async () => {} };
+  const orig = console.error; console.error = () => {};
+  await plot.runOnce(refused, at('2026-12-05T19:15:00+08:00'));
+  console.error = orig;
+  s = plot.status();
+  assert.match(s.lastError, /publish the boardPhoto rule/);
+  assert.equal(s.runs, 2);
+  assert.match(read('lib/admin.js'), /add\('Plot Board photos'/);
+});
+
+test('board.js: a photo that cannot be saved or removed for everyone is reported to Self-check (needs a look)', () => {
+  const js = read('public/board/board.js');
+  assert.match(js, /opsReportError\("Plot Board photo not saved for everyone/);
+  assert.match(js, /opsReportError\("Plot Board photo could not be removed/);
+  const { priority } = require('../lib/admin');
+  assert.equal(priority({ kind: 'notice', msg: 'Plot Board photo not saved for everyone (x, board 1): PERMISSION_DENIED' }), 'high');
+  assert.equal(priority({ kind: 'notice', msg: 'Plot Board photo could not be removed (x, board 1): network' }), 'high');
+});

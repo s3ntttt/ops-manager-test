@@ -221,3 +221,24 @@ test('every page keeps the Firebase sign-in in memory (NONE): no IndexedDB for i
     assert.ok(s.indexOf('setPersistence') < s.indexOf('signInWithCustomToken(d.firebaseToken)'), f + ': before signing in');
   }
 });
+
+test('background health watch: a check that turns red notifies once, again only after it was fine in between', async () => {
+  const { watchHealth } = require('../lib/admin');
+  const sent = [];
+  const send = async (t, b) => { sent.push([t, b]); };
+  const runWith = checks => async () => ({ at: Date.now(), checks });
+  await watchHealth({}, runWith([{ name: 'Database', status: 'ok', detail: '' }]), send);
+  assert.equal(sent.length, 0);
+  assert.deepEqual(await watchHealth({}, runWith([{ name: 'Sheet watcher', status: 'fail', detail: 'ERROR: x' }, { name: 'Logins', status: 'warn', detail: '' }]), send), ['Sheet watcher']);
+  assert.equal(sent[0][0], 'OPS Manager: Sheet watcher failing');
+  assert.match(sent[0][1], /ERROR: x/);
+  await watchHealth({}, runWith([{ name: 'Sheet watcher', status: 'fail', detail: 'ERROR: x' }]), send);
+  assert.equal(sent.length, 1);                                           // still failing: no second notification
+  await watchHealth({}, runWith([{ name: 'Sheet watcher', status: 'ok', detail: '' }]), send);
+  await watchHealth({}, runWith([{ name: 'Sheet watcher', status: 'fail', detail: 'again' }]), send);
+  assert.equal(sent.length, 2);                                           // fine in between, then red again: notifies
+  const orig = console.error; console.error = () => {};
+  assert.deepEqual(await watchHealth({}, async () => { throw new Error('boom'); }, send), []);   // never throws
+  console.error = orig;
+  assert.match(read('server.js'), /admin\.startHealthWatch\(/);
+});

@@ -232,6 +232,7 @@ app.listen(PORT, () => {
   require('./lib/watcher').start();
   setTimeout(() => admin.syncAccess(security.accessMap(USERS, admin.isAdmin)), 3000);        // who may use the database (opsAccess)
   setInterval(() => admin.syncAccess(security.accessMap(USERS, admin.isAdmin)), 30 * 60 * 1000);
-  require('./lib/plot-photos').start();   // Plot Board photos are deleted when their shift ends
+  require('./lib/plot-photos').start();
+  admin.startHealthWatch({ users: USERS, watcherStatus: () => require('./lib/watcher').getStatus() });   // a check that turns red notifies the admin's phone   // Plot Board photos are deleted when their shift ends
   console.log('');
 });

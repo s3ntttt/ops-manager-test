@@ -403,7 +403,11 @@
       host.savePhoto(key, i + 1, d).then(function () {
         markCloud(key);
         if (key === st.key) note(shiftEnded(key) ? "This shift has ended: the photo is removed from the cloud within 5 minutes." : "Photo saved for everyone on Board " + (i + 1) + ". It is removed when the shift ends.");
-      }, function (e) { if (key === st.key) note("Photo kept on this device only (" + ((e && (e.code || e.message)) || e) + "). Others will not see it.", true); });
+      }, function (e) {
+        var why = (e && (e.code || e.message)) || e;
+        if (key === st.key) note("Photo kept on this device only (" + why + "). Others will not see it.", true);
+        if (window.opsReportError) window.opsReportError("Plot Board photo not saved for everyone (" + key + ", board " + (i + 1) + "): " + why, "notice");   // to Self-check
+      });
     }, function (e) { note(e.message, true); });
   });
   $("rmPhotoBtn").addEventListener("click", function () {
@@ -411,7 +415,11 @@
     if (!window.confirm("Remove the photo from Board " + (st.cur + 1) + (isEdit() ? " for everyone" : "") + "? The names stay saved.")) return;
     var i = st.cur, key = st.key;
     b.photo = null; photoDel(pkey()); showPhoto();
-    if (isEdit()) host.savePhoto(key, i + 1, null).catch(function (e) { if (key === st.key) note("Could not remove it from the cloud (" + ((e && (e.code || e.message)) || e) + ").", true); });
+    if (isEdit()) host.savePhoto(key, i + 1, null).catch(function (e) {
+      var why = (e && (e.code || e.message)) || e;
+      if (key === st.key) note("Could not remove it from the cloud (" + why + ").", true);
+      if (window.opsReportError) window.opsReportError("Plot Board photo could not be removed (" + key + ", board " + (i + 1) + "): " + why, "notice");
+    });
   });
   $("refreshBtn").addEventListener("click", refreshList);
   $("undoBtn").addEventListener("click", undo);
