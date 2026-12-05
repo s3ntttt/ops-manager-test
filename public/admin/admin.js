@@ -190,6 +190,14 @@
       .then(function (i) { pushButtons(true); pushSay("On. " + i.devices + " device(s) get notifications. Tap \"Send a test\" to check."); })
       .catch(function (e) { pushSay("Not turned on: " + (e.message || e)); });
   });
+  $("scAiTest").addEventListener("click", function () {
+    var b = $("scAiTest"); b.disabled = true; $("scAiState").textContent = "Asking Claude…";
+    post("/api/admin/ai/test").then(function (r) {
+      $("scAiState").textContent = r.ok ? "Key works: " + r.model + " answered \u201c" + (r.reply || "") + "\u201d." : "Not working: " + r.error;
+      runChecks();
+    }).catch(function (e) { $("scAiState").textContent = "Test failed: " + e.message; })
+      .then(function () { b.disabled = false; });
+  });
   $("scPushTest").addEventListener("click", function () {
     post("/api/admin/push/test").then(function (r) {
       if (!r.devices) { pushSay("The server has no device turned on. Tap \"Turn off for this device\", then \"Turn on for this device\" again."); pushButtons(false); return; }

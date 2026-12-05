@@ -79,3 +79,16 @@ test('Self-check: a rejected Claude key (401/403) is red, other failures yellow'
   const src = read('lib/admin.js');
   assert.match(src, /\/HTTP 40\[13\]\/\.test\(as\.lastError\) \? 'fail' : 'warn'/);
 });
+
+test('Test Claude: one tiny request proves the key; a bad or missing key says why; admin-only route', async () => {
+  const calls = [];
+  const ok = await ai.ping({ env: { ANTHROPIC_API_KEY: 'k' }, fetchFn: async (u, o) => { calls.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ content: [{ type: 'text', text: 'OK' }] }) }; } });
+  assert.deepEqual(ok, { ok: true, model: 'claude-haiku-5-5', reply: 'OK' });
+  assert.equal(calls[0].max_tokens, 5);
+  assert.deepEqual(await ai.ping({ env: {} }), { ok: false, error: 'ANTHROPIC_API_KEY is not set in Railway' });
+  const bad = await ai.ping({ env: { ANTHROPIC_API_KEY: 'k' }, fetchFn: async () => ({ ok: false, status: 401, json: async () => ({ error: { message: 'invalid x-api-key' } }) }) });
+  assert.equal(bad.ok, false); assert.match(bad.error, /HTTP 401: invalid x-api-key/);
+  assert.match(read('lib/admin.js'), /app\.post\('\/api\/admin\/ai\/test', aiLimiter, requireAuth, requireAdmin/);
+  assert.match(read('public/admin/index.html'), /id="scAiTest"/);
+  assert.match(read('public/admin/admin.js'), /post\("\/api\/admin\/ai\/test"\)/);
+});
