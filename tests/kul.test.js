@@ -141,7 +141,8 @@ test('FIREBASE_SECURITY.md rules: kulBoard readable by any signed-in login, writ
     assert.equal(rules.kulBoard[k]['.read'], 'auth.token.mode != null');
     assert.equal(rules.kulBoard[k]['.write'], "auth.token.mode == 'edit'");
   }
-  for (const k of ['shifts', 'settings', 'activityLog', 'snapshots']) assert.equal(rules[k]['.write'], "auth.token.mode == 'edit'");
+  for (const k of ['shifts', 'activityLog', 'snapshots']) assert.equal(rules[k]['.write'], "auth.token.mode == 'edit'");
+  assert.equal(rules.settings.$k['.write'], "auth.token.mode == 'edit'");
   assert.equal(rules.presence['.write'], 'auth.token.mode != null');
 });
 

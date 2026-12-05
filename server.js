@@ -90,7 +90,7 @@ function findUser(code) {
   return found;
 }
 // Firebase sign-in token carrying the person's mode, so the database rules can allow writes for "edit" logins only.
-const fbTokenFor = user => createFirebaseToken('u_' + user.name, { mode: user.mode, name: user.name });
+const fbTokenFor = user => createFirebaseToken('u_' + user.name, { mode: user.mode, name: user.name, ...(admin.isAdmin(user.name) ? { admin: true } : {}) });   // admin: only the admin may write the Config list (database rules)
 const signFor = user => jwt.sign({ role: 'ops', name: user.name, mode: user.mode, ...(admin.isAdmin(user.name) ? { admin: true } : {}) }, process.env.JWT_SECRET, { expiresIn: TOKEN_TTL });
 const publicUser = user => ({ name: user.name, mode: user.mode, ...(admin.isAdmin(user.name) ? { admin: true } : {}) });
 
@@ -141,9 +141,16 @@ app.post('/api/auth', authLimiter, (req, res) => {
  * GET /api/sheets?sid=SHEET_ID&tab=TAB_NAME&range=RANGE
  * Proxies Google Sheets API, the API key stays on the server
  */
+let _sheetsDb = null;
+const sheetAllow = require('./lib/sheet-allow').createSheetAllow({
+  isConfigured: () => require('./lib/firebase-token').isConfigured() && !!(process.env.FIREBASE_API_KEY && process.env.FIREBASE_DATABASE_URL),
+  fetchConfigs: () => (_sheetsDb = _sheetsDb || require('./lib/fbrest').makeClient('ops-sheets', { mode: 'view', name: 'SERVER' })).get('settings/sheetConfigs'),
+});
 app.get('/api/sheets', sheetsLimiter, requireAuth, async (req, res) => {
   const { sid, tab, range } = req.query;
   if (!sid || !tab) return res.status(400).json({ error: 'Missing sid or tab' });
+  const allow = await sheetAllow.isAllowed(sid, req.user);
+  if (!allow.ok) return res.status(allow.why === 'bad' ? 400 : 403).json({ error: allow.why === 'bad' ? 'That is not a Google sheet ID' : 'This sheet is not in the CONFIG list. Ask the admin to add it.' });
 
   const encodedRange = encodeURIComponent(tab + (range ? `!${range}` : ''));
   const url = `https://sheets.googleapis.com/v4/spreadsheets/${sid}/values/${encodedRange}?key=${process.env.GOOGLE_SHEETS_API_KEY}`;

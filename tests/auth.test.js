@@ -60,17 +60,17 @@ test('renewal keeps the same person and mode, with a fresh token', async () => {
 });
 
 test('login also returns a Firebase sign-in token carrying the person\'s mode (for the database rules)', async () => {
-  const check = async (code, name, mode) => {
+  const check = async (code, name, mode, extra = {}) => {
     const d = await (await post({ code })).json();
     assert.ok(d.firebaseToken, 'firebaseToken missing');
     const p = jwt.verify(d.firebaseToken, KEYS.publicKey, { algorithms: ['RS256'], audience: 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit' });
     assert.equal(p.iss, 'svc@test-project.iam.gserviceaccount.com');
     assert.equal(p.uid, 'u_' + name);
-    assert.deepEqual(p.claims, { mode, name });
+    assert.deepEqual(p.claims, { mode, name, ...extra });
     // renewing with the session token keeps the same mode
     const r = await (await post({ token: d.token })).json();
     assert.equal(jwt.decode(r.firebaseToken).claims.mode, mode);
   };
-  await check('abc123', 'WILSENT', 'edit');
+  await check('abc123', 'WILSENT', 'edit', { admin: true });   // the admin (ADMIN_USERS, default WILSENT) may write the CONFIG list
   await check('xyz789', 'AMIR', 'view');
 });

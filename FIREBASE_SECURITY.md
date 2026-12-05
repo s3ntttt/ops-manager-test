@@ -30,7 +30,11 @@ In the Firebase Console, open Realtime Database, then Rules. Replace everything 
     ".read": false,
     ".write": false,
     "shifts":      { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
-    "settings":    { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
+    "settings": {
+      ".read": "auth.token.mode != null",
+      "$k":           { ".write": "auth.token.mode == 'edit'" },
+      "sheetConfigs": { ".write": "auth.token.admin == true" }
+    },
     "activityLog": { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
     "snapshots":   { ".read": "auth.token.mode != null", ".write": "auth.token.mode == 'edit'" },
     "presence":    { ".read": "auth.token.mode != null", ".write": "auth.token.mode != null" },
@@ -58,6 +62,15 @@ can show names but cannot save or load their positions. `boardPlot/<date>_<shift
 stays on the device that uploaded it. Read: any login; write: edit logins only.
 Test after publishing: log in with a view passcode, open the Plot Board, open the browser console and run
 `firebase.database().ref('boardPlot/2000-01-01_DAY_C').set({x:1})`. It must fail with `PERMISSION_DENIED`.
+
+### Added 5 Dec 2026: only the admin may change the CONFIG list
+`settings` no longer has one write rule for everything. Every part of it is still writable by edit logins (`$k`), except
+`settings/sheetConfigs` (the month sheets in CONFIG), which only a login with the `admin` claim may write. The server adds that claim
+for the names in `ADMIN_USERS` (default WILSENT). Order matters: deploy the code first, log in again as the admin, THEN publish these rules
+(publishing first would stop even the admin saving CONFIG until the new code is live).
+Test after publishing: log in with a non-admin edit passcode, open the browser console and run
+`firebase.database().ref('settings/sheetConfigs/9999').set({sid:'x',tab:'x'})`. It must fail with `PERMISSION_DENIED`.
+The same login must still save other things (a SOC row, a nickname).
 
 ## 4. Check it worked
 - Log in with an edit passcode, change something and refresh. The change should still be there.
