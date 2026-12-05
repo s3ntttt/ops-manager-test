@@ -26,7 +26,7 @@ A web app for the Batik Air KUL Shift C ground operations team. It reads the dai
 
 **Side menu.** The 3-line button at the top left opens a menu with Roster, KUL Board, Plot Board, Tour this page, How to, Dark/Light and Log out. The admin also sees Self-check and Config (the roster sheet for each month), and only the admin can open Config. Every page (Roster, KUL Board, Plot Board, How to, Self-check) has the same menu.
 
-**Cloud sync.** Allocations are saved to Firebase Realtime Database, so a change on one device shows on the others. Each date, shift and group has its own saved state, and localStorage keeps a copy for when the connection drops.
+**Cloud sync.** Allocations are saved to Firebase Realtime Database, so a change on one device shows on the others. Each date, shift and group has its own saved state, and localStorage keeps a copy for when the connection drops. Each section (roles, backups, swaps, SOC, PDSC, OPS and so on) is saved on its own, so two people editing different sections do not overwrite each other. When someone else changes a section you see who changed what, the Summary flashes once, and the presence chip shows "NAME ✎ SOC" for 20 seconds. If you and another person change the same section at the same moment, your change is kept and a warning names the other person.
 
 **Access.** Each person has their own passcode (the `USER_CODES` variable) that is either `edit` or `view`. The activity log shows who made each change. Sessions use a JWT that lasts 12 hours and renews while the app is open. API keys stay on the server and never reach the browser.
 

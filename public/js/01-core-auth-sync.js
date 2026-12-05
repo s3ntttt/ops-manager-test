@@ -242,6 +242,21 @@ function cleanOldLocalCopies(store=localStorage, now=new Date(), keepDays=14){
 const SAVE_FIELDS=['overrides','swaps','transfers','backups','ssTechs',
   'soc','pdsc','ops','roles','actingGL','exclusions'];
 
+// ── Live merge (Dec 2026) ─────────────────────────────────────────────────────────────────────
+// Each saved section (roles, SOC, backups, ...) is saved and received on its own, so two people editing different sections
+// never overwrite each other. _syncBase remembers, per section, what the cloud held when we last read or wrote it
+// (as text, in the same cleaned form a load produces); a section is "ours to save" when it differs from that.
+let _syncBase={};
+const FIELD_LABEL={overrides:'status changes',swaps:'swaps',transfers:'transfers',backups:'backups',ssTechs:'SS',soc:'SOC',pdsc:'PDSC',ops:'OPS',roles:'roles',actingGL:'acting GL',exclusions:'hidden staff'};
+function fieldJsonMap(src){
+  const o={};
+  SAVE_FIELDS.forEach(f=>{ if(src[f]!==undefined) try{ o[f]=JSON.parse(JSON.stringify(src[f])); }catch(e){} });
+  const d=sanitizeState(o), m={};
+  SAVE_FIELDS.forEach(f=>{ if(d[f]!==undefined) m[f]=JSON.stringify(d[f]); });
+  return m;
+}
+function fieldLabels(fields){ return fields.map(f=>FIELD_LABEL[f]||f).join(', '); }
+
 // Force save when tab goes to background or closes, works on mobile too
 window.addEventListener('beforeunload', ()=>{ if(fbReady&&S.loaded){ fbSave(); } });
 document.addEventListener('visibilitychange', ()=>{
@@ -292,10 +307,15 @@ function fbSave(){
   });
   // Synchronous localStorage backup, survives async Firebase timing issues
   try{ localStorage.setItem('ops_ls_'+key, JSON.stringify(payload)); }catch(e){}
+  // Only the sections that changed since the cloud copy we know are sent (a stale screen can no longer wipe someone else's change)
+  const loc=fieldJsonMap(S), fields=SAVE_FIELDS.filter(f=>payload[f]!==undefined && loc[f]!==undefined && loc[f]!==_syncBase[f]);
+  if(!fields.length) return;
+  const who=(_user&&_user.name)||'?', now=Date.now(), upd={_savedAt:now,_key:key,_clientId:_myClientId}, prev={};
+  fields.forEach(f=>{ upd[f]=payload[f]; upd['_by/'+f]={n:who,c:_myClientId,at:now}; prev[f]=_syncBase[f]; _syncBase[f]=loc[f]; });
   const el=document.getElementById('save-ts');
-  fbDb.ref(key).set(payload)
-    .then(()=>{ if(el) el.textContent='☁ Saved '+new Date().toLocaleTimeString(); saveLastDate(); showToast('Saved','ok',1500); })
-    .catch(e=>{ if(el) el.textContent='⚠ Save failed: '+e.code; console.error('fbSave:',e); showToast('Save failed: '+e.code,'err'); });
+  fbDb.ref(key).update(upd)
+    .then(()=>{ if(el) el.textContent='☁ Saved '+new Date().toLocaleTimeString(); saveLastDate(); showToast('Saved','ok',1500); presenceEditing(fields); })
+    .catch(e=>{ fields.forEach(f=>{ if(prev[f]===undefined) delete _syncBase[f]; else _syncBase[f]=prev[f]; }); pendingSave=true; if(el) el.textContent='⚠ Save failed: '+e.code; console.error('fbSave:',e); showToast('Save failed: '+e.code,'err'); });
 }
 
 async function fbLoad(){
@@ -318,6 +338,7 @@ async function fbLoad(){
     } else {
       if(el) el.textContent='☁ No saved data';
     }
+    _syncBase=snap.exists()?fieldJsonMap(snap.val()):{}; // what the cloud holds right now, per section
     _loadedKey=key; _fbLoadRetries=0; // cloud state confirmed, saving is now safe
     secBaselineReset(); // SOC/PDSC/FGS change-log compares against what was just loaded
     renderAll();
@@ -398,14 +419,38 @@ function restoreFocusSnapshot(snap){
 // saves normally afterward.
 function applyRemoteData(raw){
   const d=sanitizeState(raw);
-  const focusSnap=captureFocusSnapshot();
-  logSectionChanges(); // log our own pending SOC/PDSC/FGS edits before the other user's version replaces them
-  _applyingRemote=true;
-  SAVE_FIELDS.forEach(f=>{ if(d[f]!=null) try{ S[f]=JSON.parse(JSON.stringify(d[f])); }catch(e){} });
-  secBaselineReset(); // their changes are logged by them, not by us
-  renderAll();
-  _applyingRemote=false;
-  restoreFocusSnapshot(focusSnap);
+  const rem=fieldJsonMap(raw), by=(raw&&raw._by)||{}, loc=fieldJsonMap(S);
+  const took=[], kept=[], who={};
+  SAVE_FIELDS.forEach(f=>{
+    if(rem[f]===undefined || rem[f]===_syncBase[f]) return;           // nothing new in the cloud for this section
+    const b=by[f]||{};
+    if(b.c===_myClientId){ _syncBase[f]=rem[f]; return; }             // our own save coming back
+    if(loc[f]!==undefined && loc[f]!==_syncBase[f]){ _syncBase[f]=rem[f]; kept.push(f); who[f]=b.n; return; }   // we have an unsaved edit here: ours is kept and saved over theirs
+    took.push(f); who[f]=b.n;
+  });
+  if(took.length){
+    const focusSnap=captureFocusSnapshot();
+    logSectionChanges(); // log our own pending SOC/PDSC/FGS edits before the other user's version replaces them
+    _applyingRemote=true;
+    took.forEach(f=>{ try{ S[f]=JSON.parse(JSON.stringify(d[f])); }catch(e){} _syncBase[f]=rem[f]; });
+    secBaselineReset(); // their changes are logged by them, not by us
+    renderAll();
+    _applyingRemote=false;
+    restoreFocusSnapshot(focusSnap);
+  }
+  return {took,kept,who};
+}
+// Who changed what, for the little notice and the flash
+function liveNotice(r){
+  if(!r) return;
+  const names=fs=>[...new Set(fs.map(f=>cleanText(r.who[f]||'Someone')))].join(', ');
+  if(r.took.length){ showToast('🔄 '+names(r.took)+' changed '+fieldLabels(r.took),'ok',3000); liveFlash(); }
+  if(r.kept.length) showToast('⚠ '+names(r.kept)+' changed '+fieldLabels(r.kept)+' at the same time. Your change was kept.','err',4500);
+}
+function liveFlash(){
+  const el=document.getElementById('cs'); if(!el||!el.classList) return;
+  el.classList.remove('live-flash'); void el.offsetWidth; el.classList.add('live-flash');
+  setTimeout(()=>el.classList.remove('live-flash'),1600);
 }
 
 function setupFbLiveSync(){
@@ -418,9 +463,7 @@ function setupFbLiveSync(){
     if(_restoringFromFb||!S.loaded) return; // mid-load, skip
     if(!snap.exists()) return;
     const raw=snap.val();
-    if(raw._clientId===_myClientId) return; // our own save echoed back, ignore
-    applyRemoteData(raw);
-    showToast('🔄 Live update from another user','ok',2000);
+    liveNotice(applyRemoteData(raw)); // our own saves come back too; they change nothing here
   }, err=>console.error('FB live sync error:',err));
 }
 
@@ -465,6 +508,7 @@ async function clearDateData(){
     ]
   };
   // 4. Re-render & update status bar
+  _syncBase={}; // the cloud copy is gone: everything is ours to save again
   secBaselineReset();
   renderAll();
   const el = document.getElementById('save-ts');

@@ -381,7 +381,12 @@ document.addEventListener('visibilitychange', ()=>{
 // MULTI-USER PRESENCE
 // ═══════════════════════════════════════════════════════
 const _presId=Math.random().toString(36).slice(2,10);
-let _presRef=null, _presKey=null, _presListener=null;
+let _presRef=null, _presKey=null, _presListener=null, _presData={};
+// After a save, tell the others which sections this person just changed ("NAME ✎ SOC" next to the name for 20 seconds)
+function presenceEditing(fields){
+  if(!_presRef||!fields||!fields.length) return;
+  _presRef.update({sec:fieldLabels(fields),secAt:firebase.database.ServerValue.TIMESTAMP}).catch(()=>{});
+}
 
 function setupPresence(){
   if(!fbReady) return;
@@ -394,23 +399,26 @@ function setupPresence(){
   _presRef.onDisconnect().remove();
   _presRef.set({at:firebase.database.ServerValue.TIMESTAMP,name:(typeof _user!=='undefined'&&_user&&_user.name)||'?',mode:(typeof _user!=='undefined'&&_user&&_user.mode)||'edit'}).catch(()=>{});
   // Listen to count
-  _presListener=fbDb.ref(`presence/${key}`).on('value',snap=>{
-    const v=snap.exists()?snap.val():{};
-    const list=Object.keys(v).map(id=>({id,name:(v[id]&&v[id].name)||'?',mode:v[id]&&v[id].mode}));
-    const count=Math.max(list.length,1);
-    // names sorted alphabetically; same person on 2 devices shown once
-    const label=l=>l.name+(l.mode==='view'?' (view)':'');
-    const uniq=[...new Set(list.map(label))].sort();
-    const chip=document.getElementById('presence-chip');
-    if(chip){
-      chip.style.display='inline-block';
-      const shown=uniq.slice(0,3).join(', ')+(uniq.length>3?` +${uniq.length-3}`:'');
-      chip.textContent=count===1?'👁 Only you':`👁 ${shown}`;
-      chip.classList.toggle('multi',count>1);
-      chip.title=count===1?'Only you are viewing':`Online now (${count}): ${uniq.join(', ')}`;
-    }
-  });
+  _presListener=fbDb.ref(`presence/${key}`).on('value',snap=>{ _presData=snap.exists()?snap.val():{}; renderPresence(); });
 }
+function renderPresence(){
+  const v=_presData||{}, now=Date.now();
+  const list=Object.keys(v).map(id=>({id,name:(v[id]&&v[id].name)||'?',mode:v[id]&&v[id].mode,sec:(v[id]&&v[id].sec)||'',secAt:(v[id]&&v[id].secAt)||0}));
+  const count=Math.max(list.length,1);
+  // names sorted alphabetically; same person on 2 devices shown once; someone who saved a section in the last 20 s shows what it was
+  const editing=l=>(l.id!==_presId && l.sec && now-l.secAt<20000) ? ' ✎ '+cleanText(String(l.sec)) : '';
+  const label=l=>l.name+(l.mode==='view'?' (view)':'')+editing(l);
+  const uniq=[...new Set(list.map(label))].sort();
+  const chip=document.getElementById('presence-chip');
+  if(chip){
+    chip.style.display='inline-block';
+    const shown=uniq.slice(0,3).join(', ')+(uniq.length>3?` +${uniq.length-3}`:'');
+    chip.textContent=count===1?'👁 Only you':`👁 ${shown}`;
+    chip.classList.toggle('multi',count>1);
+    chip.title=count===1?'Only you are viewing':`Online now (${count}): ${uniq.join(', ')}`;
+  }
+}
+setInterval(()=>{ try{ renderPresence(); }catch(e){} },5000);   // the "✎ section" note fades after 20 s
 
 window.addEventListener('beforeunload',()=>{ if(_presRef) _presRef.remove().catch(()=>{}); });
 

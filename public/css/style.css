@@ -417,3 +417,7 @@ html.mode-phone #cs table{max-width:100%}
 html.mode-phone #cs table[data-grid]{min-width:0}
 html.mode-phone #cs table[data-grid] input{min-height:26px;padding:0 2px}
 html.mode-phone #cs > div:first-child{gap:6px}
+
+/* live merge: the Summary glows for a moment when another person's change has just been applied */
+@keyframes liveFlash{ 0%{box-shadow:inset 0 0 0 3px var(--amber,#D97706)} 100%{box-shadow:inset 0 0 0 3px transparent} }
+#cs.live-flash{ animation:liveFlash 1.5s ease-out }
