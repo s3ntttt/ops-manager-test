@@ -32,10 +32,27 @@ function staffOnShiftByCat(teamKey, cat, manualBk, shift){
   const mb  = (manualBk||[]).filter(b=>normCat(b.pos)===cat&&!b.mcEl);
   return [...own, ...xs, ...mb.map(b=>({id:'mb_'+b.name, shortName:b.name, fullName:b.name, desigCode:b.pos, acType:b.type||'', fleet:'', isManualBk:true, _bkTime:b.time||null, _fraction:bkFraction(b)}))];
 }
-// Line Ops technicians on this shift, as a number (partial shifts as fractions). Everyone, allocated or not.
+// The Summary tab's HEADCOUNT table: each person 1, half-shift and flying-on-duty 0.5, a flight with a time window counts the
+// part of the shift outside it. Acting GLs are left out (withoutActingGL).
+function _isFlyDuty(s){ return s&&!s._manual&&/\(F\d\)/.test((s.schedVal||'').toUpperCase()); }
+function summaryHeadcount(arr){
+  return arr.reduce((t,st)=>{
+    if(!st) return t+1;
+    if(_isFlyDuty(st)&&/\(\d{4}-\d{4}\)/.test(st.schedVal||'')) return t+schedValFraction(st.schedVal); // flight with a time window: at work outside it
+    return t+((effAvail(st)?.half||_isFlyDuty(st))?0.5:1);
+  },0);
+}
+function withoutActingGL(arr){
+  const gl=new Set(Object.values(S.actingGL||{}).filter(n=>n).map(n=>String(n).toUpperCase()));
+  return arr.filter(s=>!gl.has((displayName(s)||'').toUpperCase()));
+}
+// Line Ops technicians: the TECH / L/O figure of the Summary tab's HEADCOUNT table (transfers to IRR etc. already taken off).
 function loTechCount(shift){
-  const t=staffOnShiftByCat('LO','TECH',(S.backups&&S.backups.lo)||[],shift).reduce((n,s)=>n+((s._fraction!==undefined)?s._fraction:1),0);
-  return Math.round(t*100)/100;
+  return Math.round(summaryHeadcount(withoutActingGL(staffOnShiftByCat('LO','TECH',(S.backups&&S.backups.lo)||[],shift)))*100)/100;
+}
+// Line Ops technicians moved to another team in this shift's plan: ["AMIR → IRR", ...] (for the manpower alert's reason).
+function loTechTransfersOut(){
+  return (S.transfers||[]).map(t=>{ const s=S.staff.find(x=>x.id===t.id); return s&&s.team==='LO'&&s.category==='TECH'&&t.toDept&&t.toDept!=='LO' ? displayName(s)+' → '+t.toDept : null; }).filter(Boolean);
 }
 // Where each person is allocated in the saved plan: display name -> ["MOJO", "SOC 9M-LRM", ...].
 function allocationOf(){

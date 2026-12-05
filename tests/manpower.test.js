@@ -93,10 +93,15 @@ test('manpower: the app counts Line Ops technicians (fractions, manual backups) 
     S.backups.lo = [{name:'X', pos:'TECH', time:'0100-0700'}];
     S.roles.mojo = ['A','',''];
     S.soc = [{flight:'OD132', name:'B', time:'', remark:''}];`);
-  const n = app.run('loTechCount("NIGHT")');
-  assert.ok(n > 2 && n < 3, 'A + B + part of X: ' + n);
+  assert.equal(app.run('loTechCount("NIGHT")'), 3, 'A + B + manual backup X (the Summary HEADCOUNT counts a manual backup as 1)');
+  app.run(`S.transfers = [{id:'2', toDept:'IRR'}]; S.actingGL.lo = 'X';`);
+  assert.equal(app.run('loTechCount("NIGHT")'), 1, 'B moved to IRR, X is acting GL: both off the L/O figure');
+  assert.deepEqual(JSON.parse(app.run('JSON.stringify(loTechTransfersOut())')), ['B → IRR']);
+  app.run(`S.transfers = []; S.actingGL.lo = ''; S.backups.lo = [];`);
   const alloc = JSON.parse(app.run('JSON.stringify([...allocationOf()])'));
   assert.deepEqual(Object.fromEntries(alloc), { A: ['MOJO'], B: ['SOC OD132'] });
+  app.run(`S.staff.push({id:'6', shortName:'F', team:'LO', category:'TECH', schedVal:'(1/2) NIGHT', avail:{st:'WORKING', half:true}})`);
+  assert.equal(app.run('loTechCount("NIGHT")'), 2.5, 'half shift 0.5, as on the Summary tab');
 });
 
 const HEAD = ['Team', 'Staff ID', 'Staff Name', 'Designation', 'Aircraft', 'Desig Code', 'Type', 'Team', 'Shift', '30 Apr 2026', '01 May 2026', '02 May 2026'];
@@ -142,4 +147,29 @@ test('manpower: only shifts the group works are watched (read from the roster, a
   assert.equal(mp.groupWorks(on(6)), false, 'STBY day with 6 called in: still not their shift');
   assert.equal(mp.groupWorks([...on(3), ...on(4).map(s => ({ ...s, isBackup: true }))]), false, 'off day: only backups called in');
   assert.equal(mp.groupWorks([...on(2), { id: 'x', avail: { st: 'OFF' } }]), false);
+});
+
+test('manpower (in the app): a transfer LO → IRR that takes Line Ops technicians below 11 posts, with the transfer as the reason', () => {
+  const app = loadApp({ shift: 'NIGHT', group: 'C' });
+  app.run(`S.staff = Array.from({length:11}, (_,i)=>({id:'t'+i, shortName:'T'+i, team:'LO', category:'TECH', schedVal:'NIGHT', avail:{st:'WORKING'}}));`);
+  const snapOf = () => ({ staff: {}, tech: app.run('loTechCount("NIGHT")'), alloc: [], xfer: JSON.parse(app.run('JSON.stringify(loTechTransfersOut())')) });
+  const before = snapOf();
+  assert.equal(before.tech, 11);
+  app.run(`S.transfers = [{id:'t3', toDept:'IRR'}]`);
+  const after = snapOf();
+  assert.equal(after.tech, 10);
+  const r = mp.step(mp.step({ base: before }, after, L).state, after, L);
+  assert.ok(r.msg && r.msg.red);
+  assert.match(r.msg.body, /Line Ops technicians 10\*\* \(below 11, was 11\)/);
+  assert.match(r.msg.body, /Transfer: T3 → IRR/);
+  const t2 = { ...after, tech: 12, xfer: ['T3 → IRR'] };
+  assert.equal(mp.step(mp.step({ base: { ...before, tech: 13 } }, t2, L).state, t2, L).msg, null, 'a transfer that leaves 11 or more: no post');
+});
+
+test('manpower: a transfer from Line Ops to IRR that takes technicians below 11 posts and names the transfer', () => {
+  const p = [['1', 'A', 1, 'NIGHT']];
+  const a = { ...snap(p, 11), xfer: [] }, b = { ...snap(p, 10), xfer: ['AMIR → IRR'] };
+  const m = mp.step(mp.step({ base: a }, b, L).state, b, L).msg;
+  assert.ok(m.red);
+  assert.match(m.body, /Line Ops technicians 10\*\* \(below 11, was 11\)\nTransfer: AMIR → IRR/);
 });

@@ -108,8 +108,7 @@ function _renderSummaryInner(el){
 
   const assigned = getAssignedNames();
   // Acting GL names, exclude from certifier headcounts
-  const actingGLSet=new Set(Object.values(S.actingGL||{}).filter(n=>n).map(n=>n.toUpperCase()));
-  const excActingGL=arr=>arr.filter(s=>!actingGLSet.has((displayName(s)||'').toUpperCase()));
+  const excActingGL=withoutActingGL;
   const ssSet    = new Set(S.ssTechs);
   const traineeNames = new Set([...(S.trainees?.permanent||[]),...(S.trainees?.backups||[])].map(t=>(t.name||'').toUpperCase()));
 
@@ -532,13 +531,8 @@ function _renderSummaryInner(el){
       </table>
     </div>`;
 
-  // Count staff, half-shift and flying-on-duty count as 0.5
-  const isFlyDuty=s=>s&&!s._manual&&/\(F\d\)/.test((s.schedVal||'').toUpperCase());
-  const hCount=arr=>arr.reduce((s,st)=>{
-    if(!st) return s+1;
-    if(isFlyDuty(st)&&/\(\d{4}-\d{4}\)/.test(st.schedVal||'')) return s+schedValFraction(st.schedVal); // flight with a time window: at work outside it
-    return s+((effAvail(st)?.half||isFlyDuty(st))?0.5:1);
-  },0);
+  // Count staff, half-shift and flying-on-duty count as 0.5 (summaryHeadcount in 05d-headcount.js, shared with the manpower alerts)
+  const hCount=summaryHeadcount;
   const fmtN=n=>n%1?n.toFixed(1):n;
   const bottomPanel = `
     <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:start;margin-top:10px;padding-top:10px;border-top:2px solid var(--b)">
